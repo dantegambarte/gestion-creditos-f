@@ -151,3 +151,66 @@ describe('PortalDashboardComponent — lista de próximos vencimientos (#55)', (
     expect(card.textContent).not.toContain('Hoy');
   });
 });
+
+describe('PortalDashboardComponent — saldo de la cuota con pago parcial (#131)', () => {
+  let fixture: ComponentFixture<PortalDashboardComponent>;
+
+  /**
+   * Renderiza el dashboard con el resumen dado.
+   * @param data - resumen que devuelve el PortalService
+   */
+  function render(data: AccountSummary): HTMLElement {
+    TestBed.configureTestingModule({
+      imports: [PortalDashboardComponent],
+      providers: [
+        provideRouter([]),
+        { provide: PortalService, useValue: { getAccountSummary: () => of(data) } },
+        { provide: PortalAuthService, useValue: { snapshot: { fullName: 'Ana García' } } },
+      ],
+    });
+    fixture = TestBed.createComponent(PortalDashboardComponent);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  /** Solo los dígitos del texto, para no depender del formato de moneda del locale. */
+  const digits = (node: Element | null) => (node?.textContent ?? '').replace(/\D/g, '');
+
+  const partial = inst({ status: 'PARTIAL', amountDue: 390000, amountPaid: 90000 });
+
+  it('la tarjeta "Próxima cuota" muestra el saldo y cuánto se pagó', () => {
+    const el = render(summary([partial]));
+    const card = el.querySelector('[data-cy="portal-dashboard-next-installment-card"]')!;
+
+    expect(digits(card.querySelector('[data-cy="portal-dashboard-next-amount"]'))).toBe('300000');
+    const paid = card.querySelector('[data-cy="portal-dashboard-next-partial"]');
+    expect(paid?.textContent).toContain('Pagaste');
+    expect(digits(paid)).toBe('90000390000');
+  });
+
+  it('la lista de vencimientos muestra el saldo de la cuota', () => {
+    const el = render(summary([partial]));
+    const card = el.querySelector('[data-cy="portal-dashboard-installment-card"]')!;
+
+    expect(digits(card.querySelector('[data-cy="portal-dashboard-installment-amount"]'))).toBe(
+      '300000',
+    );
+    expect(digits(card.querySelector('[data-cy="portal-dashboard-installment-partial"]'))).toBe(
+      '390000',
+    );
+  });
+
+  it('una cuota sin pagos se ve como antes, sin la leyenda de pago parcial', () => {
+    const el = render(summary([inst({ amountDue: 390000, amountPaid: 0 })]));
+
+    expect(digits(el.querySelector('[data-cy="portal-dashboard-next-amount"]'))).toBe('390000');
+    expect(el.querySelector('[data-cy="portal-dashboard-next-partial"]')).toBeNull();
+    expect(el.querySelector('[data-cy="portal-dashboard-installment-partial"]')).toBeNull();
+  });
+
+  it('nunca muestra saldo negativo si lo pagado supera al importe', () => {
+    const el = render(summary([inst({ amountDue: 1000, amountPaid: 1200 })]));
+
+    expect(digits(el.querySelector('[data-cy="portal-dashboard-next-amount"]'))).toBe('0');
+  });
+});
