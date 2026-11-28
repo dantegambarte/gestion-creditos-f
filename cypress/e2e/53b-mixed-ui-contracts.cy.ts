@@ -397,7 +397,8 @@ VIEWPORTS.forEach((vp) => {
       cy.get('[data-cy="seller-direct-payment-amount"] input')
         .should('not.have.value', '')
         .clear()
-        .type('4000');
+        .type('4000')
+        .blur();
       cy.get('[data-cy="seller-direct-payment-amount"] input')
         .invoke('val')
         .should('match', /4.?000/);

@@ -119,7 +119,12 @@ describe('Admin — Configuración — Feriados', () => {
     }).as('updateHoliday');
 
     cy.contains('tr', 'Día del trabajador').contains('Editar').click();
-    cy.get('[data-cy="holidays-edit-name"]').clear().type('Día del trabajador actualizado');
+    // El formulario se precarga al abrir: esperar ese valor antes de reemplazarlo.
+    cy.get('[data-cy="holidays-edit-name"]')
+      .should('have.value', 'Día del trabajador')
+      .clear()
+      .type('Día del trabajador actualizado');
+    cy.get('[data-cy="holidays-edit-name"]').should('have.value', 'Día del trabajador actualizado');
     cy.get('[data-cy="holidays-submit-edit-btn"]').click();
 
     cy.wait('@updateHoliday');
