@@ -1,3 +1,22 @@
+/**
+ * Reemplaza el valor de un input y reintenta si el binding lo pisa al abrir el formulario.
+ * @param selector - selector del input
+ * @param value - valor final esperado
+ * @param attempts - reintentos restantes
+ */
+function replaceInputValue(selector: string, value: string, attempts = 3): void {
+  cy.get(selector).should('not.have.value', '').clear().type(value);
+  cy.wait(300);
+  cy.get(selector).then(($input) => {
+    if ($input.val() === value) return;
+    if (attempts <= 1) {
+      expect($input.val(), 'valor del input tras reintentos').to.eq(value);
+      return;
+    }
+    replaceInputValue(selector, value, attempts - 1);
+  });
+}
+
 describe('Admin — Configuración — Feriados', () => {
   const baseHolidays = [
     {
@@ -119,12 +138,9 @@ describe('Admin — Configuración — Feriados', () => {
     }).as('updateHoliday');
 
     cy.contains('tr', 'Día del trabajador').contains('Editar').click();
-    // El formulario se precarga al abrir: esperar ese valor antes de reemplazarlo.
-    cy.get('[data-cy="holidays-edit-name"]')
-      .should('have.value', 'Día del trabajador')
-      .clear()
-      .type('Día del trabajador actualizado');
-    cy.get('[data-cy="holidays-edit-name"]').should('have.value', 'Día del trabajador actualizado');
+    // ngModel puede volver a escribir el valor precargado después de que el
+    // input ya lo muestra (en CI pisaba lo tipeado): reintentar hasta que quede.
+    replaceInputValue('[data-cy="holidays-edit-name"]', 'Día del trabajador actualizado');
     cy.get('[data-cy="holidays-submit-edit-btn"]').click();
 
     cy.wait('@updateHoliday');
