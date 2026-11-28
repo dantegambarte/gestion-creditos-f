@@ -78,6 +78,14 @@ export class PortalDashboardComponent implements OnInit {
   }
 
   /**
+   * Saldo pendiente de una cuota: importe menos lo ya pagado, nunca negativo (#131).
+   * @param inst - cuota próxima
+   */
+  remainingOf(inst: UpcomingInstallment): number {
+    return Math.max(inst.amountDue - inst.amountPaid, 0);
+  }
+
+  /**
    * Calcula la cantidad de días restantes hasta una fecha dada.
    * Devuelve null si la fecha es nula, o negativo si ya venció.
    * @param dateStr
