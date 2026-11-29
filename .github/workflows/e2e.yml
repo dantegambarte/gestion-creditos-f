@@ -168,14 +168,17 @@ jobs:
         working-directory: backend
         run: pnpm install --frozen-lockfile
 
-      # A dump of the migrated and seeded database, rebuilt only when migrations or seeds change.
-      - name: Hash migrations and seeds
+      # A dump of the migrated and seeded database. The key covers all backend
+      # source (seeds call module code) plus its lockfile, and the business day:
+      # seeds create date-relative data, so a dump is never reused across days.
+      - name: Hash backend source and business day
         id: db-key
         working-directory: backend
         run: |
           test -d src/config/migrations && test -d src/seeds
-          HASH=$(find src/config/migrations src/seeds -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-32)
-          echo "key=e2e-db-pg16-$HASH" >> "$GITHUB_OUTPUT"
+          HASH=$(find src pnpm-lock.yaml -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-32)
+          DAY=$(TZ=America/Argentina/Buenos_Aires date +%F)
+          echo "key=e2e-db-pg16-$DAY-$HASH" >> "$GITHUB_OUTPUT"
 
       - name: Restore database dump
         id: db-dump
