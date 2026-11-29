@@ -1,3 +1,4 @@
+import { SimpleChange } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
@@ -151,5 +152,54 @@ describe('DirectPaymentDialogComponent', () => {
     c.confirm();
     expect(cashStatusSpy.checkAction).not.toHaveBeenCalled();
     expect(processSpy).toHaveBeenCalled();
+  });
+
+  describe('reinicio del formulario (#148)', () => {
+    /** Abre el diálogo sobre una cuota de 1000 y simula lo tipeado por el usuario. */
+    function openAndType(): DirectPaymentDialogComponent {
+      const c = TestBed.createComponent(DirectPaymentDialogComponent).componentInstance;
+      c.installment = { id: 'i1', amountDue: 1000, amountPaid: 0 } as never;
+      c.visible = true;
+      c.ngOnChanges({
+        installment: new SimpleChange(null, c.installment, true),
+        visible: new SimpleChange(false, true, true),
+      });
+      c.amount = 400;
+      c.registerMode = 'DIRECT';
+      c.nextVisitDate = '2026-12-10';
+      return c;
+    }
+
+    /** Verifica que el formulario quedó en los valores por defecto. */
+    function expectDefaults(c: DirectPaymentDialogComponent, balance: number): void {
+      expect(c.amount).toBe(balance);
+      expect(c.registerMode).toBe('PRE_CARGA');
+      expect(c.nextVisitDate).toBe('');
+    }
+
+    it('refrescar creditPendingBalance con el diálogo abierto conserva lo tipeado', () => {
+      const c = openAndType();
+      c.creditPendingBalance = 5000;
+      c.ngOnChanges({ creditPendingBalance: new SimpleChange(0, 5000, false) });
+      expect(c.amount).toBe(400);
+      expect(c.registerMode).toBe('DIRECT');
+      expect(c.nextVisitDate).toBe('2026-12-10');
+    });
+
+    it('cerrar no reinicia; abrir (visible false→true) reinicia a los valores por defecto', () => {
+      const c = openAndType();
+      c.ngOnChanges({ visible: new SimpleChange(true, false, false) });
+      expect(c.amount).toBe(400);
+      c.ngOnChanges({ visible: new SimpleChange(false, true, false) });
+      expectDefaults(c, 1000);
+    });
+
+    it('cambiar a otra cuota reinicia con el saldo de la nueva cuota', () => {
+      const c = openAndType();
+      const prev = c.installment;
+      c.installment = { id: 'i2', amountDue: 700, amountPaid: 200 } as never;
+      c.ngOnChanges({ installment: new SimpleChange(prev, c.installment, false) });
+      expectDefaults(c, 500);
+    });
   });
 });
