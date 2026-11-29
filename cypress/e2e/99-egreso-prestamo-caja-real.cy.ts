@@ -82,7 +82,7 @@ describe('Egreso de préstamo en caja (real)', () => {
         cy.visit(
           `/admin/reports?tab=cashMovements&businessDayId=${businessDayId}&cashSessionId=${sessionId}`,
         );
-        cy.get('[data-cy="cash-movements-total-loans"]', { timeout: 20000 }).should('be.visible');
+        cy.get('[data-cy="cash-movements-total-loans"]', { timeout: 20000 }).scrollIntoView().should('be.visible');
         cy.contains(':visible', new RegExp(`Desembolso préstamo · ${customerName}`, 'i'), { timeout: 15000 })
           .scrollIntoView()
           .should('be.visible');
