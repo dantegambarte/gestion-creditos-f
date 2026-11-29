@@ -1,6 +1,7 @@
 name: E2E
 
-# Full Cypress suite against a throwaway Postgres and the backend's main branch.
+# Full Cypress suite against the production build, a throwaway Postgres and the
+# backend's main branch.
 # Too slow for every PR: runs nightly, on demand, and on PRs labelled `ci:e2e`.
 on:
   schedule:
@@ -116,8 +117,12 @@ jobs:
         working-directory: backend
         run: nohup node src/app.js > "$RUNNER_TEMP/backend.log" 2>&1 &
 
+      # Same artifact the VPS serves: production build, browser bundle only.
+      - name: Build frontend (production)
+        run: pnpm run build
+
       - name: Start frontend
-        run: nohup pnpm exec ng serve --host 0.0.0.0 --port 4200 > "$RUNNER_TEMP/frontend.log" 2>&1 &
+        run: nohup node scripts/serve-dist.mjs dist/gestion-creditos-f/browser 4200 > "$RUNNER_TEMP/frontend.log" 2>&1 &
 
       - name: Wait for servers
         run: |
