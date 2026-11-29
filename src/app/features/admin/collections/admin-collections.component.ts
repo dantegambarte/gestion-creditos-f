@@ -29,6 +29,7 @@ import {
   CollectionGenerateResult,
   CollectionSheet,
   SHEET_STATUS_LABELS,
+  sheetStatusLabel,
 } from '../../collector/models/collection.model';
 import { User } from '../users/user.model';
 import { UsersService } from '../users/users.service';
@@ -103,6 +104,7 @@ export class AdminCollectionsComponent implements OnInit, OnDestroy {
   lastAlerts: CollectionAlerts | null = null;
 
   readonly SHEET_STATUS_LABELS = SHEET_STATUS_LABELS;
+  readonly sheetStatusLabel = sheetStatusLabel;
 
   selectedSheetMeta: CollectionSheet | null = null;
   openTabForPanel: DetailTab | null = null;

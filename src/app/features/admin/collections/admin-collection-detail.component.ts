@@ -18,6 +18,10 @@ import {
   CollectionSheetItem,
 } from '../../collector/models/collection.model';
 import { InstallmentStatus } from '../../seller/models/installment.model';
+import {
+  installmentStatusLabel,
+  installmentStatusSeverity,
+} from '../../../shared/models/installment-status';
 import { AppRoutes } from '../../../shared/models/enums/routes.enum';
 import { BackButtonComponent } from '../../../shared/components/back-button/back-button.component';
 import { FfBackTopFabComponent } from '../../../shared/components/back-top-fab/ff-back-top-fab.component';
@@ -100,14 +104,7 @@ export class AdminCollectionDetailComponent implements OnInit {
   installmentSeverity(
     status: InstallmentStatus,
   ): 'success' | 'info' | 'warning' | 'danger' | 'secondary' {
-    const map: Record<InstallmentStatus, 'success' | 'info' | 'warning' | 'danger' | 'secondary'> =
-      {
-        PENDING: 'info',
-        OVERDUE: 'danger',
-        PAID: 'success',
-        PARTIAL: 'warning',
-      };
-    return map[status] ?? 'secondary';
+    return installmentStatusSeverity(status);
   }
 
   /**
@@ -116,13 +113,7 @@ export class AdminCollectionDetailComponent implements OnInit {
    * @returns
    */
   installmentLabel(status: InstallmentStatus): string {
-    const map: Record<InstallmentStatus, string> = {
-      PENDING: 'Pendiente',
-      OVERDUE: 'Vencida',
-      PAID: 'Pagada',
-      PARTIAL: 'Parcial',
-    };
-    return map[status] ?? status;
+    return installmentStatusLabel(status);
   }
 
   /**

@@ -76,6 +76,10 @@ const scrollMainPastThreshold = (container = '.ff-shell__main', distance = FAB_S
       expect($main[0].scrollHeight - $main[0].clientHeight).to.be.gt(distance);
     })
     .scrollTo(0, distance);
+  // El FAB lee scrollTop en su listener 'scroll' del contenedor (ngAfterViewInit).
+  // Se re-dispara el evento por si el nativo se emitió antes de que el listener
+  // existiera o lo absorbió un re-render, y se re-verifica la posición después.
+  cy.get(container).trigger('scroll');
   cy.get(container).its('0.scrollTop').should('be.gte', distance - 1);
 };
 
@@ -103,6 +107,9 @@ describe('Back-to-Top FAB — comportamiento de scroll mobile', () => {
       cy.intercept('GET', '**/api/users*', { ok: true, data: [] }).as('users');
       cy.loginAs('ADMIN', '/admin/payments');
       cy.wait('@payments');
+      // Espera a que la lista mobile pinte todas las tarjetas: el FAB vive dentro
+      // del bloque que reemplaza al spinner y su itemCount sale de esa lista.
+      cy.get('[data-cy="admin-payments-mobile-view-action"]').should('have.length', count);
     };
 
     it('FAB no existe cuando hay ≤5 ítems', () => {
