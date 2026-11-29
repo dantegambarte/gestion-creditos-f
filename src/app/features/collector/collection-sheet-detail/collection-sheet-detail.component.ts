@@ -16,6 +16,7 @@ import { DateService } from '../../../core/services/date.service';
 import { HeaderService } from '../../../core/services/header.service';
 import { ErrorStateComponent } from '../../../shared/states/error-state/error-state.component';
 import { InstallmentStatus } from '../../seller/models/installment.model';
+import { installmentStatusLabel } from '../../../shared/models/installment-status';
 import { InstallmentsService } from '../../seller/operations/installments.service';
 import { CreditsService } from '../../seller/operations/credits.service';
 import { RenewDialogComponent } from '../../seller/operations/credit-detail/renew-dialog/renew-dialog.component';
@@ -158,14 +159,9 @@ export class CollectionSheetDetailComponent implements OnInit {
     return ANTECEDENT_TYPE_LABELS[t];
   }
 
+  /** Etiqueta visible en español para el estado de la cuota. */
   installmentLabel(status: InstallmentStatus): string {
-    const map: Record<InstallmentStatus, string> = {
-      PENDING: 'Pendiente',
-      OVERDUE: 'Vencida',
-      PAID: 'Pagada',
-      PARTIAL: 'Parcial',
-    };
-    return map[status] ?? status;
+    return installmentStatusLabel(status);
   }
 
   // ── Montos a mostrar/cobrar ──────────────────────────────────────────────────

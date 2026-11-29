@@ -1,4 +1,5 @@
-export type InstallmentStatus = 'PENDING' | 'OVERDUE' | 'PAID' | 'PARTIAL';
+import type { InstallmentStatus } from '../../../shared/models/installment-status';
+export type { InstallmentStatus };
 
 export interface Installment {
   id: string;
