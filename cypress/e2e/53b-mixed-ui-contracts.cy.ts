@@ -95,6 +95,16 @@ function localIsoDaysAhead(daysAhead: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/**
+ * Normaliza el valor mostrado por un p-inputNumber de moneda a sólo dígitos enteros
+ * (descarta símbolo, separadores de miles y decimales ",00").
+ * @param {unknown} value - valor crudo del input
+ * @returns {string} dígitos de la parte entera
+ */
+function amountDigits(value: unknown): string {
+  return String(value ?? '').replace(/,\d{1,2}$/, '').replace(/\D/g, '');
+}
+
 function visitWithAdminSession(path: string): void {
   cy.intercept('GET', '**/auth/me', ADMIN_ME).as('authMe');
   cy.stubSessionRefresh('mock_admin_token');
@@ -392,17 +402,27 @@ VIEWPORTS.forEach((vp) => {
         .find('button')
         .click({ force: true });
 
-      // El diálogo precarga el monto de la cuota al abrir: esperar ese valor
-      // antes de reemplazarlo, o la precarga pisa lo tipeado (lento en CI).
+      // El diálogo precarga el saldo de la cuota stubbeada (10.000) al abrir:
+      // esperar ese valor antes de reemplazarlo, o la precarga pisa lo tipeado.
+      // El monto debe quedar EXACTAMENTE en 4000 (< saldo => parcial): la regex
+      // anterior /4.?000/ también aceptaba restos como "10.0004.000" (sobrepago),
+      // que ocultan el campo de próxima visita. Se selecciona todo y se reemplaza.
       cy.get('[data-cy="seller-direct-payment-amount"] input')
         .should('not.have.value', '')
-        .clear()
-        .type('4000')
-        .blur();
+        .invoke('val')
+        .should((v) => expect(amountDigits(v)).to.eq('10000'));
+      cy.get('[data-cy="seller-direct-payment-amount"] input')
+        .focus()
+        .type('{selectall}{backspace}4000');
+      // El foco puede saltar al radio de pre-carga (autofocus del diálogo):
+      // se fuerza el blur del input para que el monto se confirme igual.
+      cy.get('[data-cy="seller-direct-payment-amount"] input').blur({ force: true });
       cy.get('[data-cy="seller-direct-payment-amount"] input')
         .invoke('val')
-        .should('match', /4.?000/);
+        .should((v) => expect(amountDigits(v)).to.eq('4000'));
       cy.get('[data-cy="seller-direct-submit"] button').should('be.disabled');
+      // El campo sólo existe con registerMode PRE_CARGA && monto < saldo.
+      cy.get('[data-cy="seller-direct-next-visit"]', { timeout: 10000 }).should('exist');
 
       cy.get('[data-cy="seller-direct-next-visit"] input').type(
         `${nextVisit}{enter}`,
