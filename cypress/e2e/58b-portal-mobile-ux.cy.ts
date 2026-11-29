@@ -290,4 +290,63 @@ describe('Portal Cliente — Mobile UX', () => {
       expect(win.document.documentElement.scrollWidth).to.be.lte(win.innerWidth);
     });
   });
+
+  describe('Dashboard — saldo de la cuota con pago parcial (#131)', () => {
+    // Cuota 5 de la moto con $9.000 pagados de $24.000 → saldo $15.000.
+    // Total de la lista: 15.000 + 18.500 = $33.500 (antes sumaba importes: $42.500).
+    const partialSummary = {
+      ...portalSummaryResponse,
+      data: {
+        ...portalSummaryResponse.data,
+        upcoming_installments: [
+          {
+            ...portalSummaryResponse.data.upcoming_installments[0],
+            amount_paid: 9000,
+            status: 'PARTIAL',
+          },
+          portalSummaryResponse.data.upcoming_installments[1],
+        ],
+      },
+    };
+
+    /** Solo los dígitos del texto, para no depender del formato de moneda. */
+    const digitsOf = ($el: JQuery<HTMLElement>) => $el.text().replace(/\D/g, '');
+
+    const viewports: [string, number, number][] = [
+      ['mobile', 375, 667],
+      ['desktop', 1280, 720],
+    ];
+
+    viewports.forEach(([name, width, height]) => {
+      it(`muestra saldo, "Pagaste" y total de saldos (${name} ${width}×${height})`, () => {
+        cy.viewport(width, height);
+        cy.intercept('GET', '**/api/portal/me', partialSummary).as('portalSummary');
+
+        visitPortalWithSession('/portal/dashboard');
+        cy.wait('@portalSummary');
+
+        cy.get('[data-cy="portal-dashboard-next-amount"]')
+          .should('be.visible')
+          .then(($el) => expect(digitsOf($el)).to.eq('15000'));
+        cy.get('[data-cy="portal-dashboard-next-partial"]')
+          .should('be.visible')
+          .and('contain.text', 'Pagaste')
+          .then(($el) => expect(digitsOf($el)).to.eq('900024000'));
+
+        cy.get('[data-cy="portal-dashboard-installment-amount"]')
+          .first()
+          .then(($el) => expect(digitsOf($el)).to.eq('15000'));
+        cy.get('[data-cy="portal-dashboard-installment-partial"]').should('have.length', 1);
+
+        cy.get('[data-cy="portal-dashboard-upcoming-total"]')
+          .scrollIntoView()
+          .should('be.visible')
+          .then(($el) => expect(digitsOf($el)).to.eq('233500'));
+
+        cy.window().then((win) => {
+          expect(win.document.documentElement.scrollWidth).to.be.lte(win.innerWidth);
+        });
+      });
+    });
+  });
 });
