@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -82,8 +82,14 @@ export class DirectPaymentDialogComponent implements OnChanges {
    */
   private readonly attemptKeys = inject(PaymentAttemptKeys);
 
-  /** Precarga el monto máximo cada vez que cambia la cuota seleccionada. */
-  ngOnChanges(): void {
+  /**
+   * Reinicia el formulario (monto precargado con el saldo de la cuota) solo al
+   * cambiar la cuota o al abrir el diálogo. Otros inputs (p. ej. un refresco de
+   * `creditPendingBalance`) no borran lo que el usuario ya tipeó (#148).
+   * @param changes - cambios de inputs; sin él (llamada directa) se reinicia siempre
+   */
+  ngOnChanges(changes?: SimpleChanges): void {
+    if (changes && !this.shouldReset(changes)) return;
     if (this.installment) {
       this.installmentBalance = this.installment.amountDue - this.installment.amountPaid;
       // El monto inicial es el de la cuota; el admin decide si cobra un excedente.
@@ -96,6 +102,15 @@ export class DirectPaymentDialogComponent implements OnChanges {
       this.notes = '';
       this.nextVisitDate = '';
     }
+  }
+
+  /**
+   * Indica si los cambios ameritan reiniciar: cambió la cuota o el diálogo pasó
+   * de cerrado a abierto.
+   */
+  private shouldReset(changes: SimpleChanges): boolean {
+    const visible = changes['visible'];
+    return !!changes['installment'] || (!!visible && !visible.previousValue && !!visible.currentValue);
   }
 
   /**
