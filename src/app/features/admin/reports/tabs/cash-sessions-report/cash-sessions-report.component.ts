@@ -18,7 +18,7 @@ import {
   CashSessionDetail,
   CashSessionListItem,
   CashSessionSummary,
-  DECLARED_PAYMENT_METHODS,
+  DECLARED_PAYMENT_METHOD_LABELS,
 } from '../../../models/cash-session.model';
 
 /**
@@ -63,9 +63,7 @@ export class CashSessionsReportComponent implements OnInit, OnDestroy {
   readonly loadingSession = signal(false);
   readonly sessionError = signal<AppError | null>(null);
 
-  readonly paymentMethodLabels: Record<string, string> = Object.fromEntries(
-    DECLARED_PAYMENT_METHODS.map((m) => [m.value, m.label]),
-  );
+  readonly paymentMethodLabels: Record<string, string> = DECLARED_PAYMENT_METHOD_LABELS;
 
   constructor() {
     const { from, to } = this.defaultRange();
