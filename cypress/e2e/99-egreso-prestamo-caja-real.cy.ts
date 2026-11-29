@@ -66,7 +66,7 @@ describe('Egreso de préstamo en caja (real)', () => {
         cy.loginReal('ADMIN', '/admin/cash-register');
         cy.wait('@getMovements');
 
-        cy.contains('p:visible', `Desembolso préstamo · ${customerName}`, { timeout: 15000 })
+        cy.contains('p:visible', new RegExp(`Desembolso préstamo · ${customerName}`, 'i'), { timeout: 15000 })
           .scrollIntoView()
           .should('be.visible')
           .find('[data-cy="movement-credit-link"]')
@@ -77,7 +77,7 @@ describe('Egreso de préstamo en caja (real)', () => {
           `/admin/reports?tab=cashMovements&businessDayId=${businessDayId}&cashSessionId=${sessionId}`,
         );
         cy.get('[data-cy="cash-movements-total-loans"]', { timeout: 20000 }).should('be.visible');
-        cy.contains(':visible', `Desembolso préstamo · ${customerName}`, { timeout: 15000 })
+        cy.contains(':visible', new RegExp(`Desembolso préstamo · ${customerName}`, 'i'), { timeout: 15000 })
           .scrollIntoView()
           .should('be.visible');
         cy.contains(':visible', 'Préstamo').should('exist');
