@@ -199,6 +199,10 @@ jobs:
           SPEC: ${{ fromJSON(needs.plan.outputs.shards)[format('{0}', matrix.shard)] }}
         run: pnpm exec cypress run --spec "$SPEC"
 
+      - name: Report tests that passed only on retry
+        if: always()
+        run: node scripts/e2e-retried-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+
       - name: Server logs
         if: failure()
         run: |
