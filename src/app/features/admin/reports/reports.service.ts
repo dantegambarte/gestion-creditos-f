@@ -172,7 +172,6 @@ function toCashMovementRow(r: CashMovementReportRowRaw): CashMovementReportRow {
     cashSessionId: r.cash_session_id,
     businessDate: r.business_date,
     branchName: r.branch_name,
-    shiftLabel: r.shift_label,
     amount: r.amount,
     paymentMethod: r.payment_method,
     description: r.description,

@@ -8,27 +8,6 @@ const interceptCashWithDrops = (): void => {
     body: { ok: true, data: [] },
   });
 
-  cy.intercept('GET', '**/api/cash-register/dashboard*', {
-    statusCode: 200,
-    body: {
-      ok: true,
-      data: {
-        date: '2026-06-23',
-        is_closed: false,
-        cash_amount: 120000,
-        transfer_amount: 85000,
-        total_collected: 205000,
-        total_outflows: 30000,
-        approved_count: 4,
-        pending_count: 0,
-        net_balance: 175000,
-        pending_amount: 0,
-        down_payments_total: 0,
-        down_payments_count: 0,
-      },
-    },
-  }).as('dashboard');
-
   cy.intercept('GET', '**/api/business-days/active', {
     statusCode: 200,
     body: {
@@ -56,7 +35,6 @@ const interceptCashWithDrops = (): void => {
         opened_at: '2026-06-23T09:00:00.000Z',
         opened_by: 'admin-001',
         owner_name: 'QA Admin',
-        shift_label: 'Central',
       },
     },
   }).as('activeSession');
@@ -92,7 +70,7 @@ const interceptCashWithDrops = (): void => {
     },
   }).as('snapshot');
 
-  cy.intercept('GET', '**/api/cash-register/sessions/cs-drops/movements', {
+  cy.intercept('GET', '**/api/cash-sessions/cs-drops/movements', {
     statusCode: 200,
     body: { ok: true, data: [] },
   });
@@ -118,7 +96,7 @@ describe('#60 — Snapshot de caja con método real del drop', () => {
   it('desktop: un drop por transferencia va a la columna Transferencia', () => {
     cy.viewport(1280, 800);
     cy.loginAs('ADMIN', '/admin/cash-register');
-    cy.wait(['@dashboard', '@businessDay', '@activeSession']);
+    cy.wait(['@businessDay', '@activeSession']);
     openSnapshot();
 
     cy.get('[data-cy="cash-snapshot-drop-row"]')
@@ -132,7 +110,7 @@ describe('#60 — Snapshot de caja con método real del drop', () => {
   it('mobile 375x667: el drop muestra la etiqueta del método real', () => {
     cy.viewport(375, 667);
     cy.loginAs('ADMIN', '/admin/cash-register');
-    cy.wait(['@dashboard', '@businessDay', '@activeSession']);
+    cy.wait(['@businessDay', '@activeSession']);
     openSnapshot();
 
     cy.get('[data-cy="cash-snapshot-table"]').should('not.be.visible');

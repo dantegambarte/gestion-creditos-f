@@ -264,7 +264,6 @@ export interface CashMovementReportRow {
   cashSessionId: string;
   businessDate: string;
   branchName: string;
-  shiftLabel: string | null;
   amount: number;
   paymentMethod: string;
   description: string;
@@ -313,7 +312,6 @@ export interface CashMovementReportRowRaw {
   cash_session_id: string;
   business_date: string;
   branch_name: string;
-  shift_label: string | null;
   amount: number;
   payment_method: string;
   description: string;

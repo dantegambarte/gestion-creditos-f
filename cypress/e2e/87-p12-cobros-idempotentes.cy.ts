@@ -103,10 +103,6 @@ function visitAsAdmin(path: string): void {
 
 /** Stubs base del detalle de crédito con caja abierta. */
 function stubCredit(): void {
-  cy.intercept('GET', '**/api/cash-register/dashboard*', {
-    ok: true,
-    data: { date: '2026-06-15', is_closed: false },
-  });
   cy.intercept('GET', '**/api/cash-sessions/active', {
     ok: true,
     data: { id: 'sess-p12', status: 'OPEN' },

@@ -66,14 +66,13 @@ describe('ApprovalsComponent', () => {
     authSpy = jasmine.createSpyObj('AuthServiceBase', ['patchCurrentUser'], {
       snapshot: { pending_approvals_count: 2 },
     });
-    const cashRegisterSpy = jasmine.createSpyObj('CashRegisterService', ['getDashboard']);
+    const cashRegisterSpy = {};
     creditsSvc.list.and.returnValue(of([...MOCK_CREDITS]));
     creditsSvc.getById.and.callFake((id: string) =>
       of((MOCK_CREDITS.find((credit) => credit.id === id) ?? MOCK_CREDITS[0]) as any),
     );
     creditsSvc.approve.and.returnValue(of({} as any));
     creditsSvc.reject.and.returnValue(of(undefined as any));
-    cashRegisterSpy.getDashboard.and.returnValue(of({ isClosed: false } as any));
     cashStatusSpy = jasmine.createSpyObj('CashStatusService', ['resolve', 'unknownMessage']);
     cashStatusSpy.resolve.and.returnValue(of('OPEN'));
     cashStatusSpy.unknownMessage.and.callFake((action: string) => ({

@@ -22,9 +22,7 @@
     <header
       class="flex items-center justify-between gap-4 border-b border-[var(--ff-border)] px-6 py-5"
     >
-      <h2 class="text-xl font-bold text-[var(--ff-text-primary)]">
-        Abrir caja operativa
-      </h2>
+      <h2 class="text-xl font-bold text-[var(--ff-text-primary)]">Abrir caja operativa</h2>
       <button
         type="button"
         class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500 text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-400 disabled:opacity-50"
@@ -38,8 +36,7 @@
     <div class="flex flex-col gap-4 px-6 py-5">
       <p class="text-sm text-[var(--ff-text-secondary)]">
         Abrí la caja operativa del turno. En V4 solo puede haber una caja
-        <strong class="text-[var(--ff-text-primary)]">OPEN</strong> simultánea
-        por jornada.
+        <strong class="text-[var(--ff-text-primary)]">OPEN</strong> simultánea por jornada.
       </p>
 
       <div>
@@ -65,24 +62,6 @@
       <div>
         <label
           class="mb-1.5 block text-sm font-semibold text-[var(--ff-text-primary)]"
-          for="shift-label"
-        >
-          Etiqueta del turno
-          <span class="text-[var(--ff-text-secondary)]">(opcional)</span>
-        </label>
-        <input
-          pInputText
-          id="shift-label"
-          [(ngModel)]="shiftLabel"
-          placeholder="Mañana / Tarde / Noche"
-          maxlength="40"
-          class="h-11 w-full rounded-xl border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 text-[var(--ff-text-primary)] placeholder-[var(--ff-text-muted)] focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-        />
-      </div>
-
-      <div>
-        <label
-          class="mb-1.5 block text-sm font-semibold text-[var(--ff-text-primary)]"
           for="observations"
         >
           Observaciones
@@ -99,17 +78,13 @@
       </div>
 
       @if (errorMessage) {
-        <div
-          class="rounded-xl border border-red-400/25 bg-red-500/10 p-3 text-sm text-red-200"
-        >
+        <div class="rounded-xl border border-red-400/25 bg-red-500/10 p-3 text-sm text-red-200">
           {{ errorMessage }}
         </div>
       }
     </div>
 
-    <footer
-      class="flex justify-end gap-3 border-t border-[var(--ff-border)] px-6 py-4"
-    >
+    <footer class="flex justify-end gap-3 border-t border-[var(--ff-border)] px-6 py-4">
       <button
         type="button"
         class="h-11 rounded-xl border border-[var(--ff-border)] px-5 text-sm font-semibold text-[var(--ff-text-primary)] transition hover:bg-[var(--ff-panel-raised)] disabled:opacity-50"
@@ -125,7 +100,7 @@
         (click)="submit()"
       >
         <i class="pi pi-check text-xs"></i>
-        {{ submitting ? "Abriendo..." : "Abrir caja" }}
+        {{ submitting ? 'Abriendo...' : 'Abrir caja' }}
       </button>
     </footer>
   </section>

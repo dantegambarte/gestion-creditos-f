@@ -62,7 +62,7 @@ describe('Egreso de préstamo en caja (real)', () => {
     it(`muestra el desembolso en la caja del día y en el reporte (${name})`, () => {
       cy.viewport(width, height);
       approveLoanInActiveSession().then(({ creditId, customerName, sessionId, businessDayId }) => {
-        cy.intercept('GET', '**/api/cash-register/sessions/*/movements').as('getMovements');
+        cy.intercept('GET', '**/api/cash-sessions/*/movements').as('getMovements');
         cy.loginReal('ADMIN', '/admin/cash-register');
         cy.wait('@getMovements').then((i) => {
           const rows = (i.response?.body?.data ?? i.response?.body ?? []) as Array<Record<string, unknown>>;
