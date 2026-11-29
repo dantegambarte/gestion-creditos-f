@@ -14,3 +14,10 @@ before(function () {
     this.skip();
   }
 });
+
+// El build de producción registra el service worker (ngsw). Una vez instalado,
+// atiende las navegaciones desde su caché, por fuera del proxy de Cypress, y
+// cy.visit nunca ve el evento load. Los tests no lo registran.
+Cypress.on('window:before:load', (win) => {
+  Object.defineProperty(win.navigator, 'serviceWorker', { value: undefined, configurable: true });
+});
