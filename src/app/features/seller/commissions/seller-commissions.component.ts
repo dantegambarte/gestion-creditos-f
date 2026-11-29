@@ -17,7 +17,13 @@ import { HeaderService } from '../../../core/services/header.service';
 import { ErrorStateComponent } from '../../../shared/states/error-state/error-state.component';
 import { CommissionsService } from '../../admin/commissions/commissions.service';
 import { FfBackTopFabComponent } from '../../../shared/components/back-top-fab/ff-back-top-fab.component';
-import { Commission, CommissionStatus, Liquidation } from '../../admin/models/commission.model';
+import {
+  Commission,
+  CommissionStatus,
+  Liquidation,
+  commissionStatusLabel,
+  commissionStatusSeverity,
+} from '../../admin/models/commission.model';
 import { formatIsoDate } from '../../../shared/utils/date-format.util';
 import { paymentMethodLabel } from '../../../shared/models/payment-method-labels';
 
@@ -56,6 +62,7 @@ export class SellerCommissionsComponent implements OnInit, OnDestroy {
   readonly statusOptions = [
     { label: 'Pendiente', value: 'PENDING' as CommissionStatus },
     { label: 'Pagada', value: 'PAID' as CommissionStatus },
+    { label: 'Revertida', value: 'REVERSED' as CommissionStatus },
   ];
 
   ngOnInit(): void {
@@ -130,8 +137,8 @@ export class SellerCommissionsComponent implements OnInit, OnDestroy {
    * @param status
    * @returns
    */
-  statusSeverity(status: CommissionStatus): 'warning' | 'success' {
-    return status === 'PENDING' ? 'warning' : 'success';
+  statusSeverity(status: CommissionStatus): 'warning' | 'success' | 'danger' {
+    return commissionStatusSeverity(status);
   }
 
   /**
@@ -140,7 +147,7 @@ export class SellerCommissionsComponent implements OnInit, OnDestroy {
    * @returns
    */
   statusLabel(status: CommissionStatus): string {
-    return status === 'PENDING' ? 'Pendiente' : 'Pagada';
+    return commissionStatusLabel(status);
   }
 
   /**

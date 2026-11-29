@@ -1,4 +1,32 @@
-export type CommissionStatus = 'PENDING' | 'PAID';
+export type CommissionStatus = 'PENDING' | 'PAID' | 'REVERSED';
+
+const COMMISSION_STATUS_LABELS: Record<CommissionStatus, string> = {
+  PENDING: 'Pendiente',
+  PAID: 'Pagada',
+  REVERSED: 'Revertida',
+};
+
+const COMMISSION_STATUS_SEVERITY: Record<CommissionStatus, 'warning' | 'success' | 'danger'> = {
+  PENDING: 'warning',
+  PAID: 'success',
+  REVERSED: 'danger',
+};
+
+/**
+ * Etiqueta legible del estado de una comisión; devuelve el valor crudo si es desconocido.
+ * @param status - Estado de la comisión.
+ */
+export function commissionStatusLabel(status: string): string {
+  return COMMISSION_STATUS_LABELS[status as CommissionStatus] ?? status;
+}
+
+/**
+ * Color del tag de estado de una comisión (desconocido: warning).
+ * @param status - Estado de la comisión.
+ */
+export function commissionStatusSeverity(status: string): 'warning' | 'success' | 'danger' {
+  return COMMISSION_STATUS_SEVERITY[status as CommissionStatus] ?? 'warning';
+}
 export type PaymentMethod = 'CASH' | 'TRANSFER';
 export type CreditType = 'SALE' | 'LOAN';
 

@@ -3,7 +3,8 @@
 
 export type CashSessionStatus = 'OPEN' | 'PENDING_RECONCILIATION' | 'CLOSED';
 export type DropPaymentMethod = 'CASH' | 'TRANSFER';
-export type DeclaredPaymentMethod = 'CASH' | 'TRANSFER' | 'MP' | 'QR' | 'CHECK' | 'OTHER';
+/** Métodos que se pueden declarar al cerrar una caja: el backend solo acepta estos (#151). */
+export type DeclaredPaymentMethod = 'CASH' | 'TRANSFER';
 
 /**
  * Métodos válidos para declarar al cerrar una caja. Hardcodeado contra los
@@ -16,11 +17,20 @@ export const DECLARED_PAYMENT_METHODS: Array<{
 }> = [
   { value: 'CASH', label: 'Efectivo' },
   { value: 'TRANSFER', label: 'Transferencia' },
-  { value: 'MP', label: 'Mercado Pago' },
-  { value: 'QR', label: 'QR' },
-  { value: 'CHECK', label: 'Cheque' },
-  { value: 'OTHER', label: 'Otro' },
 ];
+
+/**
+ * Etiquetas para mostrar cierres históricos: incluye los métodos que el cierre
+ * aceptaba antes (MP, QR, cheque, otro) y que pueden figurar en cajas viejas.
+ */
+export const DECLARED_PAYMENT_METHOD_LABELS: Record<string, string> = {
+  CASH: 'Efectivo',
+  TRANSFER: 'Transferencia',
+  MP: 'Mercado Pago',
+  QR: 'QR',
+  CHECK: 'Cheque',
+  OTHER: 'Otro',
+};
 
 // ── Caja activa ────────────────────────────────────────────────────────────
 

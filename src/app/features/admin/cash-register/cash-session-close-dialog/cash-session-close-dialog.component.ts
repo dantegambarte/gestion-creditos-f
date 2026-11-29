@@ -37,8 +37,8 @@ interface DeclaredRow {
 /**
  * V4: dialog de cierre de caja operativa.
  *
- * Renderiza inputs declared dinámicamente por método de pago (CASH, TRANSFER,
- * MP, QR, CHECK, OTHER — desde DECLARED_PAYMENT_METHODS). Muestra Esperado,
+ * Renderiza inputs declared dinámicamente por método de pago (CASH y TRANSFER,
+ * desde DECLARED_PAYMENT_METHODS). Muestra Esperado,
  * Declarado y Diferencia en vivo por método y totales.
  *
  * Solo dos métodos tienen "esperado" desde el snapshot (CASH y TRANSFER); los
