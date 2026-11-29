@@ -46,7 +46,8 @@ describe('Conversiones de medio en el reporte de Caja General (real)', () => {
     it(`lista la conversión en el reporte (${name})`, () => {
       cy.viewport(width, height);
       seedCompanyConversion();
-      cy.loginReal('ADMIN', '/admin/reports?tab=cashMovements');
+      cy.loginReal('ADMIN', '/admin/reports');
+      cy.visit('/admin/reports?tab=cashMovements');
 
       cy.contains('button', 'Caja General', { timeout: 20000 }).click();
       cy.contains('button', 'Buscar movimientos').click();
