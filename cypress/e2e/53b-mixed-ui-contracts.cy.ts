@@ -413,8 +413,10 @@ VIEWPORTS.forEach((vp) => {
         .should((v) => expect(amountDigits(v)).to.eq('10000'));
       cy.get('[data-cy="seller-direct-payment-amount"] input')
         .focus()
-        .type('{selectall}{backspace}4000')
-        .blur();
+        .type('{selectall}{backspace}4000');
+      // El foco puede saltar al radio de pre-carga (autofocus del diálogo):
+      // se fuerza el blur del input para que el monto se confirme igual.
+      cy.get('[data-cy="seller-direct-payment-amount"] input').blur({ force: true });
       cy.get('[data-cy="seller-direct-payment-amount"] input')
         .invoke('val')
         .should((v) => expect(amountDigits(v)).to.eq('4000'));

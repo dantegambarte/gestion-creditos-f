@@ -319,7 +319,9 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
       .parent()
       .find('span.font-mono')
       .should(($el) => {
-        expect(Number.isFinite(parseAmount($el.text())), 'saldo estimado renderizado').to.be.true;
+        // Hasta que carga el snapshot se muestra 0: la caja del test se abre con
+        // fondos, así que se espera un saldo positivo antes de leerlo.
+        expect(parseAmount($el.text()), 'saldo estimado cargado').to.be.greaterThan(0);
       })
       .invoke('text')
       .then((before) => {
