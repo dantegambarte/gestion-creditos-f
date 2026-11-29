@@ -35,6 +35,7 @@ const TYPE_LABELS: Record<CashMovementType, string> = {
   CONVERSION: 'Conversión',
   PRESTAMO: 'Préstamo',
   REINTEGRO: 'Reintegro',
+  INGRESO_MANUAL: 'Ingreso manual',
 };
 
 const GENERAL_TYPE_LABELS: Record<GeneralCashMovementType, string> = {
@@ -211,6 +212,7 @@ export class CashMovementsReportComponent implements OnInit, OnDestroy {
     switch (type) {
       case 'COBRO':
       case 'ENGANCHE':
+      case 'INGRESO_MANUAL':
         return 'bg-emerald-500/15 text-emerald-300';
       case 'GASTO':
       case 'PRESTAMO':

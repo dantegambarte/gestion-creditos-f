@@ -237,7 +237,14 @@ export type ReportTab =
   | 'cashMovements';
 
 export type CashMovementType =
-  'COBRO' | 'ENGANCHE' | 'GASTO' | 'DROP' | 'CONVERSION' | 'PRESTAMO' | 'REINTEGRO';
+  | 'COBRO'
+  | 'ENGANCHE'
+  | 'GASTO'
+  | 'DROP'
+  | 'CONVERSION'
+  | 'PRESTAMO'
+  | 'REINTEGRO'
+  | 'INGRESO_MANUAL';
 
 export interface CashMovementReportSummary {
   totalMovements: number;
@@ -246,6 +253,7 @@ export interface CashMovementReportSummary {
   totalExpenses: number;
   totalDrops: number;
   totalLoans: number;
+  totalManualIncomes: number;
   totalRefunds: number;
 }
 
@@ -294,6 +302,7 @@ export interface CashMovementReportSummaryRaw {
   total_expenses: number;
   total_drops: number;
   total_loans?: number;
+  total_manual_incomes?: number;
   total_refunds?: number;
 }
 

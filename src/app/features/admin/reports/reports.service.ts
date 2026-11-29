@@ -154,6 +154,7 @@ function toCashMovementSummary(r: CashMovementReportSummaryRaw): CashMovementRep
     totalExpenses: r.total_expenses,
     totalDrops: r.total_drops,
     totalLoans: r.total_loans ?? 0,
+    totalManualIncomes: r.total_manual_incomes ?? 0,
     totalRefunds: r.total_refunds ?? 0,
   };
 }

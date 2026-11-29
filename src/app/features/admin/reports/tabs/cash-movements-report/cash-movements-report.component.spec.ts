@@ -36,6 +36,7 @@ const mockReport: CashMovementReport = {
     totalExpenses: 300,
     totalDrops: 2000,
     totalLoans: 0,
+    totalManualIncomes: 0,
     totalRefunds: 0,
   },
   rows: [
@@ -273,6 +274,7 @@ describe('CashMovementsReportComponent', () => {
       expect(component.typeLabel('CONVERSION')).toBe('Conversión');
       expect(component.typeLabel('PRESTAMO')).toBe('Préstamo');
       expect(component.typeLabel('REINTEGRO')).toBe('Reintegro');
+      expect(component.typeLabel('INGRESO_MANUAL')).toBe('Ingreso manual');
     });
 
     it('amountPrefix marca en negativo préstamos y reintegros', () => {
