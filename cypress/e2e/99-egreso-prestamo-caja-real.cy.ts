@@ -64,7 +64,11 @@ describe('Egreso de préstamo en caja (real)', () => {
       approveLoanInActiveSession().then(({ creditId, customerName, sessionId, businessDayId }) => {
         cy.intercept('GET', '**/api/cash-register/sessions/*/movements').as('getMovements');
         cy.loginReal('ADMIN', '/admin/cash-register');
-        cy.wait('@getMovements');
+        cy.wait('@getMovements').then((i) => {
+          const rows = (i.response?.body?.data ?? i.response?.body ?? []) as Array<Record<string, unknown>>;
+          const loan = rows.find((r) => r['credit_id'] === creditId || r['id'] === creditId);
+          expect(loan, `movimiento del préstamo en ${JSON.stringify(rows.slice(0, 3))}`).to.exist;
+        });
 
         cy.contains('p:visible', new RegExp(`Desembolso préstamo · ${customerName}`, 'i'), { timeout: 15000 })
           .scrollIntoView()
