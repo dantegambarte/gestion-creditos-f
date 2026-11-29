@@ -51,6 +51,8 @@ export interface CashSession {
 export interface CashSessionSummary {
   collections: number;
   expenses: number;
+  /** Préstamos desembolsados y reintegros por cambio de plan desde la caja. */
+  loans?: number;
   drops: number;
   difference: number;
 }

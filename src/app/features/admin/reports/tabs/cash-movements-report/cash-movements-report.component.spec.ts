@@ -107,6 +107,7 @@ const mockGeneralReport: GeneralCashMovementReport = {
       performedByName: 'Admin',
     },
   ],
+  conversions: [],
 };
 
 describe('CashMovementsReportComponent', () => {

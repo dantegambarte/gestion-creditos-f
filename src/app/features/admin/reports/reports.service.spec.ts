@@ -483,6 +483,46 @@ describe('ReportsService', () => {
         });
     });
 
+    it('mapea las conversiones de medio, y deja [] si faltan', (done) => {
+      apiSpy.get.and.returnValue(
+        of({
+          ...mockGeneralRaw,
+          conversions: [
+            {
+              id: 'c-1',
+              source_method: 'CASH',
+              target_method: 'TRANSFER',
+              amount: 2500,
+              amount_cash: -2500,
+              amount_transfer: 2500,
+              notes: null,
+              created_at: '2026-06-10T10:00:00.000Z',
+              performed_by_name: 'Admin',
+            },
+          ],
+        }),
+      );
+      service
+        .getGeneralCashMovementsReport({ dateFrom: '2026-06-01', dateTo: '2026-06-17' })
+        .subscribe((r) => {
+          expect(r.conversions).toEqual([
+            jasmine.objectContaining({
+              id: 'c-1',
+              sourceMethod: 'CASH',
+              amountCash: -2500,
+              amountTransfer: 2500,
+            }),
+          ]);
+          apiSpy.get.and.returnValue(of(mockGeneralRaw));
+          service
+            .getGeneralCashMovementsReport({ dateFrom: '2026-06-01', dateTo: '2026-06-17' })
+            .subscribe((r2) => {
+              expect(r2.conversions).toEqual([]);
+              done();
+            });
+        });
+    });
+
     it('envía date_from y date_to como params', () => {
       apiSpy.get.and.returnValue(of(mockGeneralRaw));
 
