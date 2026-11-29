@@ -177,9 +177,6 @@ function selectDropdownValue(dropdownSelector: string, label: string): void {
 function stubCreditDetail(
   dashboard: typeof ACTIVE_CASH_DASHBOARD = ACTIVE_CASH_DASHBOARD,
 ): void {
-  cy.intercept('GET', '**/api/cash-register/dashboard*', dashboard).as(
-    'getDashboard',
-  );
   // V4: el bloqueo de caja se decide con la caja operativa activa.
   cy.intercept('GET', '**/api/cash-sessions/active', {
     ok: true,

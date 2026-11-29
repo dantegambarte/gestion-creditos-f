@@ -32,24 +32,6 @@ const YESTERDAY = dateOffset(-1);
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 
-const MOCK_DASHBOARD_WITH_ENGANCHES = {
-  ok: true,
-  data: {
-    date: YESTERDAY,
-    is_closed: false,
-    cash_amount: 55000,
-    transfer_amount: 20000,
-    total_collected: 85000,
-    total_outflows: 5000,
-    net_balance: 80000,
-    approved_count: 3,
-    pending_count: 0,
-    pending_amount: 0,
-    down_payments_total: 10000,
-    down_payments_count: 1,
-  },
-};
-
 const MOCK_PRE_CLOSE_WITH_ENGANCHES_AND_GASTOS = {
   ok: true,
   data: {
@@ -295,11 +277,6 @@ describe('CA-05 real — estructura de /cash-register/pre-close incluye gastos d
 
 describe('CA-04 mock — dashboard muestra enganches de jornada anterior a hoy', () => {
   beforeEach(() => {
-    cy.intercept('GET', '**/api/cash-register/dashboard', {
-      statusCode: 200,
-      body: MOCK_DASHBOARD_WITH_ENGANCHES,
-    }).as('getDashboard');
-
     cy.intercept('GET', '**/api/cash-register/pre-close', {
       statusCode: 200,
       body: MOCK_PRE_CLOSE_WITH_ENGANCHES_AND_GASTOS,
@@ -320,7 +297,7 @@ describe('CA-04 mock — dashboard muestra enganches de jornada anterior a hoy',
       body: MOCK_ACTIVE_SESSION,
     }).as('getActiveSession');
 
-    cy.intercept('GET', '**/api/cash-register/sessions/*/movements', {
+    cy.intercept('GET', '**/api/cash-sessions/*/movements', {
       statusCode: 200,
       body: MOCK_SESSION_MOVEMENTS,
     }).as('getSessionMovements');
@@ -334,7 +311,6 @@ describe('CA-04 mock — dashboard muestra enganches de jornada anterior a hoy',
     cy.loginAs('ADMIN', '/admin/cash-register');
     cy.wait('@getActiveBusinessDay');
     cy.wait('@getActiveSession');
-    cy.wait('@getDashboard');
   });
 
   it('CA-04 — el dashboard carga sin error cuando down_payments_total > 0 para jornada anterior', () => {
@@ -355,11 +331,6 @@ describe('CA-04 mock — dashboard muestra enganches de jornada anterior a hoy',
 
 describe('CA-04 + CA-05 mock — pre-cierre de jornada anterior muestra enganches y gastos', () => {
   beforeEach(() => {
-    cy.intercept('GET', '**/api/cash-register/dashboard', {
-      statusCode: 200,
-      body: MOCK_DASHBOARD_WITH_ENGANCHES,
-    }).as('getDashboard');
-
     cy.intercept('GET', '**/api/cash-register/pre-close', {
       statusCode: 200,
       body: MOCK_PRE_CLOSE_WITH_ENGANCHES_AND_GASTOS,
@@ -380,7 +351,7 @@ describe('CA-04 + CA-05 mock — pre-cierre de jornada anterior muestra enganche
       body: MOCK_ACTIVE_SESSION,
     }).as('getActiveSession');
 
-    cy.intercept('GET', '**/api/cash-register/sessions/*/movements', {
+    cy.intercept('GET', '**/api/cash-sessions/*/movements', {
       statusCode: 200,
       body: MOCK_SESSION_MOVEMENTS,
     }).as('getSessionMovements');
@@ -394,7 +365,6 @@ describe('CA-04 + CA-05 mock — pre-cierre de jornada anterior muestra enganche
     cy.loginAs('ADMIN', '/admin/cash-register');
     cy.wait('@getActiveBusinessDay');
     cy.wait('@getActiveSession');
-    cy.wait('@getDashboard');
 
     // Abrir el cierre V4 de caja operativa, reemplazo del pre-cierre legacy.
     cy.get('[data-cy="admin-cash-register-close-day-cta"]')

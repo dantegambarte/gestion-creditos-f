@@ -1,7 +1,7 @@
 /**
  * SUITE: Jornada Comercial — Regresión CA-02
  *
- * CA-02a: Pasada la medianoche, el dashboard muestra la fecha de la jornada activa
+ * CA-02a: Pasada la medianoche, la caja muestra la fecha de la jornada activa
  *         (ayer) con el badge de advertencia, NO la fecha de hoy.
  *
  * CA-02b: Cerrar caja pasada la medianoche cierra la jornada del día anterior
@@ -33,25 +33,6 @@ const TODAY = dateOffset(0);
 const YESTERDAY = dateOffset(-1);
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
-
-/** Dashboard con jornada de ayer (post-medianoche: hoy no tiene actividad). */
-const MOCK_DASHBOARD_JORNADA_YESTERDAY = {
-  ok: true,
-  data: {
-    date: YESTERDAY,
-    is_closed: false,
-    cash_amount: 50000,
-    transfer_amount: 20000,
-    total_collected: 70000,
-    total_outflows: 5000,
-    net_balance: 65000,
-    approved_count: 3,
-    pending_count: 1,
-    pending_amount: 15000,
-    down_payments_total: 0,
-    down_payments_count: 0,
-  },
-};
 
 const MOCK_PRE_CLOSE_YESTERDAY = {
   ok: true,
@@ -210,13 +191,8 @@ const VIEWPORTS = [
 VIEWPORTS.forEach(({ name, width, height }) => {
   // ── CA-02a: Badge de jornada post-medianoche ───────────────────────────────────
 
-  describe(`CA-02a — Dashboard muestra badge de jornada cuando la fecha activa es anterior a hoy (${name})`, () => {
+  describe(`CA-02a — Caja muestra badge de jornada cuando la fecha activa es anterior a hoy (${name})`, () => {
     beforeEach(() => {
-      cy.intercept('GET', '**/api/cash-register/dashboard', {
-        statusCode: 200,
-        body: MOCK_DASHBOARD_JORNADA_YESTERDAY,
-      }).as('getDashboard');
-
       cy.intercept('GET', '**/api/cash-register/pre-close', {
         statusCode: 200,
         body: MOCK_PRE_CLOSE_YESTERDAY,
@@ -239,10 +215,10 @@ VIEWPORTS.forEach(({ name, width, height }) => {
 
       cy.viewport(width, height);
       cy.loginAs('ADMIN', '/admin/cash-register');
-      cy.wait('@getDashboard');
+      cy.wait('@getActiveBusinessDay');
     });
 
-    it('CA-02a — muestra el badge de jornada anterior cuando dashboard.date < hoy', () => {
+    it('CA-02a — muestra el badge de jornada anterior cuando business_date < hoy', () => {
       cy.get('[data-cy="jornada-post-midnight-badge"]').should('be.visible');
     });
 
@@ -253,22 +229,18 @@ VIEWPORTS.forEach(({ name, width, height }) => {
       cy.get('[data-cy="jornada-post-midnight-badge"]').should('contain', formatted);
     });
 
-    it('CA-02a — NO muestra el badge cuando dashboard.date == hoy', () => {
-      // Re-interceptar con dashboard de hoy
-      cy.intercept('GET', '**/api/cash-register/dashboard', {
+    it('CA-02a — NO muestra el badge cuando business_date == hoy', () => {
+      // Re-interceptar la jornada activa con fecha de hoy
+      cy.intercept('GET', '**/api/business-days/active', {
         statusCode: 200,
         body: {
-          ok: true,
-          data: {
-            ...MOCK_DASHBOARD_JORNADA_YESTERDAY.data,
-            date: TODAY,
-            is_closed: false,
-          },
+          ...MOCK_ACTIVE_BUSINESS_DAY_CA02B,
+          data: { ...MOCK_ACTIVE_BUSINESS_DAY_CA02B.data, business_date: TODAY },
         },
-      }).as('getDashboardToday');
+      }).as('getActiveBusinessDayToday');
 
       cy.reload();
-      cy.wait('@getDashboardToday');
+      cy.wait('@getActiveBusinessDayToday');
 
       cy.get('[data-cy="jornada-post-midnight-badge"]').should('not.exist');
     });
@@ -299,11 +271,6 @@ VIEWPORTS.forEach(({ name, width, height }) => {
 
   describe(`CA-02b — Cerrar caja post-medianoche cierra la jornada del día anterior (${name})`, () => {
     beforeEach(() => {
-      cy.intercept('GET', '**/api/cash-register/dashboard', {
-        statusCode: 200,
-        body: MOCK_DASHBOARD_JORNADA_YESTERDAY,
-      }).as('getDashboard');
-
       cy.intercept('GET', '**/api/business-days/active', {
         statusCode: 200,
         body: MOCK_ACTIVE_BUSINESS_DAY_CA02B,
@@ -314,7 +281,7 @@ VIEWPORTS.forEach(({ name, width, height }) => {
         body: MOCK_ACTIVE_SESSION_CA02B,
       }).as('getActiveSession');
 
-      cy.intercept('GET', '**/api/cash-register/sessions/*/movements', {
+      cy.intercept('GET', '**/api/cash-sessions/*/movements', {
         statusCode: 200,
         body: { ok: true, data: [] },
       }).as('getSessionMovements');
@@ -342,7 +309,6 @@ VIEWPORTS.forEach(({ name, width, height }) => {
       cy.loginAs('ADMIN', '/admin/cash-register');
       cy.wait('@getActiveBusinessDay');
       cy.wait('@getActiveSession');
-      cy.wait('@getDashboard');
     });
 
     it('CA-02b — el botón de cerrar caja existe cuando la jornada no está cerrada', () => {
