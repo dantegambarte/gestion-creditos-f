@@ -222,3 +222,40 @@ describe('PortalDashboardComponent — saldo de la cuota con pago parcial (#131)
     expect(digits(el.querySelector('[data-cy="portal-dashboard-next-amount"]'))).toBe('0');
   });
 });
+
+describe('PortalDashboardComponent — vencido derivado (#138)', () => {
+  /**
+   * Crea el componente con el resumen dado.
+   * @param data - resumen que devuelve el PortalService
+   */
+  function create(data: AccountSummary): PortalDashboardComponent {
+    TestBed.configureTestingModule({
+      imports: [PortalDashboardComponent],
+      providers: [
+        provideRouter([]),
+        { provide: PortalService, useValue: { getAccountSummary: () => of(data) } },
+        { provide: PortalAuthService, useValue: { snapshot: { fullName: 'Ana García' } } },
+      ],
+    });
+    const fixture = TestBed.createComponent(PortalDashboardComponent);
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  }
+
+  it('cuenta como vencida una cuota pasada con estado guardado PENDING, no como próxima', () => {
+    const pastDue = inst({ id: 'past', dueDate: localIso(-3), status: 'PENDING' });
+    const future = inst({ id: 'future', dueDate: localIso(4), status: 'PENDING' });
+    const cmp = create(summary([pastDue, future]));
+
+    expect(cmp.overdueInstallments.map((i) => i.id)).toEqual(['past']);
+    expect(cmp.pendingInstallments.map((i) => i.id)).toEqual(['future']);
+    expect(cmp.pendingUpcomingTotal).toBe(1000);
+  });
+
+  it('una cuota que vence hoy sigue siendo próxima', () => {
+    const cmp = create(summary([inst({ dueDate: localIso(0) })]));
+
+    expect(cmp.overdueInstallments.length).toBe(0);
+    expect(cmp.pendingInstallments.length).toBe(1);
+  });
+});

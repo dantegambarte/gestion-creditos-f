@@ -118,6 +118,7 @@ function mapPortalCredit(raw: Record<string, unknown>): PortalCredit {
     hasOverdue: raw['has_overdue'] as boolean,
     overdueInstallmentsCount: raw['overdue_installments'] as number,
     remainingAmount: (raw['remaining_amount'] as number | null) ?? null,
+    amountPaid: (raw['amount_paid'] as number | null) ?? null,
   };
 }
 
@@ -134,7 +135,7 @@ function mapPortalInstallment(raw: Record<string, unknown>): PortalInstallment {
     amountDue: raw['amount_due'] as number,
     amountPaid: raw['amount_paid'] as number,
     penaltyAmount: raw['penalty_amount'] as number,
-    status: raw['status'] as 'PENDING' | 'OVERDUE' | 'PARTIAL' | 'PAID',
+    status: raw['status'] as PortalInstallment['status'],
   };
 }
 

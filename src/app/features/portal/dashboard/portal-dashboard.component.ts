@@ -38,17 +38,29 @@ export class PortalDashboardComponent implements OnInit {
   }
 
   /**
-   * Cuotas con estado OVERDUE dentro de los próximos vencimientos.
+   * Cuotas vencidas dentro de los próximos vencimientos, con la regla derivada del backend:
+   * estado OVERDUE o vencimiento ya pasado con saldo, aunque el estado guardado sea PENDING (#138).
    */
   get overdueInstallments() {
-    return (this.summary?.upcomingInstallments ?? []).filter((i) => i.status === 'OVERDUE');
+    return (this.summary?.upcomingInstallments ?? []).filter((i) => this.isOverdue(i));
   }
 
   /**
-   * Cuotas PENDING o PARTIAL (no vencidas) dentro de los próximos 30 días.
+   * Cuotas no vencidas (vencimiento hoy o futuro) dentro de los próximos 30 días.
    */
   get pendingInstallments() {
-    return (this.summary?.upcomingInstallments ?? []).filter((i) => i.status !== 'OVERDUE');
+    return (this.summary?.upcomingInstallments ?? []).filter((i) => !this.isOverdue(i));
+  }
+
+  /**
+   * Indica si una cuota está vencida: estado OVERDUE o fecha de vencimiento pasada con saldo
+   * pendiente, igual que el vencido derivado del backend (#138).
+   * @param inst - cuota próxima
+   */
+  isOverdue(inst: UpcomingInstallment): boolean {
+    if (inst.status === 'OVERDUE') return true;
+    const days = this.daysUntil(inst.dueDate);
+    return days != null && days < 0 && this.remainingOf(inst) > 0;
   }
 
   /**
