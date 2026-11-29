@@ -200,6 +200,14 @@ describe('PortalDashboardComponent — saldo de la cuota con pago parcial (#131)
     );
   });
 
+  it('el total al pie de la lista suma saldos, no importes completos', () => {
+    const el = render(summary([partial, inst({ id: 'i-2', amountDue: 1000, amountPaid: 0 })]));
+    const total = el.querySelector('[data-cy="portal-dashboard-upcoming-total"]');
+
+    expect(fixture.componentInstance.pendingUpcomingTotal).toBe(301000);
+    expect(digits(total)).toBe('2301000');
+  });
+
   it('una cuota sin pagos se ve como antes, sin la leyenda de pago parcial', () => {
     const el = render(summary([inst({ amountDue: 390000, amountPaid: 0 })]));
 
