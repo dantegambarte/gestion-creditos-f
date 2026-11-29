@@ -20,8 +20,8 @@
  * además: el rango válido de ambos parámetros es 1-7, pero el job compara
  * contra `Date.getDay()` crudo (0=Domingo...6=Sábado) — un domingo real
  * (getDay()=0) NUNCA puede configurarse como día de cierre porque el mínimo
- * validado es 1. No es parte de lo que este test arregla, pero queda
- * documentado como límite real del sistema.
+ * validado es 1. Corregido en el backend (#130): el job compara en escala ISO
+ * (getDay() || 7), así que el domingo se configura como 7.
  *
  * Verificación vía `GET /admin/cron-logs` (mismo endpoint de auditoría real
  * usado en la suite 72).
@@ -36,11 +36,7 @@ function digitsToLetters(stamp: string): string {
     .join('');
 }
 
-// Un domingo (getDay() = 0) no puede ser día de cierre (rango validado 1-7, ver
-// arriba): la suite se saltea ese día en lugar de fallar la corrida nocturna.
-const describeUnlessSunday = new Date().getDay() === 0 ? describe.skip : describe;
-
-describeUnlessSunday('Cron weeklyCommissionCycle — cierre real del ciclo semanal', () => {
+describe('Cron weeklyCommissionCycle — cierre real del ciclo semanal', () => {
   const stamp = Date.now().toString().slice(-6);
   const customer = {
     fullName: `WeeklyCycle QA ${digitsToLetters(stamp)}`,
@@ -48,7 +44,8 @@ describeUnlessSunday('Cron weeklyCommissionCycle — cierre real del ciclo seman
     phone: `394${stamp}`,
   };
 
-  const todayWeekday = new Date().getDay();
+  // Escala ISO de commission_week_close_day: 1=lunes … 7=domingo.
+  const todayWeekday = new Date().getDay() || 7;
   let sellerFullName: string;
   let creditId: string;
   let originalCloseDay: string;
