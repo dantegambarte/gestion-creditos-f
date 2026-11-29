@@ -259,6 +259,17 @@ function toGeneralCashMovementReport(r: GeneralCashMovementReportRaw): GeneralCa
   return {
     summary: toGeneralCashMovementSummary(r.summary),
     rows: r.rows.map(toGeneralCashMovementRow),
+    conversions: (r.conversions ?? []).map((c) => ({
+      id: c.id,
+      sourceMethod: c.source_method,
+      targetMethod: c.target_method,
+      amount: c.amount,
+      amountCash: c.amount_cash,
+      amountTransfer: c.amount_transfer,
+      notes: c.notes,
+      createdAt: c.created_at,
+      performedByName: c.performed_by_name,
+    })),
   };
 }
 

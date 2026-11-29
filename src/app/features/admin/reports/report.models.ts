@@ -368,9 +368,23 @@ export interface GeneralCashMovementReportRow {
   performedByName: string | null;
 }
 
+/** Conversión de medio en Caja General: no genera movimiento pero mueve el saldo por medio. */
+export interface GeneralCashConversionRow {
+  id: string;
+  sourceMethod: 'CASH' | 'TRANSFER';
+  targetMethod: 'CASH' | 'TRANSFER';
+  amount: number;
+  amountCash: number;
+  amountTransfer: number;
+  notes: string | null;
+  createdAt: string;
+  performedByName: string | null;
+}
+
 export interface GeneralCashMovementReport {
   summary: GeneralCashMovementReportSummary;
   rows: GeneralCashMovementReportRow[];
+  conversions: GeneralCashConversionRow[];
 }
 
 export interface GeneralCashMovementReportSummaryRaw {
@@ -394,9 +408,22 @@ export interface GeneralCashMovementReportRowRaw {
   performed_by_name: string | null;
 }
 
+export interface GeneralCashConversionRowRaw {
+  id: string;
+  source_method: 'CASH' | 'TRANSFER';
+  target_method: 'CASH' | 'TRANSFER';
+  amount: number;
+  amount_cash: number;
+  amount_transfer: number;
+  notes: string | null;
+  created_at: string;
+  performed_by_name: string | null;
+}
+
 export interface GeneralCashMovementReportRaw {
   summary: GeneralCashMovementReportSummaryRaw;
   rows: GeneralCashMovementReportRowRaw[];
+  conversions?: GeneralCashConversionRowRaw[];
 }
 
 export interface CollectionSummaryRaw {
