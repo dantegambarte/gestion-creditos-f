@@ -264,11 +264,6 @@
                 <div>
                   <p class="text-sm font-semibold text-[var(--ff-text-primary)]">
                     {{ session.owner_name || 'Sin asignar' }}
-                    @if (session.shift_label) {
-                      <span class="font-normal text-[var(--ff-text-secondary)]">
-                        · {{ session.shift_label }}</span
-                      >
-                    }
                   </p>
                   <p class="mt-0.5 text-xs text-[var(--ff-text-secondary)]">
                     {{ formatDateTime(session.opened_at) }} →
@@ -466,12 +461,6 @@
               </p>
               <p class="mt-0.5 text-sm text-[var(--ff-text-primary)]">
                 {{ sessionStatusLabel(sessionDetail()!.status) }}
-              </p>
-            </div>
-            <div>
-              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">Turno</p>
-              <p class="mt-0.5 text-sm text-[var(--ff-text-primary)]">
-                {{ sessionDetail()!.shift_label || '—' }}
               </p>
             </div>
             <div>

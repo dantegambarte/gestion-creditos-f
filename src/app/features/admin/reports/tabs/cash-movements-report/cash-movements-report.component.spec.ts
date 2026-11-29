@@ -47,7 +47,6 @@ const mockReport: CashMovementReport = {
       cashSessionId: 'cs-1',
       businessDate: '2026-06-10',
       branchName: 'Sucursal Centro',
-      shiftLabel: null,
       amount: 5000,
       paymentMethod: 'MIXED',
       description: 'Cobro cuota #1 · Juan Pérez',

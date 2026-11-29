@@ -44,7 +44,6 @@ export interface CashSession {
   status: CashSessionStatus;
   closed_at?: string | null;
   closed_by?: string | null;
-  shift_label?: string | null;
   observations?: string | null;
   /** Diferencia total del cierre (cash + transfer). Null si la caja sigue OPEN sin arquear. */
   closure_total_difference?: number | null;
@@ -134,7 +133,6 @@ export interface CashSessionSnapshot {
 
 export interface CashSessionOpenPayload {
   opening_amount: number;
-  shift_label?: string;
   observations?: string;
 }
 

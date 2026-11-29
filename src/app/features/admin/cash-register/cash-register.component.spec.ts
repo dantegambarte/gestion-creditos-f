@@ -16,7 +16,6 @@ describe('CashRegisterComponent', () => {
 
   beforeEach(async () => {
     cashRegisterServiceSpy = jasmine.createSpyObj<CashRegisterService>('CashRegisterService', [
-      'getDashboard',
       'refreshJornadaState',
       'getGeneralCashBalance',
       'createConversion',
@@ -58,22 +57,6 @@ describe('CashRegisterComponent', () => {
         drops: { cash: 0, transfer: 0, items: [] },
         // disponible en la caja del día (lo que antes simulaba dashboard.cashAmount/transferAmount)
         expected: { cash: 1000, transfer: 500 },
-      }),
-    );
-    cashRegisterServiceSpy.getDashboard.and.returnValue(
-      of({
-        date: '2026-06-15',
-        isClosed: false,
-        cashAmount: 1000,
-        transferAmount: 500,
-        totalCollected: 0,
-        totalOutflows: 0,
-        approvedCount: 0,
-        pendingCount: 0,
-        netBalance: 0,
-        pendingAmount: 0,
-        downPaymentsTotal: 0,
-        downPaymentsCount: 0,
       }),
     );
     cashRegisterServiceSpy.refreshJornadaState.and.returnValue(
@@ -195,6 +178,9 @@ describe('CashRegisterComponent', () => {
       expect(cashRegisterServiceSpy.createConversion).toHaveBeenCalledWith(
         jasmine.objectContaining({ criteria: 'COMPANY' }),
       );
+      expect(cashRegisterServiceSpy.createConversion.calls.mostRecent().args[0]).not.toEqual(
+        jasmine.objectContaining({ registerDate: jasmine.anything() }),
+      );
     });
   });
 
@@ -284,24 +270,24 @@ describe('CashRegisterComponent', () => {
     afterEach(() => jasmine.clock().uninstall());
 
     /**
-     * Fija el reloj a una hora local y carga un dashboard con la fecha dada.
+     * Fija el reloj a una hora local y carga una jornada activa con la fecha dada.
      * @param {Date} now - instante local simulado
-     * @param {string} date - fecha YYYY-MM-DD del dashboard
+     * @param {string} date - fecha YYYY-MM-DD de la jornada activa
      */
-    function setNowAndDashboard(now: Date, date: string): void {
+    function setNowAndBusinessDay(now: Date, date: string): void {
       jasmine.clock().install();
       jasmine.clock().mockDate(now);
-      component.dashboard.set({ date } as never);
+      component.activeBusinessDay.set({ business_date: date } as never);
     }
 
     it('no marca post-medianoche la jornada de hoy a las 22:30 hora local', () => {
       // A las 22:30 en UTC-3, toISOString() ya devuelve el día siguiente.
-      setNowAndDashboard(new Date(2026, 10, 26, 22, 30), '2026-11-26');
+      setNowAndBusinessDay(new Date(2026, 10, 26, 22, 30), '2026-11-26');
       expect(component.isPostMidnightJornada()).toBeFalse();
     });
 
     it('marca post-medianoche una jornada de ayer', () => {
-      setNowAndDashboard(new Date(2026, 10, 27, 0, 30), '2026-11-26');
+      setNowAndBusinessDay(new Date(2026, 10, 27, 0, 30), '2026-11-26');
       expect(component.isPostMidnightJornada()).toBeTrue();
     });
   });

@@ -47,11 +47,4 @@ describe('loadingInterceptor', () => {
     httpMock.expectOne('/api/b').flush({});
     expect(loading.isLoading()).toBeFalse();
   });
-
-  it('no activa el spinner para endpoints silenciosos de polling', () => {
-    http.get('/api/cash-register/dashboard').subscribe();
-    expect(loading.isLoading()).toBeFalse();
-
-    httpMock.expectOne('/api/cash-register/dashboard').flush({});
-  });
 });
