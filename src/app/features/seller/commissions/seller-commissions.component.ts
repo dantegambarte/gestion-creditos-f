@@ -18,6 +18,7 @@ import { ErrorStateComponent } from '../../../shared/states/error-state/error-st
 import { CommissionsService } from '../../admin/commissions/commissions.service';
 import { FfBackTopFabComponent } from '../../../shared/components/back-top-fab/ff-back-top-fab.component';
 import {
+  COMMISSION_STATUS_FILTER_OPTIONS,
   Commission,
   CommissionStatus,
   Liquidation,
@@ -59,11 +60,7 @@ export class SellerCommissionsComponent implements OnInit, OnDestroy {
 
   filterStatus: CommissionStatus | null = null;
 
-  readonly statusOptions = [
-    { label: 'Pendiente', value: 'PENDING' as CommissionStatus },
-    { label: 'Pagada', value: 'PAID' as CommissionStatus },
-    { label: 'Revertida', value: 'REVERSED' as CommissionStatus },
-  ];
+  readonly statusOptions = COMMISSION_STATUS_FILTER_OPTIONS;
 
   ngOnInit(): void {
     this.header.set([{ label: 'Mis comisiones' }]);
