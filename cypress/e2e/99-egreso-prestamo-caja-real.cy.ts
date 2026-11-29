@@ -70,7 +70,9 @@ describe('Egreso de préstamo en caja (real)', () => {
           expect(loan, `movimiento del préstamo en ${JSON.stringify(rows.slice(0, 3))}`).to.exist;
         });
 
-        cy.contains('p:visible', new RegExp(`Desembolso préstamo · ${customerName}`, 'i'), { timeout: 15000 })
+        cy.contains('button', 'Ver todos los movimientos').scrollIntoView().click();
+        cy.get('[data-cy="cash-movements-dialog"]')
+          .contains('p:visible', new RegExp(`Desembolso préstamo · ${customerName}`, 'i'), { timeout: 15000 })
           .scrollIntoView()
           .should('be.visible')
           .find('[data-cy="movement-credit-link"]')
