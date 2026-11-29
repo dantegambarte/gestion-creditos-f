@@ -32,6 +32,7 @@ describe('CashRegisterService', () => {
     service.getSessionMovements('cs-1').subscribe((rows) => {
       expect(rows[0].creditId).toBe('c1');
       expect(rows[1].creditId).toBeNull();
+      expect(apiSpy.get).toHaveBeenCalledWith('cash-sessions/cs-1/movements');
       done();
     });
   });
@@ -150,9 +151,10 @@ describe('CashRegisterService', () => {
     });
   });
 
-  it('createConversion no envía register_date', () => {
+  it('createConversion posta a cash-sessions/conversions sin register_date', () => {
     apiSpy.post.and.returnValue(of({}));
     service.createConversion({ criteria: 'DAILY', sourceMethod: 'CASH', amount: 100 }).subscribe();
+    expect(apiSpy.post.calls.mostRecent().args[0]).toBe('cash-sessions/conversions');
     const body = apiSpy.post.calls.mostRecent().args[1] as Record<string, unknown>;
     expect(body).toEqual({ criteria: 'DAILY', source_method: 'CASH', amount: 100 });
   });

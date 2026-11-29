@@ -122,7 +122,7 @@ export class CashRegisterService {
     };
     if (payload.notes) body['notes'] = payload.notes;
     return this.api
-      .post<CashConversionRaw>('cash-register/conversions', body)
+      .post<CashConversionRaw>('cash-sessions/conversions', body)
       .pipe(map(toCashConversion));
   }
 
@@ -192,7 +192,7 @@ export class CashRegisterService {
    */
   getSessionMovements(cashSessionId: string): Observable<CashRegisterMovement[]> {
     return this.api
-      .get<CashRegisterMovementRaw[]>(`cash-register/sessions/${cashSessionId}/movements`)
+      .get<CashRegisterMovementRaw[]>(`cash-sessions/${cashSessionId}/movements`)
       .pipe(map((items) => items.map(toCashRegisterMovement)));
   }
 
