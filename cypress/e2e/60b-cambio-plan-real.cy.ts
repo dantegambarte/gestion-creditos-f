@@ -91,8 +91,21 @@ describe('Cambio de plan — acortar cuotas restantes (real)', () => {
     cy.viewport(1280, 720);
     expect(creditId, 'crédito del setup').to.be.a('string').and.not.be.empty;
 
+    // Se espera al detalle del crédito antes de clickear: la página se
+    // re-renderiza al llegar las respuestas (estado de caja, header) y un click
+    // durante ese reflow se perdía. La simulación (GET plan-change/simulate)
+    // sólo se dispara al abrir el diálogo: esperarla confirma que el click llegó.
+    cy.intercept('GET', new RegExp(`/api/credits/${creditId}$`)).as('creditDetail');
+    cy.intercept('GET', /\/api\/credits\/[^/]+\/plan-change\/simulate/).as('planSimulate');
+
     cy.loginReal('ADMIN', `/admin/operations/${creditId}`);
-    cy.contains('button', 'Cambiar plan', { timeout: 20000 }).should('be.visible').click();
+    cy.wait('@creditDetail', { timeout: 20000 }).its('response.statusCode').should('eq', 200);
+    cy.contains('button', 'Cambiar plan', { timeout: 20000 })
+      .should('be.visible')
+      .and('not.be.disabled');
+    // Re-consulta antes del click para no actuar sobre un nodo re-renderizado.
+    cy.contains('button', 'Cambiar plan').click();
+    cy.wait('@planSimulate', { timeout: 20000 }).its('response.statusCode').should('eq', 200);
 
     // Varios diálogos de acción (Refinanciar/Castigar/etc) viven en el DOM al
     // mismo tiempo (ocultos) — se escopea explícitamente al p-dialog cuyo
