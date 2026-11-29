@@ -46,10 +46,7 @@
     <div
       class="overflow-hidden rounded-xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)]"
     >
-      <div
-        class="hidden md:block"
-        data-cy="admin-cash-sessions-report-desktop-skeleton"
-      >
+      <div class="hidden md:block" data-cy="admin-cash-sessions-report-desktop-skeleton">
         @for (_ of [1, 2, 3, 4, 5]; track _) {
           <div
             class="flex items-center gap-4 border-b border-[var(--ff-border-subtle)] px-5 py-3 last:border-0"
@@ -60,10 +57,7 @@
           </div>
         }
       </div>
-      <div
-        class="space-y-3 p-4 md:hidden"
-        data-cy="admin-cash-sessions-report-mobile-skeleton"
-      >
+      <div class="space-y-3 p-4 md:hidden" data-cy="admin-cash-sessions-report-mobile-skeleton">
         @for (_ of [1, 2, 3]; track _) {
           <article
             class="rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-bg)] p-4"
@@ -72,11 +66,7 @@
               <p-skeleton width="6rem" height="1rem" />
               <p-skeleton width="4rem" height="1.5rem" borderRadius="999px" />
             </div>
-            <p-skeleton
-              height="2.75rem"
-              borderRadius="0.75rem"
-              styleClass="mt-4"
-            />
+            <p-skeleton height="2.75rem" borderRadius="0.75rem" styleClass="mt-4" />
           </article>
         }
       </div>
@@ -89,18 +79,13 @@
       data-cy="cash-sessions-empty-state"
     >
       <i class="pi pi-inbox text-2xl text-[var(--ff-text-muted)]"></i>
-      <p class="text-sm text-[var(--ff-text-muted)]">
-        Sin jornadas para el período seleccionado.
-      </p>
+      <p class="text-sm text-[var(--ff-text-muted)]">Sin jornadas para el período seleccionado.</p>
     </div>
   } @else {
     <div
       class="overflow-hidden rounded-xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)]"
     >
-      <table
-        class="hidden w-full text-sm md:table"
-        data-cy="admin-cash-sessions-report-table"
-      >
+      <table class="hidden w-full text-sm md:table" data-cy="admin-cash-sessions-report-table">
         <thead>
           <tr class="border-b border-[var(--ff-border-subtle)]">
             <th
@@ -147,10 +132,7 @@
           }
         </tbody>
       </table>
-      <div
-        class="space-y-3 p-4 md:hidden"
-        data-cy="admin-cash-sessions-report-mobile-list"
-      >
+      <div class="space-y-3 p-4 md:hidden" data-cy="admin-cash-sessions-report-mobile-list">
         @for (day of businessDays; track day.id) {
           <article
             class="rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-bg)] p-4"
@@ -163,9 +145,7 @@
                 >
                   Fecha
                 </p>
-                <p
-                  class="mt-1 font-mono text-base font-bold text-[var(--ff-text-primary)]"
-                >
+                <p class="mt-1 font-mono text-base font-bold text-[var(--ff-text-primary)]">
                   {{ formatDate(day.business_date) }}
                 </p>
               </div>
@@ -188,10 +168,7 @@
           </article>
         }
       </div>
-      <ff-back-top-fab
-        [itemCount]="businessDays.length"
-        dataCy="cash-sessions-back-top-action"
-      />
+      <ff-back-top-fab [itemCount]="businessDays.length" dataCy="cash-sessions-back-top-action" />
     </div>
   }
 </div>
@@ -221,9 +198,7 @@
       class="flex items-center justify-between gap-4 border-b border-[var(--ff-border)] px-6 py-5"
     >
       <div>
-        <h2 class="text-xl font-bold text-[var(--ff-text-primary)]">
-          Cajas de la jornada
-        </h2>
+        <h2 class="text-xl font-bold text-[var(--ff-text-primary)]">Cajas de la jornada</h2>
         @if (jornadaDetail()) {
           <p class="mt-1 text-xs text-[var(--ff-text-secondary)]">
             {{ formatDate(jornadaDetail()!.business_date) }} ·
@@ -256,9 +231,7 @@
               </div>
               <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 @for (__ of [1, 2, 3, 4]; track __) {
-                  <div
-                    class="rounded-lg bg-[var(--ff-panel)] px-3 py-2 space-y-1"
-                  >
+                  <div class="rounded-lg bg-[var(--ff-panel)] px-3 py-2 space-y-1">
                     <p-skeleton width="3.5rem" height="0.6rem" />
                     <p-skeleton width="4.5rem" height="0.9rem" />
                   </div>
@@ -268,9 +241,7 @@
           }
         </div>
       } @else if (jornadaError()) {
-        <div
-          class="rounded-xl border border-red-400/25 bg-red-500/10 p-3 text-sm text-red-200"
-        >
+        <div class="rounded-xl border border-red-400/25 bg-red-500/10 p-3 text-sm text-red-200">
           {{ jornadaError()!.message }}
         </div>
       } @else if (jornadaSessions().length === 0) {
@@ -291,10 +262,8 @@
             >
               <div class="flex items-center justify-between gap-4">
                 <div>
-                  <p
-                    class="text-sm font-semibold text-[var(--ff-text-primary)]"
-                  >
-                    {{ session.owner_name || "Sin asignar" }}
+                  <p class="text-sm font-semibold text-[var(--ff-text-primary)]">
+                    {{ session.owner_name || 'Sin asignar' }}
                     @if (session.shift_label) {
                       <span class="font-normal text-[var(--ff-text-secondary)]">
                         · {{ session.shift_label }}</span
@@ -316,11 +285,9 @@
               </div>
 
               @if (session.summary) {
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
                   <div class="rounded-lg bg-[var(--ff-panel)] px-3 py-2">
-                    <p
-                      class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-                    >
+                    <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                       Cobros
                     </p>
                     <p class="text-sm font-mono font-semibold text-emerald-300">
@@ -328,50 +295,49 @@
                     </p>
                   </div>
                   <div class="rounded-lg bg-[var(--ff-panel)] px-3 py-2">
-                    <p
-                      class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-                    >
+                    <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                       Gastos
                     </p>
                     <p class="text-sm font-mono font-semibold text-red-300">
                       {{ formatCurrency(session.summary.expenses) }}
                     </p>
                   </div>
+                  <div
+                    class="rounded-lg bg-[var(--ff-panel)] px-3 py-2"
+                    data-cy="cash-session-summary-loans"
+                  >
+                    <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
+                      Préstamos
+                    </p>
+                    <p class="text-sm font-mono font-semibold text-red-300">
+                      {{ formatCurrency(session.summary.loans ?? 0) }}
+                    </p>
+                  </div>
                   <div class="rounded-lg bg-[var(--ff-panel)] px-3 py-2">
-                    <p
-                      class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-                    >
+                    <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                       Drops
                     </p>
-                    <p
-                      class="font-mono text-sm font-semibold text-[var(--ff-text-primary)]"
-                    >
+                    <p class="font-mono text-sm font-semibold text-[var(--ff-text-primary)]">
                       {{ formatCurrency(session.summary.drops) }}
                     </p>
                   </div>
                   <div class="rounded-lg bg-[var(--ff-panel)] px-3 py-2">
-                    <p
-                      class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-                    >
+                    <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                       Diferencia
                     </p>
                     <p
                       class="text-sm font-mono font-semibold"
                       [class.text-emerald-300]="
-                        differenceTone(session.closure_difference_status) ===
-                        'success'
+                        differenceTone(session.closure_difference_status) === 'success'
                       "
                       [class.text-amber-300]="
-                        differenceTone(session.closure_difference_status) ===
-                        'warning'
+                        differenceTone(session.closure_difference_status) === 'warning'
                       "
                       [class.text-red-300]="
-                        differenceTone(session.closure_difference_status) ===
-                        'danger'
+                        differenceTone(session.closure_difference_status) === 'danger'
                       "
                       [class.text-white]="
-                        differenceTone(session.closure_difference_status) ===
-                        'neutral'
+                        differenceTone(session.closure_difference_status) === 'neutral'
                       "
                     >
                       {{ formatCurrency(session.summary.difference) }}
@@ -396,9 +362,7 @@
       }
     </div>
 
-    <footer
-      class="flex justify-end border-t border-[var(--ff-border)] px-6 py-4"
-    >
+    <footer class="flex justify-end border-t border-[var(--ff-border)] px-6 py-4">
       <button
         type="button"
         class="h-10 rounded-xl border border-blue-400/40 px-4 text-sm font-semibold text-white transition hover:bg-blue-500/15"
@@ -435,12 +399,10 @@
       class="flex items-center justify-between gap-4 border-b border-[var(--ff-border)] px-6 py-5"
     >
       <div>
-        <h2 class="text-xl font-bold text-[var(--ff-text-primary)]">
-          Cierre de caja
-        </h2>
+        <h2 class="text-xl font-bold text-[var(--ff-text-primary)]">Cierre de caja</h2>
         @if (sessionDetail()) {
           <p class="mt-1 text-xs text-[var(--ff-text-secondary)]">
-            {{ sessionDetail()!.owner?.full_name || "Sin asignar" }} ·
+            {{ sessionDetail()!.owner?.full_name || 'Sin asignar' }} ·
             {{ formatDateTime(sessionDetail()!.opened_at) }} →
             {{ formatDateTime(sessionDetail()!.closed_at) }}
           </p>
@@ -472,26 +434,18 @@
           </div>
         </div>
       } @else if (sessionError()) {
-        <div
-          class="rounded-xl border border-red-400/25 bg-red-500/10 p-3 text-sm text-red-200"
-        >
+        <div class="rounded-xl border border-red-400/25 bg-red-500/10 p-3 text-sm text-red-200">
           {{ sessionError()!.message }}
         </div>
       } @else if (sessionDetail()) {
         <!-- Datos generales -->
-        <div
-          class="rounded-xl border border-[var(--ff-border)] bg-[var(--ff-bg)] p-4"
-        >
-          <p
-            class="mb-3 text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-          >
+        <div class="rounded-xl border border-[var(--ff-border)] bg-[var(--ff-bg)] p-4">
+          <p class="mb-3 text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
             Datos generales
           </p>
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div>
-              <p
-                class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-              >
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                 Apertura
               </p>
               <p class="mt-0.5 text-sm text-[var(--ff-text-primary)]">
@@ -499,9 +453,7 @@
               </p>
             </div>
             <div>
-              <p
-                class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-              >
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                 Cierre
               </p>
               <p class="mt-0.5 text-sm text-[var(--ff-text-primary)]">
@@ -509,9 +461,7 @@
               </p>
             </div>
             <div>
-              <p
-                class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-              >
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                 Estado
               </p>
               <p class="mt-0.5 text-sm text-[var(--ff-text-primary)]">
@@ -519,19 +469,13 @@
               </p>
             </div>
             <div>
-              <p
-                class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-              >
-                Turno
-              </p>
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">Turno</p>
               <p class="mt-0.5 text-sm text-[var(--ff-text-primary)]">
-                {{ sessionDetail()!.shift_label || "—" }}
+                {{ sessionDetail()!.shift_label || '—' }}
               </p>
             </div>
             <div>
-              <p
-                class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-              >
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                 Monto inicial
               </p>
               <p class="mt-0.5 font-mono text-sm text-[var(--ff-text-primary)]">
@@ -539,41 +483,29 @@
               </p>
             </div>
             <div>
-              <p
-                class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-              >
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                 Diferencia de cierre
               </p>
               <p
                 class="mt-0.5 font-mono text-sm"
                 [class.text-emerald-300]="
-                  differenceTone(sessionDetail()!.closure_difference_status) ===
-                  'success'
+                  differenceTone(sessionDetail()!.closure_difference_status) === 'success'
                 "
                 [class.text-amber-300]="
-                  differenceTone(sessionDetail()!.closure_difference_status) ===
-                  'warning'
+                  differenceTone(sessionDetail()!.closure_difference_status) === 'warning'
                 "
                 [class.text-red-300]="
-                  differenceTone(sessionDetail()!.closure_difference_status) ===
-                  'danger'
+                  differenceTone(sessionDetail()!.closure_difference_status) === 'danger'
                 "
                 [class.text-white]="
-                  differenceTone(sessionDetail()!.closure_difference_status) ===
-                  'neutral'
+                  differenceTone(sessionDetail()!.closure_difference_status) === 'neutral'
                 "
               >
-                {{
-                  formatCurrencyOrDash(
-                    sessionDetail()!.closure_total_difference
-                  )
-                }}
+                {{ formatCurrencyOrDash(sessionDetail()!.closure_total_difference) }}
               </p>
             </div>
             <div>
-              <p
-                class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-              >
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                 Cerrado por
               </p>
               <p class="mt-0.5 font-mono text-sm text-[var(--ff-text-primary)]">
@@ -585,91 +517,60 @@
 
         <!-- Totales de cobros / gastos / drops / diferencia -->
         @if (sessionDetail()!.closure_snapshot) {
-          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div
-              class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2"
-            >
-              <p
-                class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-              >
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2">
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                 Cobros
               </p>
               <p class="text-sm font-mono font-semibold text-emerald-300">
-                {{
-                  formatCurrency(
-                    closureSummary(sessionDetail()!.closure_snapshot!)
-                      .collections
-                  )
-                }}
+                {{ formatCurrency(closureSummary(sessionDetail()!.closure_snapshot!).collections) }}
               </p>
             </div>
-            <div
-              class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2"
-            >
-              <p
-                class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-              >
+            <div class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2">
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                 Gastos
               </p>
               <p class="text-sm font-mono font-semibold text-red-300">
-                {{
-                  formatCurrency(
-                    closureSummary(sessionDetail()!.closure_snapshot!).expenses
-                  )
-                }}
+                {{ formatCurrency(closureSummary(sessionDetail()!.closure_snapshot!).expenses) }}
               </p>
             </div>
             <div
               class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2"
+              data-cy="cash-session-detail-loans"
             >
-              <p
-                class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-              >
-                Drops
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
+                Préstamos
               </p>
-              <p
-                class="font-mono text-sm font-semibold text-[var(--ff-text-primary)]"
-              >
-                {{
-                  formatCurrency(
-                    closureSummary(sessionDetail()!.closure_snapshot!).drops
-                  )
-                }}
+              <p class="text-sm font-mono font-semibold text-red-300">
+                {{ formatCurrency(closureSummary(sessionDetail()!.closure_snapshot!).loans ?? 0) }}
               </p>
             </div>
-            <div
-              class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2"
-            >
-              <p
-                class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-              >
+            <div class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2">
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">Drops</p>
+              <p class="font-mono text-sm font-semibold text-[var(--ff-text-primary)]">
+                {{ formatCurrency(closureSummary(sessionDetail()!.closure_snapshot!).drops) }}
+              </p>
+            </div>
+            <div class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2">
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                 Diferencia
               </p>
               <p
                 class="text-sm font-mono font-semibold"
                 [class.text-emerald-300]="
-                  differenceTone(sessionDetail()!.closure_difference_status) ===
-                  'success'
+                  differenceTone(sessionDetail()!.closure_difference_status) === 'success'
                 "
                 [class.text-amber-300]="
-                  differenceTone(sessionDetail()!.closure_difference_status) ===
-                  'warning'
+                  differenceTone(sessionDetail()!.closure_difference_status) === 'warning'
                 "
                 [class.text-red-300]="
-                  differenceTone(sessionDetail()!.closure_difference_status) ===
-                  'danger'
+                  differenceTone(sessionDetail()!.closure_difference_status) === 'danger'
                 "
                 [class.text-white]="
-                  differenceTone(sessionDetail()!.closure_difference_status) ===
-                  'neutral'
+                  differenceTone(sessionDetail()!.closure_difference_status) === 'neutral'
                 "
               >
-                {{
-                  formatCurrency(
-                    closureSummary(sessionDetail()!.closure_snapshot!)
-                      .difference
-                  )
-                }}
+                {{ formatCurrency(closureSummary(sessionDetail()!.closure_snapshot!).difference) }}
               </p>
             </div>
           </div>
@@ -692,27 +593,15 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-[var(--ff-border)]">
-                @for (
-                  detail of sessionDetail()!.closure_details;
-                  track detail.id
-                ) {
+                @for (detail of sessionDetail()!.closure_details; track detail.id) {
                   <tr class="bg-[var(--ff-panel)]">
-                    <td
-                      class="px-4 py-3 font-semibold text-[var(--ff-text-primary)]"
-                    >
-                      {{
-                        paymentMethodLabels[detail.payment_method] ||
-                          detail.payment_method
-                      }}
+                    <td class="px-4 py-3 font-semibold text-[var(--ff-text-primary)]">
+                      {{ paymentMethodLabels[detail.payment_method] || detail.payment_method }}
                     </td>
-                    <td
-                      class="px-4 py-3 text-right font-mono text-[var(--ff-text-primary)]"
-                    >
+                    <td class="px-4 py-3 text-right font-mono text-[var(--ff-text-primary)]">
                       {{ formatCurrency(detail.expected_amount) }}
                     </td>
-                    <td
-                      class="px-4 py-3 text-right font-mono text-[var(--ff-text-primary)]"
-                    >
+                    <td class="px-4 py-3 text-right font-mono text-[var(--ff-text-primary)]">
                       {{ formatCurrency(detail.declared_amount) }}
                     </td>
                     <td
@@ -723,17 +612,13 @@
                       [class.text-amber-300]="
                         differenceTone(detail.difference_status) === 'warning'
                       "
-                      [class.text-red-300]="
-                        differenceTone(detail.difference_status) === 'danger'
-                      "
+                      [class.text-red-300]="differenceTone(detail.difference_status) === 'danger'"
                     >
                       {{ formatCurrency(detail.difference) }}
                     </td>
                   </tr>
                   @if (detail.notes) {
-                    <tr
-                      class="bg-[var(--ff-bg)] text-xs text-[var(--ff-text-secondary)]"
-                    >
+                    <tr class="bg-[var(--ff-bg)] text-xs text-[var(--ff-text-secondary)]">
                       <td class="px-4 py-2" colspan="4">{{ detail.notes }}</td>
                     </tr>
                   }
@@ -745,23 +630,15 @@
               class="flex flex-col gap-3 p-3 md:hidden"
               data-cy="cash-session-detail-closure-mobile-list"
             >
-              @for (
-                detail of sessionDetail()!.closure_details;
-                track detail.id
-              ) {
+              @for (detail of sessionDetail()!.closure_details; track detail.id) {
                 <article
                   class="rounded-xl border border-[var(--ff-border)] bg-[var(--ff-panel)] p-3"
                   data-cy="cash-session-detail-closure-mobile-card"
                 >
                   <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                      <p
-                        class="truncate text-sm font-semibold text-[var(--ff-text-primary)]"
-                      >
-                        {{
-                          paymentMethodLabels[detail.payment_method] ||
-                            detail.payment_method
-                        }}
+                      <p class="truncate text-sm font-semibold text-[var(--ff-text-primary)]">
+                        {{ paymentMethodLabels[detail.payment_method] || detail.payment_method }}
                       </p>
                       @if (detail.notes) {
                         <p class="mt-1 text-xs text-[var(--ff-text-secondary)]">
@@ -777,9 +654,7 @@
                       [class.text-amber-300]="
                         differenceTone(detail.difference_status) === 'warning'
                       "
-                      [class.text-red-300]="
-                        differenceTone(detail.difference_status) === 'danger'
-                      "
+                      [class.text-red-300]="differenceTone(detail.difference_status) === 'danger'"
                     >
                       {{ formatCurrency(detail.difference) }}
                     </p>
@@ -811,33 +686,26 @@
         <!-- Drops -->
         @if (sessionDetail()!.drops.length > 0) {
           <div>
-            <p
-              class="mb-2 text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-            >
+            <p class="mb-2 text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
               Drops a Caja General
             </p>
             <div
               class="divide-y divide-[var(--ff-border)] overflow-hidden rounded-xl border border-[var(--ff-border)] bg-[var(--ff-bg)]"
             >
               @for (drop of sessionDetail()!.drops; track drop.id) {
-                <div
-                  class="flex items-center justify-between px-4 py-2.5 text-sm"
-                >
+                <div class="flex items-center justify-between px-4 py-2.5 text-sm">
                   <div>
                     <span class="font-mono text-[var(--ff-text-primary)]">
                       {{ formatCurrency(drop.amount) }}
                     </span>
                     <span class="ml-2 text-xs text-[var(--ff-text-secondary)]">
-                      {{
-                        paymentMethodLabels[drop.payment_method] ||
-                          drop.payment_method
-                      }}
+                      {{ paymentMethodLabels[drop.payment_method] || drop.payment_method }}
                       @if (drop.reason) {
                         · {{ drop.reason }}
                       }
                     </span>
                   </div>
-                  @if (drop.status === "REVERSED") {
+                  @if (drop.status === 'REVERSED') {
                     <span
                       class="text-[10px] uppercase tracking-widest px-2 py-1 rounded-md font-semibold bg-red-500/15 text-red-300"
                     >
@@ -852,9 +720,7 @@
 
         @if (sessionDetail()!.observations) {
           <div>
-            <p
-              class="mb-2 text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
-            >
+            <p class="mb-2 text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
               Observaciones
             </p>
             <p class="text-sm text-[var(--ff-text-secondary)]">
@@ -865,9 +731,7 @@
       }
     </div>
 
-    <footer
-      class="flex justify-end border-t border-[var(--ff-border)] px-6 py-4"
-    >
+    <footer class="flex justify-end border-t border-[var(--ff-border)] px-6 py-4">
       <button
         type="button"
         class="h-10 rounded-xl border border-blue-400/40 px-4 text-sm font-semibold text-white transition hover:bg-blue-500/15"

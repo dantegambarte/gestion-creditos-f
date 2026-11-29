@@ -215,6 +215,36 @@
               </article>
             }
           </div>
+          @if (generalReport.conversions.length > 0) {
+            <div
+              class="border-t border-[var(--ff-border-subtle)] p-4"
+              data-cy="cash-movements-general-conversions"
+            >
+              <p class="mb-3 text-[10px] uppercase tracking-widest text-[var(--ff-text-secondary)]">
+                Conversiones de medio
+              </p>
+              <div class="flex flex-col gap-2">
+                @for (conv of generalReport.conversions; track conv.id) {
+                  <div
+                    class="flex items-center justify-between gap-3 rounded-xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] px-4 py-3 text-sm"
+                    data-cy="cash-movements-general-conversion"
+                  >
+                    <div class="min-w-0">
+                      <p class="font-semibold text-[var(--ff-text-primary)]">
+                        {{ methodLabel(conv.sourceMethod) }} → {{ methodLabel(conv.targetMethod) }}
+                      </p>
+                      <p class="truncate text-xs text-[var(--ff-text-muted)]">
+                        {{ formatDateTime(conv.createdAt) }} · {{ conv.performedByName || '—' }}
+                      </p>
+                    </div>
+                    <span class="shrink-0 font-mono font-semibold text-blue-400">{{
+                      formatCurrency(conv.amount)
+                    }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+          }
           <ff-back-top-fab
             [itemCount]="generalReport.rows.length"
             dataCy="cash-movements-back-top-action"
