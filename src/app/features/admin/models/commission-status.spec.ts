@@ -1,4 +1,8 @@
-import { commissionStatusLabel, commissionStatusSeverity } from './commission.model';
+import {
+  COMMISSION_STATUS_FILTER_OPTIONS,
+  commissionStatusLabel,
+  commissionStatusSeverity,
+} from './commission.model';
 
 describe('commissionStatusLabel / commissionStatusSeverity', () => {
   it('PENDING: Pendiente / warning', () => {
@@ -19,5 +23,15 @@ describe('commissionStatusLabel / commissionStatusSeverity', () => {
   it('estado desconocido: valor crudo / warning', () => {
     expect(commissionStatusLabel('OTRO')).toBe('OTRO');
     expect(commissionStatusSeverity('OTRO')).toBe('warning');
+  });
+});
+
+describe('COMMISSION_STATUS_FILTER_OPTIONS (#160)', () => {
+  // REVERSED no se usa (back #149): la falta de pago no afecta las comisiones.
+  it('ofrece solo Pendiente y Pagada', () => {
+    expect(COMMISSION_STATUS_FILTER_OPTIONS).toEqual([
+      { label: 'Pendiente', value: 'PENDING' },
+      { label: 'Pagada', value: 'PAID' },
+    ]);
   });
 });
