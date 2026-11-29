@@ -15,6 +15,24 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { PortalCreditDetail, PortalInstallment } from '../../models/portal.models';
 import { PortalService } from '../../portal.service';
 
+/** Estados de cuota que todavía adeudan saldo (mismo criterio que el backend). */
+const OWED_STATUSES: PortalInstallment['status'][] = ['PENDING', 'OVERDUE', 'PARTIAL'];
+
+/**
+ * Indica si una cuota está vencida según la regla derivada del backend:
+ * vencimiento anterior a hoy, saldo pendiente y estado adeudado (sin días de gracia).
+ * @param inst - cuota a evaluar
+ */
+function isDerivedOverdue(inst: PortalInstallment): boolean {
+  const today = new Date();
+  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  return (
+    OWED_STATUSES.includes(inst.status) &&
+    inst.amountDue - inst.amountPaid > 0 &&
+    inst.dueDate.slice(0, 10) < todayIso
+  );
+}
+
 @Component({
   selector: 'app-portal-credit-detail',
   imports: [FfBackTopFabComponent, CommonModule, CurrencyPipe, DatePipe, SkeletonModule],
@@ -98,10 +116,11 @@ export class PortalCreditDetailComponent implements OnInit {
   }
 
   /**
-   * Primera cuota no pagada (siguiente a abonar o ya vencida).
+   * Primera cuota adeudada (siguiente a abonar o ya vencida); ignora cuotas canceladas por
+   * cambio de plan, refinanciadas o castigadas (#138).
    */
   get nextInstallment(): PortalInstallment | null {
-    return (this.credit?.installments ?? []).find((i) => i.status !== 'PAID') ?? null;
+    return (this.credit?.installments ?? []).find((i) => OWED_STATUSES.includes(i.status)) ?? null;
   }
 
   /**
@@ -144,27 +163,37 @@ export class PortalCreditDetailComponent implements OnInit {
   }
 
   /**
-   * Calcula el total ya pagado sumando los montos pagados de cada cuota.
+   * Total ya pagado: usa `amount_paid` del backend; si no viene, suma lo pagado de cada cuota
+   * (misma regla del backend, incluye pagos parciales) (#138).
    */
   get totalPaid(): number {
+    const fromApi = this.credit?.amountPaid;
+    if (fromApi != null) return fromApi;
     return (this.credit?.installments ?? []).reduce((sum, i) => sum + i.amountPaid, 0);
   }
 
   /**
-   * Calcula la deuda restante sumando la diferencia entre monto debido y pagado
-   * de las cuotas que no están completamente pagadas.
+   * Deuda restante: usa `remaining_amount` del backend; si no viene, aplica la misma regla
+   * (solo cuotas PENDING/OVERDUE/PARTIAL), así una cuota cancelada por cambio de plan no suma (#138).
    */
   get pendingBalance(): number {
+    const fromApi = this.credit?.remainingAmount;
+    if (fromApi != null) return fromApi;
     return (this.credit?.installments ?? [])
-      .filter((i) => i.status !== 'PAID')
+      .filter((i) => OWED_STATUSES.includes(i.status))
       .reduce((sum, i) => sum + (i.amountDue - i.amountPaid), 0);
   }
 
   /**
-   * Calcula el total de mora acumulada en todas las cuotas.
+   * Mora pendiente: usa `pending_penalty` del backend; si no viene, suma la mora solo de cuotas
+   * vencidas derivadas (vencimiento pasado, saldo > 0 y estado adeudado), como el backend (#138).
    */
   get totalPenalty(): number {
-    return (this.credit?.installments ?? []).reduce((sum, i) => sum + i.penaltyAmount, 0);
+    const fromApi = this.credit?.pendingPenalty;
+    if (fromApi != null) return fromApi;
+    return (this.credit?.installments ?? [])
+      .filter((i) => isDerivedOverdue(i))
+      .reduce((sum, i) => sum + i.penaltyAmount, 0);
   }
 
   /**
@@ -182,6 +211,8 @@ export class PortalCreditDetailComponent implements OnInit {
         return 'PARCIAL';
       case 'PAID':
         return 'PAGADO';
+      default:
+        return status;
     }
   }
 

@@ -67,6 +67,8 @@ export interface PortalCredit {
   overdueInstallmentsCount: number;
   /** Deuda restante calculada por el backend: Σ (amount_due − amount_paid) de las cuotas no pagadas. */
   remainingAmount: number | null;
+  /** Total pagado calculado por el backend (incluye pagos parciales); null si el endpoint no lo envía. */
+  amountPaid?: number | null;
 }
 
 export interface PortalInstallment {
@@ -76,7 +78,14 @@ export interface PortalInstallment {
   amountDue: number;
   amountPaid: number;
   penaltyAmount: number;
-  status: 'PENDING' | 'OVERDUE' | 'PARTIAL' | 'PAID';
+  status:
+    | 'PENDING'
+    | 'OVERDUE'
+    | 'PARTIAL'
+    | 'PAID'
+    | 'REFINANCED'
+    | 'PLAN_CHANGE_CANCELLED'
+    | 'WRITTEN_OFF';
 }
 
 export interface PortalCreditDetail extends PortalCredit {
