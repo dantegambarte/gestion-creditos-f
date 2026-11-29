@@ -32,7 +32,7 @@ const approveLoanInActiveSession = (): Cypress.Chainable<LoanSetup> => {
             {
               customer_id: String(customer['id']),
               type: 'LOAN',
-              total_amount: 30000,
+              total_amount: 180000,
               installments_count: 4,
               payment_frequency: 'MONTHLY',
             },
