@@ -130,10 +130,25 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
+      # Restored before install so the cypress postinstall finds the binary.
+      - name: Cache Cypress binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
       - name: Install frontend
         run: pnpm install --frozen-lockfile
 
+      - name: Cache backend dependencies
+        id: backend-deps
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: backend/node_modules
+          key: backend-deps-${{ runner.os }}-${{ hashFiles('.nvmrc', 'backend/pnpm-lock.yaml') }}
+
       - name: Install backend
+        if: steps.backend-deps.outputs.cache-hit != 'true'
         working-directory: backend
         run: pnpm install --frozen-lockfile
 
@@ -151,6 +166,15 @@ jobs:
         run: nohup node src/app.js > "$RUNNER_TEMP/backend.log" 2>&1 &
 
       # Same as the VPS: production build served by the SSR server (pm2 finflow-frontend).
+      # Shards race to save the same key; the first one wins, the rest only restore.
+      - name: Cache Angular build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .angular/cache
+          key: angular-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'angular.json') }}-${{ github.sha }}
+          restore-keys: |
+            angular-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'angular.json') }}-
+
       - name: Build frontend (production)
         run: pnpm run build
 
