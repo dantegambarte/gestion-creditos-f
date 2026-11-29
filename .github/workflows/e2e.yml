@@ -168,11 +168,47 @@ jobs:
         working-directory: backend
         run: pnpm install --frozen-lockfile
 
+      # A dump of the migrated and seeded database, rebuilt only when migrations or seeds change.
+      - name: Hash migrations and seeds
+        id: db-key
+        working-directory: backend
+        run: |
+          test -d src/config/migrations && test -d src/seeds
+          HASH=$(find src/config/migrations src/seeds -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-32)
+          echo "key=e2e-db-pg16-$HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Restore database dump
+        id: db-dump
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/e2e-db
+          key: ${{ steps.db-key.outputs.key }}
+
+      - name: Load database dump
+        if: steps.db-dump.outputs.cache-hit == 'true'
+        # psql from the service container matches the server version.
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d "$DB_NAME" -v ON_ERROR_STOP=1 -q < "$RUNNER_TEMP/e2e-db/db.sql"
+
       - name: Migrate and seed
+        if: steps.db-dump.outputs.cache-hit != 'true'
         working-directory: backend
         run: |
           pnpm run migration:run
           pnpm run seed
+          mkdir -p "$RUNNER_TEMP/e2e-db"
+          docker exec ${{ job.services.postgres.id }} pg_dump -U postgres -d "$DB_NAME" --no-owner > "$RUNNER_TEMP/e2e-db/db.sql"
+
+      # Shards race to save the same key; losing the race is harmless.
+      - name: Save database dump
+        if: steps.db-dump.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/e2e-db
+          key: ${{ steps.db-key.outputs.key }}
+
+      - name: Prepare admin user
+        run: |
           # The admin seed forces a password change; the suite logs in directly.
           PGPASSWORD="$DB_PASSWORD" psql -h localhost -U postgres -d "$DB_NAME" \
             -c "UPDATE users SET is_temp_password = FALSE WHERE dni = '00000000'"
