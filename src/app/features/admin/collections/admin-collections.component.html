@@ -241,7 +241,10 @@
                   </p>
                 </div>
                 @if (sheet.status !== "ACTIVE") {
-                  <span class="collection-regenerated-badge shrink-0 rounded-full px-2 py-1 text-[10px] font-bold uppercase">
+                  <span
+                    class="collection-regenerated-badge shrink-0 rounded-full px-2 py-1 text-[10px] font-bold uppercase"
+                    data-cy="admin-collections-mobile-sheet-status"
+                  >
                     {{ sheetStatusLabel(sheet.status) }}
                   </span>
                 }
