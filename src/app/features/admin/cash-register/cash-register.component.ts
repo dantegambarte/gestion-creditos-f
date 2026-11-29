@@ -751,6 +751,15 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * Abre la operación asociada a un movimiento de caja (cobro, anticipo o préstamo).
+   * @param movement - Movimiento con `creditId` informado.
+   */
+  openMovementCredit(movement: CashRegisterMovement): void {
+    if (!movement.creditId) return;
+    this.router.navigate(['/admin/operations', movement.creditId]);
+  }
+
   loadJornadaState(): void {
     this.loadingJornada.set(true);
     this.errorJornada.set(null);

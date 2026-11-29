@@ -33,6 +33,8 @@ const TYPE_LABELS: Record<CashMovementType, string> = {
   GASTO: 'Gasto',
   DROP: 'Drop',
   CONVERSION: 'Conversión',
+  PRESTAMO: 'Préstamo',
+  REINTEGRO: 'Reintegro',
 };
 
 const GENERAL_TYPE_LABELS: Record<GeneralCashMovementType, string> = {
@@ -196,6 +198,14 @@ export class CashMovementsReportComponent implements OnInit, OnDestroy {
     return METHOD_LABELS[method] || method;
   }
 
+  /**
+   * Signo del monto: los desembolsos de préstamo y los reintegros salen de caja.
+   * @param type - Tipo de movimiento.
+   */
+  amountPrefix(type: CashMovementType): string {
+    return type === 'PRESTAMO' || type === 'REINTEGRO' ? '−' : '';
+  }
+
   /** Clases del badge de tipo de movimiento. */
   typeBadgeClasses(type: CashMovementType): string {
     switch (type) {
@@ -203,6 +213,8 @@ export class CashMovementsReportComponent implements OnInit, OnDestroy {
       case 'ENGANCHE':
         return 'bg-emerald-500/15 text-emerald-300';
       case 'GASTO':
+      case 'PRESTAMO':
+      case 'REINTEGRO':
         return 'bg-red-500/15 text-red-300';
       case 'DROP':
         return 'bg-amber-500/15 text-amber-300';

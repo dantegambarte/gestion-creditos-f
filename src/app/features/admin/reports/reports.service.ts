@@ -101,9 +101,7 @@ function toCollectionReport(r: CollectionReportRaw): CollectionReport {
  * @param r
  * @returns
  */
-function toCashConversionSummary(
-  r: CashConversionReportSummaryRaw,
-): CashConversionReportSummary {
+function toCashConversionSummary(r: CashConversionReportSummaryRaw): CashConversionReportSummary {
   return {
     totalConversions: r.total_conversions,
     totalAmount: r.total_amount,
@@ -117,9 +115,7 @@ function toCashConversionSummary(
  * @param r
  * @returns
  */
-function toCashConversionRow(
-  r: CashConversionReportRowRaw,
-): CashConversionReportRow {
+function toCashConversionRow(r: CashConversionReportRowRaw): CashConversionReportRow {
   return {
     id: r.id,
     registerDate: r.register_date,
@@ -138,9 +134,7 @@ function toCashConversionRow(
  * @param r
  * @returns
  */
-function toCashConversionReport(
-  r: CashConversionReportRaw,
-): CashConversionReport {
+function toCashConversionReport(r: CashConversionReportRaw): CashConversionReport {
   return {
     summary: toCashConversionSummary(r.summary),
     rows: r.rows.map(toCashConversionRow),
@@ -152,15 +146,15 @@ function toCashConversionReport(
  * @param r
  * @returns
  */
-function toCashMovementSummary(
-  r: CashMovementReportSummaryRaw,
-): CashMovementReportSummary {
+function toCashMovementSummary(r: CashMovementReportSummaryRaw): CashMovementReportSummary {
   return {
     totalMovements: r.total_movements,
     totalCollections: r.total_collections,
     totalDownPayments: r.total_down_payments,
     totalExpenses: r.total_expenses,
     totalDrops: r.total_drops,
+    totalLoans: r.total_loans ?? 0,
+    totalRefunds: r.total_refunds ?? 0,
   };
 }
 
@@ -260,9 +254,7 @@ function toGeneralCashMovementRow(
  * @param r
  * @returns
  */
-function toGeneralCashMovementReport(
-  r: GeneralCashMovementReportRaw,
-): GeneralCashMovementReport {
+function toGeneralCashMovementReport(r: GeneralCashMovementReportRaw): GeneralCashMovementReport {
   return {
     summary: toGeneralCashMovementSummary(r.summary),
     rows: r.rows.map(toGeneralCashMovementRow),
@@ -416,9 +408,7 @@ export class ReportsService {
    * @returns
    */
   getPortfolioReport(): Observable<PortfolioReport> {
-    return this.api
-      .get<PortfolioReportRaw>('reports/portfolio')
-      .pipe(map(toPortfolioReport));
+    return this.api.get<PortfolioReportRaw>('reports/portfolio').pipe(map(toPortfolioReport));
   }
 
   /**
@@ -426,9 +416,7 @@ export class ReportsService {
    * @returns
    */
   getOverdueReport(): Observable<OverdueReport> {
-    return this.api
-      .get<OverdueReportRaw>('reports/overdue')
-      .pipe(map(toOverdueReport));
+    return this.api.get<OverdueReportRaw>('reports/overdue').pipe(map(toOverdueReport));
   }
 
   /**
@@ -437,10 +425,7 @@ export class ReportsService {
    * @param nocache Parámetro opcional para evitar caching HTTP 304
    * @returns
    */
-  getCollectorsReport(
-    range: ReportDateRange,
-    nocache?: boolean,
-  ): Observable<CollectorReportRow[]> {
+  getCollectorsReport(range: ReportDateRange, nocache?: boolean): Observable<CollectorReportRow[]> {
     if (!range.dateFrom || !range.dateTo) {
       return throwError(() => ({
         status: 400,
@@ -465,10 +450,7 @@ export class ReportsService {
    * @param nocache Parámetro opcional para evitar caching HTTP 304
    * @returns
    */
-  getSellersReport(
-    range: ReportDateRange,
-    nocache?: boolean,
-  ): Observable<SellerReportRow[]> {
+  getSellersReport(range: ReportDateRange, nocache?: boolean): Observable<SellerReportRow[]> {
     if (!range.dateFrom || !range.dateTo) {
       return throwError(() => ({
         status: 400,
@@ -504,9 +486,7 @@ export class ReportsService {
    * Obtiene el resumen del día.
    */
   getSummaryReport(): Observable<SummaryReport> {
-    return this.api
-      .get<SummaryReportRaw>('reports/summary')
-      .pipe(map(toSummaryReport));
+    return this.api.get<SummaryReportRaw>('reports/summary').pipe(map(toSummaryReport));
   }
 
   /**
@@ -515,9 +495,7 @@ export class ReportsService {
   getUpcomingReport(days?: number): Observable<UpcomingReport> {
     const params: Record<string, string> = {};
     if (days !== undefined) params['days'] = String(days);
-    return this.api
-      .get<UpcomingReportRaw>('reports/upcoming', params)
-      .pipe(map(toUpcomingReport));
+    return this.api.get<UpcomingReportRaw>('reports/upcoming', params).pipe(map(toUpcomingReport));
   }
 
   /**
@@ -525,9 +503,7 @@ export class ReportsService {
    * @param range
    * @returns
    */
-  getCashConversionsReport(
-    range: ReportDateRange,
-  ): Observable<CashConversionReport> {
+  getCashConversionsReport(range: ReportDateRange): Observable<CashConversionReport> {
     if (!range.dateFrom || !range.dateTo) {
       return throwError(() => ({
         status: 400,
@@ -545,9 +521,7 @@ export class ReportsService {
    * @param cashSessionId - ID de la caja (cash_sessions.id)
    * @returns
    */
-  getCashMovementsReport(
-    cashSessionId: string,
-  ): Observable<CashMovementReport> {
+  getCashMovementsReport(cashSessionId: string): Observable<CashMovementReport> {
     if (!cashSessionId) {
       return throwError(() => ({
         status: 400,
@@ -567,9 +541,7 @@ export class ReportsService {
    * @param range
    * @returns
    */
-  getGeneralCashMovementsReport(
-    range: ReportDateRange,
-  ): Observable<GeneralCashMovementReport> {
+  getGeneralCashMovementsReport(range: ReportDateRange): Observable<GeneralCashMovementReport> {
     if (!range.dateFrom || !range.dateTo) {
       return throwError(() => ({
         status: 400,
@@ -578,10 +550,7 @@ export class ReportsService {
     }
     const params = { date_from: range.dateFrom, date_to: range.dateTo };
     return this.api
-      .get<GeneralCashMovementReportRaw>(
-        'reports/general-cash-movements',
-        params,
-      )
+      .get<GeneralCashMovementReportRaw>('reports/general-cash-movements', params)
       .pipe(map(toGeneralCashMovementReport));
   }
 }

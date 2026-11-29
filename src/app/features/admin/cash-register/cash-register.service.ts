@@ -235,6 +235,7 @@ function toCashRegisterMovement(r: CashRegisterMovementRaw): CashRegisterMovemen
     tipo: r.tipo,
     monto: r.monto,
     metodoPago: r.metodo_pago,
+    creditId: r.credit_id ?? null,
   };
 }
 
