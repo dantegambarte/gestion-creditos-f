@@ -38,12 +38,30 @@ describe('CashRegisterService', () => {
   beforeEach(() => {
     apiSpy = jasmine.createSpyObj('ApiHttpService', ['get', 'post']);
     TestBed.configureTestingModule({
-      providers: [
-        CashRegisterService,
-        { provide: ApiHttpService, useValue: apiSpy },
-      ],
+      providers: [CashRegisterService, { provide: ApiHttpService, useValue: apiSpy }],
     });
     service = TestBed.inject(CashRegisterService);
+  });
+
+  it('getSessionMovements mapea credit_id a creditId (null si falta)', (done) => {
+    const base = {
+      concepto: 'x',
+      fecha_hora: '2026-11-29T10:00:00Z',
+      responsable: 'A',
+      monto: 40000,
+      metodo_pago: 'EFECTIVO',
+    };
+    apiSpy.get.and.returnValue(
+      of([
+        { ...base, id: 'c1', tipo: 'EGRESO', credit_id: 'c1' },
+        { ...base, id: 'e1', tipo: 'EGRESO' },
+      ]),
+    );
+    service.getSessionMovements('cs-1').subscribe((rows) => {
+      expect(rows[0].creditId).toBe('c1');
+      expect(rows[1].creditId).toBeNull();
+      done();
+    });
   });
 
   it('getDashboard maps all fields including new ones', (done) => {
@@ -72,13 +90,9 @@ describe('CashRegisterService', () => {
 
   it('close includes observations when provided', () => {
     apiSpy.post.and.returnValue(of(mockRegisterRaw));
-    service
-      .close({ declaredCash: 25000, observations: 'Sin novedad' })
-      .subscribe(() => {});
+    service.close({ declaredCash: 25000, observations: 'Sin novedad' }).subscribe(() => {});
     const [, body] = apiSpy.post.calls.mostRecent().args;
-    expect((body as Record<string, unknown>)['observations']).toBe(
-      'Sin novedad',
-    );
+    expect((body as Record<string, unknown>)['observations']).toBe('Sin novedad');
   });
 
   it('close with force=true includes force in body', () => {
@@ -125,9 +139,7 @@ describe('CashRegisterService', () => {
     expect((body as Record<string, unknown>)['amount_cash']).toBe(2000);
     expect((body as Record<string, unknown>)['amount_transfer']).toBe(3000);
     expect((body as Record<string, unknown>)['payment_method']).toBeUndefined();
-    expect((body as Record<string, unknown>)['receipt_reference']).toBe(
-      'MIX-INC-001',
-    );
+    expect((body as Record<string, unknown>)['receipt_reference']).toBe('MIX-INC-001');
   });
 
   it('createManualIncomeCompany resuelve la Caja General y posta el movimiento MANUAL_INCOME', () => {
@@ -155,9 +167,7 @@ describe('CashRegisterService', () => {
 
     const [path, body] = apiSpy.post.calls.mostRecent().args;
     expect(path).toBe('cash-accounts/acc-general/movements');
-    expect((body as Record<string, unknown>)['movement_type']).toBe(
-      'MANUAL_INCOME',
-    );
+    expect((body as Record<string, unknown>)['movement_type']).toBe('MANUAL_INCOME');
     expect((body as Record<string, unknown>)['amount']).toBe(1200);
     expect((body as Record<string, unknown>)['description']).toBe(
       'Aporte de capital (Ref: REF-001)',
@@ -196,14 +206,12 @@ describe('CashRegisterService', () => {
   it('createManualIncomeCompany falla si no existe Caja General activa', (done) => {
     apiSpy.get.and.returnValue(of([]));
 
-    service
-      .createManualIncomeCompany({ amount: 100, description: 'x' })
-      .subscribe({
-        error: (err) => {
-          expect(err.status).toBe(409);
-          done();
-        },
-      });
+    service.createManualIncomeCompany({ amount: 100, description: 'x' }).subscribe({
+      error: (err) => {
+        expect(err.status).toBe(409);
+        done();
+      },
+    });
   });
 
   it('getAll maps list items to camelCase with EXACT status', (done) => {
@@ -222,17 +230,13 @@ describe('CashRegisterService', () => {
     apiSpy.get.and.returnValue(of([]));
     service.getAll({ differenceStatus: 'SHORTAGE' }).subscribe(() => {});
     const [, params] = apiSpy.get.calls.mostRecent().args;
-    expect((params as Record<string, string>)['difference_status']).toBe(
-      'SHORTAGE',
-    );
+    expect((params as Record<string, string>)['difference_status']).toBe('SHORTAGE');
   });
 
   it('getAll does not send difference_status when not provided', () => {
     apiSpy.get.and.returnValue(of([]));
     service.getAll().subscribe(() => {});
     const [, params] = apiSpy.get.calls.mostRecent().args;
-    expect(
-      (params as Record<string, string>)['difference_status'],
-    ).toBeUndefined();
+    expect((params as Record<string, string>)['difference_status']).toBeUndefined();
   });
 });

@@ -4,10 +4,7 @@ import { of, throwError } from 'rxjs';
 import { CashRegisterService } from '../../../cash-register/cash-register.service';
 import { BusinessDayListItem } from '../../../models/business-day.model';
 import { CashSessionListItem } from '../../../models/cash-session.model';
-import {
-  CashMovementReport,
-  GeneralCashMovementReport,
-} from '../../report.models';
+import { CashMovementReport, GeneralCashMovementReport } from '../../report.models';
 import { ReportsService } from '../../reports.service';
 import { CashMovementsReportComponent } from './cash-movements-report.component';
 
@@ -38,6 +35,9 @@ const mockReport: CashMovementReport = {
     totalDownPayments: 1000,
     totalExpenses: 300,
     totalDrops: 2000,
+    totalLoans: 0,
+    totalManualIncomes: 0,
+    totalRefunds: 0,
   },
   rows: [
     {
@@ -132,13 +132,9 @@ describe('CashMovementsReportComponent', () => {
     routeStub = { snapshot: { queryParamMap: convertToParamMap({}) } };
 
     cashRegisterSpy.listBusinessDays.and.returnValue(of([mockBusinessDay]));
-    cashRegisterSpy.listSessionsByBusinessDay.and.returnValue(
-      of([mockSession]),
-    );
+    cashRegisterSpy.listSessionsByBusinessDay.and.returnValue(of([mockSession]));
     reportsSpy.getCashMovementsReport.and.returnValue(of(mockReport));
-    reportsSpy.getGeneralCashMovementsReport.and.returnValue(
-      of(mockGeneralReport),
-    );
+    reportsSpy.getGeneralCashMovementsReport.and.returnValue(of(mockGeneralReport));
 
     await TestBed.configureTestingModule({
       imports: [CashMovementsReportComponent],
@@ -242,9 +238,7 @@ describe('CashMovementsReportComponent', () => {
     it('carga la caja de la jornada y dispara el reporte de movimientos', () => {
       component.onSelectBusinessDay('bd-1');
 
-      expect(cashRegisterSpy.listSessionsByBusinessDay).toHaveBeenCalledWith(
-        'bd-1',
-      );
+      expect(cashRegisterSpy.listSessionsByBusinessDay).toHaveBeenCalledWith('bd-1');
       expect(component.sessions).toEqual([mockSession]);
       expect(component.selectedSessionId).toBe('cs-1');
       expect(reportsSpy.getCashMovementsReport).toHaveBeenCalledWith('cs-1');
@@ -278,18 +272,23 @@ describe('CashMovementsReportComponent', () => {
       expect(component.typeLabel('GASTO')).toBe('Gasto');
       expect(component.typeLabel('DROP')).toBe('Drop');
       expect(component.typeLabel('CONVERSION')).toBe('Conversión');
+      expect(component.typeLabel('PRESTAMO')).toBe('Préstamo');
+      expect(component.typeLabel('REINTEGRO')).toBe('Reintegro');
+      expect(component.typeLabel('INGRESO_MANUAL')).toBe('Ingreso manual');
+    });
+
+    it('amountPrefix marca en negativo préstamos y reintegros', () => {
+      expect(component.amountPrefix('PRESTAMO')).toBe('−');
+      expect(component.amountPrefix('REINTEGRO')).toBe('−');
+      expect(component.amountPrefix('COBRO')).toBe('');
     });
 
     it('methodLabel traduce métodos conocidos y combinaciones de conversión', () => {
       expect(component.methodLabel('CASH')).toBe('Efectivo');
       expect(component.methodLabel('TRANSFER')).toBe('Transferencia');
       expect(component.methodLabel('MIXED')).toBe('Mixto');
-      expect(component.methodLabel('CASH_TRANSFER')).toBe(
-        'Efectivo → Transferencia',
-      );
-      expect(component.methodLabel('TRANSFER_CASH')).toBe(
-        'Transferencia → Efectivo',
-      );
+      expect(component.methodLabel('CASH_TRANSFER')).toBe('Efectivo → Transferencia');
+      expect(component.methodLabel('TRANSFER_CASH')).toBe('Transferencia → Efectivo');
     });
 
     it('methodLabel devuelve el valor crudo si no hay traducción', () => {
@@ -305,17 +304,13 @@ describe('CashMovementsReportComponent', () => {
       expect(component.typeBadgeClasses('ENGANCHE')).toContain('emerald');
       expect(component.typeBadgeClasses('GASTO')).toContain('red');
       expect(component.typeBadgeClasses('DROP')).toContain('amber');
-      expect(component.typeBadgeClasses('CONVERSION')).toContain(
-        '--ff-secondary',
-      );
+      expect(component.typeBadgeClasses('CONVERSION')).toContain('--ff-secondary');
     });
   });
 
   describe('formateo', () => {
     it('formatCurrency delega en FormatService', () => {
-      expect(component.formatCurrency(1000)).toBe(
-        component.format.currency(1000),
-      );
+      expect(component.formatCurrency(1000)).toBe(component.format.currency(1000));
     });
 
     it('formatDateTime delega en DateService con formato dd/MM/yyyy HH:mm', () => {
@@ -360,19 +355,16 @@ describe('CashMovementsReportComponent', () => {
       component.openOperation(row);
 
       expect(component.selectedMovement).toBeNull();
-      expect(routerSpy.navigate).toHaveBeenCalledWith(
-        ['/admin/operations', 'credit-1'],
-        {
-          queryParams: {
-            returnTo: 'admin-reports',
-            tab: 'cashMovements',
-            dateFrom: '2026-06-01',
-            dateTo: '2026-06-10',
-            businessDayId: 'bd-1',
-            cashSessionId: 'cs-1',
-          },
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/admin/operations', 'credit-1'], {
+        queryParams: {
+          returnTo: 'admin-reports',
+          tab: 'cashMovements',
+          dateFrom: '2026-06-01',
+          dateTo: '2026-06-10',
+          businessDayId: 'bd-1',
+          cashSessionId: 'cs-1',
         },
-      );
+      });
     });
 
     it('no navega a operación si el movimiento no tiene crédito', () => {
@@ -459,9 +451,7 @@ describe('CashMovementsReportComponent', () => {
 
     it('expone el error cuando falla la consulta del reporte general', () => {
       const err = { status: 500, message: 'boom' } as any;
-      reportsSpy.getGeneralCashMovementsReport.and.returnValue(
-        throwError(() => err),
-      );
+      reportsSpy.getGeneralCashMovementsReport.and.returnValue(throwError(() => err));
 
       component.onScopeChange('GENERAL');
 
@@ -469,18 +459,12 @@ describe('CashMovementsReportComponent', () => {
     });
 
     it('generalTypeLabel traduce los tipos conocidos de Caja General', () => {
-      expect(component.generalTypeLabel('MANUAL_INCOME')).toBe(
-        'Ingreso manual',
-      );
+      expect(component.generalTypeLabel('MANUAL_INCOME')).toBe('Ingreso manual');
       expect(component.generalTypeLabel('EXPENSE')).toBe('Gasto');
       expect(component.generalTypeLabel('ADJUSTMENT')).toBe('Ajuste');
       expect(component.generalTypeLabel('DROP_IN')).toBe('Drop');
-      expect(component.generalTypeLabel('SUPPLIER_PAYMENT')).toBe(
-        'Pago a proveedor',
-      );
-      expect(component.generalTypeLabel('SALARY_PAYMENT')).toBe(
-        'Pago de sueldo',
-      );
+      expect(component.generalTypeLabel('SUPPLIER_PAYMENT')).toBe('Pago a proveedor');
+      expect(component.generalTypeLabel('SALARY_PAYMENT')).toBe('Pago de sueldo');
     });
 
     it('directionBadgeClasses distingue IN (verde) de OUT (rojo)', () => {

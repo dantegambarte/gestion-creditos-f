@@ -188,6 +188,8 @@ export interface CashRegisterMovement {
   tipo: CashRegisterMovementType;
   monto: number;
   metodoPago: string;
+  /** Crédito asociado (cobros, anticipos y desembolsos de préstamo). */
+  creditId: string | null;
 }
 
 export interface CashRegisterDashboardRaw {
@@ -228,6 +230,7 @@ export interface CashRegisterMovementRaw {
   tipo: CashRegisterMovementType;
   monto: number;
   metodo_pago: string;
+  credit_id?: string | null;
 }
 
 export interface CashRegisterDetailRaw extends CashRegisterRaw {

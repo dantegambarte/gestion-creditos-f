@@ -83,7 +83,7 @@ const mockProductsRaw: ProductReportRowRaw[] = [
     available_count: 10,
     times_sold: 25,
     total_revenue: 450000,
-    avg_selling_price: 18000
+    avg_selling_price: 18000,
   },
   {
     id: 'p2',
@@ -95,8 +95,8 @@ const mockProductsRaw: ProductReportRowRaw[] = [
     available_count: 0,
     times_sold: 0,
     total_revenue: 0,
-    avg_selling_price: 0
-  }
+    avg_selling_price: 0,
+  },
 ];
 
 describe('ReportsService', () => {
@@ -106,36 +106,36 @@ describe('ReportsService', () => {
   beforeEach(() => {
     apiSpy = jasmine.createSpyObj('ApiHttpService', ['get']);
     TestBed.configureTestingModule({
-      providers: [ReportsService, { provide: ApiHttpService, useValue: apiSpy }, ...provideAuthTesting()],
+      providers: [
+        ReportsService,
+        { provide: ApiHttpService, useValue: apiSpy },
+        ...provideAuthTesting(),
+      ],
     });
     service = TestBed.inject(ReportsService);
   });
 
   describe('getCollectionReport', () => {
     it('returns error observable without calling backend when dateFrom is missing', (done) => {
-      service
-        .getCollectionReport({ dateFrom: '', dateTo: '2026-04-30' })
-        .subscribe({
-          next: () => fail('expected error'),
-          error: (err) => {
-            expect(err.status).toBe(400);
-            expect(apiSpy.get).not.toHaveBeenCalled();
-            done();
-          },
-        });
+      service.getCollectionReport({ dateFrom: '', dateTo: '2026-04-30' }).subscribe({
+        next: () => fail('expected error'),
+        error: (err) => {
+          expect(err.status).toBe(400);
+          expect(apiSpy.get).not.toHaveBeenCalled();
+          done();
+        },
+      });
     });
 
     it('returns error observable without calling backend when dateTo is missing', (done) => {
-      service
-        .getCollectionReport({ dateFrom: '2026-04-01', dateTo: '' })
-        .subscribe({
-          next: () => fail('expected error'),
-          error: (err) => {
-            expect(err.status).toBe(400);
-            expect(apiSpy.get).not.toHaveBeenCalled();
-            done();
-          },
-        });
+      service.getCollectionReport({ dateFrom: '2026-04-01', dateTo: '' }).subscribe({
+        next: () => fail('expected error'),
+        error: (err) => {
+          expect(err.status).toBe(400);
+          expect(apiSpy.get).not.toHaveBeenCalled();
+          done();
+        },
+      });
     });
 
     it('maps response to camelCase when both dates provided', (done) => {
@@ -190,16 +190,14 @@ describe('ReportsService', () => {
 
   describe('getCollectorsReport', () => {
     it('returns error observable without calling backend when dates missing', (done) => {
-      service
-        .getCollectorsReport({ dateFrom: '', dateTo: '' })
-        .subscribe({
-          next: () => fail('expected error'),
-          error: (err) => {
-            expect(err.status).toBe(400);
-            expect(apiSpy.get).not.toHaveBeenCalled();
-            done();
-          },
-        });
+      service.getCollectorsReport({ dateFrom: '', dateTo: '' }).subscribe({
+        next: () => fail('expected error'),
+        error: (err) => {
+          expect(err.status).toBe(400);
+          expect(apiSpy.get).not.toHaveBeenCalled();
+          done();
+        },
+      });
     });
 
     it('maps approvalRate null as null (not 0)', (done) => {
@@ -229,7 +227,7 @@ describe('ReportsService', () => {
             availableCount: 10,
             timesSold: 25,
             totalRevenue: 450000,
-            avgSellingPrice: 18000
+            avgSellingPrice: 18000,
           },
           {
             id: 'p2',
@@ -241,8 +239,8 @@ describe('ReportsService', () => {
             availableCount: 0,
             timesSold: 0,
             totalRevenue: 0,
-            avgSellingPrice: 0
-          }
+            avgSellingPrice: 0,
+          },
         ]);
         expect(apiSpy.get.calls.mostRecent().args[0]).toBe('reports/products');
         done();
@@ -318,15 +316,17 @@ describe('ReportsService', () => {
       days: 30,
       summary: { installments_count: 50, expected_amount: 250000 },
       by_day: [{ due_date: '2026-05-01', count: 5, expected_amount: 25000 }],
-      by_customer: [{
-        customer_id: 'c1',
-        customer_name: 'Ana García',
-        phone: '1122334455',
-        assigned_collector: 'Pedro Cobrador',
-        installments_count: 2,
-        expected_amount: 10000,
-        next_due_date: '2026-05-01',
-      }],
+      by_customer: [
+        {
+          customer_id: 'c1',
+          customer_name: 'Ana García',
+          phone: '1122334455',
+          assigned_collector: 'Pedro Cobrador',
+          installments_count: 2,
+          expected_amount: 10000,
+          next_due_date: '2026-05-01',
+        },
+      ],
     };
 
     it('maps all fields to camelCase', (done) => {
@@ -406,6 +406,25 @@ describe('ReportsService', () => {
       ],
     };
 
+    it('mapea total_loans y total_refunds, y los deja en 0 si faltan', (done) => {
+      apiSpy.get.and.returnValue(
+        of({
+          ...mockCashMovementsRaw,
+          summary: { ...mockCashMovementsRaw.summary, total_loans: 40000, total_refunds: 2000 },
+        }),
+      );
+      service.getCashMovementsReport('cs-1').subscribe((r) => {
+        expect(r.summary.totalLoans).toBe(40000);
+        expect(r.summary.totalRefunds).toBe(2000);
+        apiSpy.get.and.returnValue(of(mockCashMovementsRaw));
+        service.getCashMovementsReport('cs-1').subscribe((r2) => {
+          expect(r2.summary.totalLoans).toBe(0);
+          expect(r2.summary.totalRefunds).toBe(0);
+          done();
+        });
+      });
+    });
+
     it('mapea el detalle enriquecido de movimientos a camelCase', (done) => {
       apiSpy.get.and.returnValue(of(mockCashMovementsRaw));
 
@@ -483,14 +502,12 @@ describe('ReportsService', () => {
     });
 
     it('falla con 400 si falta dateFrom o dateTo', (done) => {
-      service
-        .getGeneralCashMovementsReport({ dateFrom: '', dateTo: '2026-06-17' })
-        .subscribe({
-          error: (err) => {
-            expect(err.status).toBe(400);
-            done();
-          },
-        });
+      service.getGeneralCashMovementsReport({ dateFrom: '', dateTo: '2026-06-17' }).subscribe({
+        error: (err) => {
+          expect(err.status).toBe(400);
+          done();
+        },
+      });
     });
   });
 });
