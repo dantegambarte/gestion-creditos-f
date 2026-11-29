@@ -73,6 +73,28 @@ function getGeneralCashAccount(
   });
 }
 
+/** Ingresa efectivo a Caja General (ingreso manual) para tener saldo convertible. */
+function fundGeneralCash(token: string, amount: number): Cypress.Chainable<unknown> {
+  return getGeneralCashAccount(token).then((account) =>
+    cy
+      .apiRequest(
+        'POST',
+        `/cash-accounts/${account.id}/movements`,
+        {
+          movement_type: 'MANUAL_INCOME',
+          amount,
+          amount_cash: amount,
+          amount_transfer: 0,
+          description: 'Fondeo E2E conversión COMPANY',
+        },
+        token,
+      )
+      .then((res) => {
+        expect(res.status, 'fondeo de Caja General').to.be.oneOf([200, 201]);
+      }),
+  );
+}
+
 describe('Cash conversions criteria (DAILY/COMPANY) — real backend', () => {
   const OPENING_AMOUNT = 10000;
   let token = '';
@@ -109,6 +131,9 @@ describe('Cash conversions criteria (DAILY/COMPANY) — real backend', () => {
   });
 
   it('COMPANY dentro del saldo de Caja General → 201 sin cash_session_id', () => {
+    // Con base limpia (shards del CI) Caja General arranca en 0: se fondea en
+    // efectivo para que la conversión tenga saldo disponible.
+    fundGeneralCash(token, 500);
     getGeneralCashAccount(token).then((account) => {
       const amount = Math.min(50, account.current_balance);
 
