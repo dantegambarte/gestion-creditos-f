@@ -5,6 +5,7 @@ import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { TagModule } from 'primeng/tag';
 import { CurrencyArsPipe } from '../../../../core/pipes/currency-ars.pipe';
 import { InstallmentStatus } from '../../../seller/models/installment.model';
+import { installmentStatusLabel } from '../../../../shared/models/installment-status';
 import { CollectionSheetItem, ManagementStatus } from '../../models/collection.model';
 import { CollectionAttemptType } from '../../models/collection-attempt.model';
 import {
@@ -58,13 +59,7 @@ export class CollectionSheetPaymentPanelComponent {
 
   /** Etiqueta visible para el estado de la cuota. */
   installmentLabel(status: InstallmentStatus): string {
-    const map: Record<InstallmentStatus, string> = {
-      PENDING: 'Pendiente',
-      OVERDUE: 'Vencida',
-      PAID: 'Pagada',
-      PARTIAL: 'Parcial',
-    };
-    return map[status] ?? status;
+    return installmentStatusLabel(status);
   }
 
   /** Monto vivo de la cuota, usando snapshot como fallback histórico. */

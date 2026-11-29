@@ -198,12 +198,13 @@
               </td>
               <td class="text-sm">
                 {{ sheet.collectorName }}
-                @if (sheet.status === "REGENERATED") {
+                @if (sheet.status !== "ACTIVE") {
                   <span
                     class="collection-regenerated-badge ml-1 inline-block text-[10px] font-bold px-1.5 py-0.5 rounded uppercase"
-                    pTooltip="Planilla regenerada — solo lectura"
+                    [pTooltip]="'Planilla ' + SHEET_STATUS_LABELS[sheet.status].toLowerCase() + ' — solo lectura'"
+                    data-cy="admin-collections-sheet-status"
                   >
-                    Regenerada
+                    {{ SHEET_STATUS_LABELS[sheet.status] }}
                   </span>
                 }
               </td>
@@ -239,9 +240,9 @@
                     {{ sheet.sheetDate | date: "dd/MM/yyyy" }}
                   </p>
                 </div>
-                @if (sheet.status === "REGENERATED") {
+                @if (sheet.status !== "ACTIVE") {
                   <span class="collection-regenerated-badge shrink-0 rounded-full px-2 py-1 text-[10px] font-bold uppercase">
-                    Regenerada
+                    {{ SHEET_STATUS_LABELS[sheet.status] }}
                   </span>
                 }
               </div>

@@ -6,15 +6,8 @@ export type PaymentCondition = 'FINANCED' | 'CASH';
 import type { PaymentFrequency } from '../../../shared/models/payment-frequency';
 export type { PaymentFrequency };
 export type IntakePaymentMethod = 'CASH' | 'TRANSFER' | 'MIXED';
-export type InstallmentStatus =
-  | 'PENDING'
-  | 'PAID'
-  | 'OVERDUE'
-  | 'PARTIAL'
-  | 'PLAN_CHANGE_CANCELLED'
-  | 'WRITTEN_OFF'
-  | 'WAIVED'
-  | 'SETTLED';
+import type { InstallmentStatus } from '../../../shared/models/installment-status';
+export type { InstallmentStatus };
 
 /** Resultado del castigo de un crédito (write off). */
 export interface WriteOffResult {

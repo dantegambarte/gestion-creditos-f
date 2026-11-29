@@ -18,6 +18,10 @@ import { CurrencyArsPipe } from '../../../../../core/pipes/currency-ars.pipe';
 import { CreditPayment } from '../../../../collector/models/payment.model';
 import { PaymentsService } from '../../../../collector/payments.service';
 import { CreditDetail, InstallmentStatus } from '../../../models/credit.model';
+import {
+  installmentStatusLabel,
+  installmentStatusSeverity,
+} from '../../../../../shared/models/installment-status';
 import { Installment } from '../../../models/installment.model';
 import { DirectPaymentDialogComponent } from '../direct-payment-dialog/direct-payment-dialog.component';
 import { PenaltyDialogComponent } from '../penalty-dialog/penalty-dialog.component';
@@ -217,20 +221,7 @@ export class CreditSchedulePanelComponent implements OnChanges, OnDestroy {
   installmentSeverity(
     status: InstallmentStatus,
   ): 'success' | 'info' | 'warning' | 'danger' | 'secondary' | 'contrast' {
-    const map: Record<
-      InstallmentStatus,
-      'success' | 'info' | 'warning' | 'danger' | 'secondary' | 'contrast'
-    > = {
-      PENDING: 'info',
-      PAID: 'success',
-      OVERDUE: 'danger',
-      PARTIAL: 'warning',
-      PLAN_CHANGE_CANCELLED: 'secondary',
-      WRITTEN_OFF: 'danger',
-      WAIVED: 'secondary',
-      SETTLED: 'success',
-    };
-    return map[status] ?? 'secondary';
+    return installmentStatusSeverity(status);
   }
 
   /**
@@ -238,17 +229,7 @@ export class CreditSchedulePanelComponent implements OnChanges, OnDestroy {
    * @param status Estado de la cuota
    */
   installmentLabel(status: InstallmentStatus): string {
-    const map: Record<InstallmentStatus, string> = {
-      PENDING: 'Pendiente',
-      PAID: 'Pagada',
-      OVERDUE: 'Vencida',
-      PARTIAL: 'Parcial',
-      PLAN_CHANGE_CANCELLED: 'Anulada (cambio de plan)',
-      WRITTEN_OFF: 'Castigada',
-      WAIVED: 'Condonada',
-      SETTLED: 'Liquidada',
-    };
-    return map[status] ?? status;
+    return installmentStatusLabel(status);
   }
 
   /**

@@ -6,7 +6,7 @@ export type CollectionFilter =
   | 'TODAY_AND_OVERDUE'
   | 'ALL_PENDING';
 
-export type CollectionSheetStatus = 'ACTIVE' | 'REGENERATED';
+export type CollectionSheetStatus = 'ACTIVE' | 'REGENERATED' | 'CLOSED' | 'CANCELLED';
 export type InclusionCriteria = 'DUE_DATE' | 'VISIT_DATE';
 export type InclusionReason =
   | 'OVERDUE'
@@ -301,6 +301,8 @@ export const ANTECEDENT_TYPE_LABELS: Record<AntecedentType, string> = {
 export const SHEET_STATUS_LABELS: Record<CollectionSheetStatus, string> = {
   ACTIVE: 'Activa',
   REGENERATED: 'Regenerada',
+  CLOSED: 'Cerrada',
+  CANCELLED: 'Cancelada',
 };
 
 /**
