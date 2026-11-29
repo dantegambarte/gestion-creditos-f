@@ -37,17 +37,33 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # PRs diff against the base to pick the affected specs.
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
           persist-credentials: false
 
       - name: Assign specs to shards
         id: plan
         env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SPEC: ${{ github.event.inputs.spec }}
         run: |
           if [ -n "$SPEC" ]; then
             # An explicit spec (or glob) runs as-is in a single shard.
             PLAN=$(node -e 'process.stdout.write(JSON.stringify({ matrix: [1], shards: { 1: process.env.SPEC } }))')
+          elif [ "$EVENT" = "pull_request" ]; then
+            # Same scoping as the unit tests: shared code runs the whole suite.
+            git diff --name-only --no-renames "$BASE_SHA"...HEAD > changed.txt
+            node scripts/ci-scope.mjs --e2e < changed.txt > scope.json
+            cat scope.json
+            MODE=$(node -p "require('./scope.json').mode")
+            case "$MODE" in
+              full) PLAN=$(node scripts/e2e-shards.mjs --total 4 --report) ;;
+              affected) PLAN=$(node scripts/e2e-shards.mjs --total 4 --report --specs "$(node -p "require('./scope.json').specs.join(',')")") ;;
+              *) PLAN='{"matrix":[],"shards":{}}' ;;
+            esac
           else
+            # Nightly and manual runs without a spec always run everything.
             PLAN=$(node scripts/e2e-shards.mjs --total 4 --report)
           fi
           echo "$PLAN"
