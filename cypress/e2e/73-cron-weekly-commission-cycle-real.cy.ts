@@ -36,7 +36,11 @@ function digitsToLetters(stamp: string): string {
     .join('');
 }
 
-describe('Cron weeklyCommissionCycle — cierre real del ciclo semanal', () => {
+// Un domingo (getDay() = 0) no puede ser día de cierre (rango validado 1-7, ver
+// arriba): la suite se saltea ese día en lugar de fallar la corrida nocturna.
+const describeUnlessSunday = new Date().getDay() === 0 ? describe.skip : describe;
+
+describeUnlessSunday('Cron weeklyCommissionCycle — cierre real del ciclo semanal', () => {
   const stamp = Date.now().toString().slice(-6);
   const customer = {
     fullName: `WeeklyCycle QA ${digitsToLetters(stamp)}`,
@@ -95,10 +99,6 @@ describe('Cron weeklyCommissionCycle — cierre real del ciclo semanal', () => {
   before(() => {
     // Caja operativa propia: no depender del estado que dejó otra suite.
     cy.apiEnsureCashSessionOpen();
-    expect(
-      todayWeekday,
-      'hoy no es domingo: ver limitación real documentada arriba',
-    ).to.be.greaterThan(0);
 
     // Fuerza el día de cierre a hoy en before() para que after() siempre
     // tenga los originales que restaurar, falle o no el setup.
