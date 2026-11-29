@@ -1,6 +1,7 @@
 import { defineConfig } from 'cypress';
 import { execSync } from 'child_process';
 import * as path from 'path';
+import * as fs from 'fs';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { dbResetBlockReason, readEnvFile, effectiveBackendEnv } = require('./cypress/scripts/db-reset-guard');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -36,6 +37,9 @@ export default defineConfig({
     viewportHeight: 720,
     defaultCommandTimeout: 8000,
     video: false,
+    // Un reintento en CI absorbe fallos intermitentes; los que pasan al reintentar
+    // quedan en cypress/reports/retries y se listan en el resumen del job.
+    retries: { runMode: 1, openMode: 0 },
     screenshotOnRunFailure: true,
 
     reporter: 'mochawesome',
@@ -51,6 +55,20 @@ export default defineConfig({
       // Specs que usan el backend real: cypress/support/e2e.ts los saltea
       // cuando realAuthEnabled es false, en vez de fallar en cy.loginReal.
       config.env.realSpecs = findRealSpecs(__dirname);
+
+      /**
+       * Registra los tests que pasaron solo al reintentar, para no esconder intermitencias.
+       * Escribe un JSON por spec en cypress/reports/retries (lo lee scripts/e2e-retried-summary.mjs).
+       */
+      on('after:spec', (spec, results) => {
+        const flaky = (results?.tests ?? [])
+          .filter((t) => t.state === 'passed' && t.attempts.length > 1)
+          .map((t) => ({ spec: spec.relative, title: t.title.join(' > '), attempts: t.attempts.length }));
+        if (flaky.length === 0) return;
+        const dir = path.join(__dirname, 'cypress/reports/retries');
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, `${spec.name.replace(/[^\w.-]/g, '_')}.json`), JSON.stringify(flaky));
+      });
 
       on('task', {
         /**

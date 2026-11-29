@@ -22,6 +22,8 @@
     "test:ci": "ng test --watch=false --browsers=ChromeHeadlessCI --code-coverage",
     "typecheck:e2e": "tsc -p cypress/tsconfig.json",
     "test:scope": "node --test scripts/ci-scope.test.mjs",
+    "test:smoke": "node --test scripts/smoke.test.mjs",
+    "smoke": "node scripts/smoke.mjs",
     "prepare": "husky",
     "format": "prettier --write"
   },

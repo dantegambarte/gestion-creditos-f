@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveScope } from './ci-scope.mjs';
+import { resolveE2eScope, resolveScope } from './ci-scope.mjs';
 
 test('docs-only change runs no tests', () => {
   const scope = resolveScope(['README.md', 'docs/guide.md']);
@@ -83,4 +83,59 @@ test('lint targets only changed ts and html files under src', () => {
 
 test('forced full run ignores the file list', () => {
   assert.equal(resolveScope(['README.md'], { forceFull: true }).mode, 'full');
+});
+
+const SOURCES = {
+  '01-auth.cy.ts': "cy.visit('/login')",
+  '12-portal-clientes.cy.ts': "cy.visit('/portal/login')",
+  '13-admin-dashboard.cy.ts': "cy.visit('/admin/dashboard')",
+  '26-collector-planilla-detalle.cy.ts': "cy.visit('/collector/route')",
+};
+
+test('e2e: feature change runs only the specs that visit its routes', () => {
+  const scope = resolveE2eScope(['src/app/features/portal/login/login.component.ts'], { specSources: SOURCES });
+  assert.deepEqual(scope, { mode: 'affected', specs: ['cypress/e2e/12-portal-clientes.cy.ts'] });
+});
+
+test('e2e: a changed spec runs itself', () => {
+  const scope = resolveE2eScope(
+    ['cypress/e2e/13-admin-dashboard.cy.ts', 'src/app/features/collector/route/route.component.html'],
+    { specSources: SOURCES },
+  );
+  assert.deepEqual(scope.specs, [
+    'cypress/e2e/13-admin-dashboard.cy.ts',
+    'cypress/e2e/26-collector-planilla-detalle.cy.ts',
+  ]);
+});
+
+test('e2e: shared code and Cypress infrastructure force the full suite', () => {
+  for (const file of [
+    'src/app/shared/directives/x.ts',
+    'src/app/core/auth/auth.service.ts',
+    'src/styles.scss',
+    'server.ts',
+    'angular.json',
+    'package.json',
+    'pnpm-lock.yaml',
+    'cypress/support/commands.ts',
+    'cypress/scripts/db-reset-guard.js',
+    'cypress.config.ts',
+    '.github/workflows/e2e.yml',
+    'src/app/app.routes.ts',
+  ]) {
+    assert.equal(resolveE2eScope([file], { specSources: SOURCES }).mode, 'full', file);
+  }
+});
+
+test('e2e: docs-only or deleted-spec changes run nothing', () => {
+  assert.equal(resolveE2eScope(['README.md', 'docs/a.md']).mode, 'none');
+  assert.equal(resolveE2eScope(['cypress/e2e/00-removed.cy.ts'], { specSources: SOURCES }).mode, 'none');
+});
+
+test('e2e: a feature no spec visits falls back to the full suite', () => {
+  assert.equal(resolveE2eScope(['src/app/features/profile/p.ts'], { specSources: SOURCES }).mode, 'full');
+});
+
+test('e2e: forced full run ignores the file list', () => {
+  assert.equal(resolveE2eScope(['README.md'], { forceFull: true }).mode, 'full');
 });
