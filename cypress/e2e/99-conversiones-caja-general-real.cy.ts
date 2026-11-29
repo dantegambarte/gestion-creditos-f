@@ -17,7 +17,13 @@ const seedCompanyConversion = (): Cypress.Chainable<unknown> =>
         .apiRequest(
           'POST',
           `/cash-accounts/${String(general?.['id'])}/movements`,
-          { movementType: 'MANUAL_INCOME', amount_cash: 5000, amount_transfer: 0 },
+          {
+            movement_type: 'MANUAL_INCOME',
+            amount: 5000,
+            amount_cash: 5000,
+            amount_transfer: 0,
+            description: 'Fondeo E2E conversiones',
+          },
           token,
         )
         .then((movRes) => {
