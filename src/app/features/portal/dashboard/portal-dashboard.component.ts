@@ -71,10 +71,19 @@ export class PortalDashboardComponent implements OnInit {
   }
 
   /**
-   * Total en pesos de las cuotas pendientes (no vencidas) próximas a vencer.
+   * Total en pesos que falta pagar de las cuotas pendientes (no vencidas) próximas
+   * a vencer: suma saldos, igual que las tarjetas de la lista (#131).
    */
   get pendingUpcomingTotal(): number {
-    return this.pendingInstallments.reduce((sum, i) => sum + i.amountDue, 0);
+    return this.pendingInstallments.reduce((sum, i) => sum + this.remainingOf(i), 0);
+  }
+
+  /**
+   * Saldo pendiente de una cuota: importe menos lo ya pagado, nunca negativo (#131).
+   * @param inst - cuota próxima
+   */
+  remainingOf(inst: UpcomingInstallment): number {
+    return Math.max(inst.amountDue - inst.amountPaid, 0);
   }
 
   /**
