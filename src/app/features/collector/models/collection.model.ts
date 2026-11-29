@@ -306,6 +306,15 @@ export const SHEET_STATUS_LABELS: Record<CollectionSheetStatus, string> = {
 };
 
 /**
+ * Etiqueta legible del estado de una planilla; si el backend manda un estado
+ * desconocido, devuelve el valor tal cual.
+ * @param status - Estado de la planilla.
+ */
+export function sheetStatusLabel(status: string): string {
+  return SHEET_STATUS_LABELS[status as CollectionSheetStatus] ?? status;
+}
+
+/**
  * Texto "Además adeuda N cuotas más" ("1 cuota más" en singular) según cuántas
  * otras cuotas del mismo crédito hay en la planilla. null si no hay adicionales.
  * Compartido por la planilla del cobrador, el detalle del admin y el PDF para
