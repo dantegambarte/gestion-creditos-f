@@ -533,7 +533,7 @@ export class CreditsService {
         creditWillBeSettled: raw['creditWillBeSettled'] as boolean,
         excessAmount: (raw['excessAmount'] as number) ?? 0,
         requiresExcessDisposition: (raw['requiresExcessDisposition'] as boolean) ?? false,
-        excessDisposition: (raw['excessDisposition'] as ExcessDisposition | null) ?? null,
+        excessDisposition: (raw['excessDisposition'] as PlanChangeResult['excessDisposition']) ?? null,
         planChangeId: raw['plan_change_id'] as string,
         executedAt: raw['executed_at'] as string,
         message: raw['message'] as string,

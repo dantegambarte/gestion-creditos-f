@@ -46,8 +46,6 @@ export class PlanChangeDialogComponent implements OnChanges {
   simulating = false;
   processing = false;
   error: string | null = null;
-  /** Destino elegido para el excedente (solo si la simulación lo exige). */
-  excessDisposition: ExcessDisposition | null = null;
 
   private readonly creditsService = inject(CreditsService);
   private readonly msg = inject(MessageService);
@@ -58,7 +56,6 @@ export class PlanChangeDialogComponent implements OnChanges {
       this.simulation = null;
       this.processing = false;
       this.error = null;
-      this.excessDisposition = null;
       this.loadSimulation();
     }
   }
@@ -84,18 +81,14 @@ export class PlanChangeDialogComponent implements OnChanges {
     });
   }
 
-  /**
-   * Indica si se puede confirmar: hay simulación y, si hay excedente, ya se
-   * eligió su destino (saldo a favor o devolución).
-   */
+  /** Indica si se puede confirmar: hay simulación y no hay una operación en curso. */
   get canConfirm(): boolean {
-    if (this.simulating || this.processing || !this.simulation) return false;
-    return !this.simulation.requiresExcessDisposition || !!this.excessDisposition;
+    return !this.simulating && !this.processing && !!this.simulation;
   }
 
   /**
-   * Confirma y ejecuta el cambio de plan. Si hay excedente, envía el destino
-   * elegido en `excess_disposition`.
+   * Confirma y ejecuta el cambio de plan. Si hay excedente, se devuelve en
+   * efectivo desde la caja (`excess_disposition: 'REFUND'`, único destino, #162).
    */
   confirm(): void {
     if (!this.canConfirm || !this.credit || !this.simulation) return;
@@ -103,8 +96,7 @@ export class PlanChangeDialogComponent implements OnChanges {
     const payload: { reason?: string; excess_disposition?: ExcessDisposition } = {
       reason: this.reason.trim() || undefined,
     };
-    if (this.simulation.requiresExcessDisposition && this.excessDisposition)
-      payload.excess_disposition = this.excessDisposition;
+    if (this.simulation.requiresExcessDisposition) payload.excess_disposition = 'REFUND';
     this.creditsService.changePlan(this.credit.id, payload).subscribe({
       next: (res: PlanChangeResult) => {
         this.processing = false;
@@ -124,7 +116,7 @@ export class PlanChangeDialogComponent implements OnChanges {
           summary: 'No se pudo cambiar el plan',
           detail:
             err.code === 'EXCESS_DISPOSITION_REQUIRED'
-              ? 'El cliente pagó de más. Elegí si el excedente queda como saldo a favor o devolución antes de confirmar.'
+              ? 'El cliente pagó de más: el excedente se devuelve en efectivo desde la caja abierta.'
               : (err.message ?? 'Error al ejecutar el cambio de plan.'),
         });
       },
