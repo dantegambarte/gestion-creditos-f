@@ -2,9 +2,7 @@
   <!-- Izquierda: notificaciones -->
   <div class="w-full min-w-0 lg:flex-1 space-y-4">
     <div class="space-y-1">
-      <h2 class="text-base font-semibold ff-text-primary">
-        Configuración de notificaciones
-      </h2>
+      <h2 class="text-base font-semibold ff-text-primary">Configuración de notificaciones</h2>
       <p class="text-sm ff-text-muted">
         Controlá qué alertas reciben los administradores del sistema.
       </p>
@@ -34,62 +32,78 @@
         }
       } @else {
         @for (setting of settings; track setting.id) {
-        <div
-          [attr.data-cy]="'notif-setting-' + setting.id"
-          [class]="
-            'flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border transition-colors ' +
-            (setting.enabled
-              ? 'bg-[var(--ff-secondary)] border-[var(--ff-border)]'
-              : 'bg-[var(--ff-panel)] border-[var(--ff-border-subtle)]')
-          "
-        >
-          <div class="flex items-center gap-3 min-w-0">
-            <div
-              [class]="
-                'w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ' +
-                (setting.enabled
-                  ? 'bg-blue-500/20'
-                  : 'bg-[var(--ff-secondary)]')
-              "
-            >
-              <i
+          <div
+            [attr.data-cy]="'notif-setting-' + setting.id"
+            [class]="
+              'flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border transition-colors ' +
+              (setting.enabled
+                ? 'bg-[var(--ff-secondary)] border-[var(--ff-border)]'
+                : 'bg-[var(--ff-panel)] border-[var(--ff-border-subtle)]')
+            "
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <div
                 [class]="
-                  setting.icon +
-                  ' text-sm ' +
-                  (setting.enabled ? 'text-blue-400' : 'ff-text-muted')
-                "
-              ></i>
-            </div>
-            <div class="min-w-0">
-              <p
-                [class]="
-                  'text-sm font-medium ' +
-                  (setting.enabled ? 'ff-text-primary' : 'ff-text-muted')
+                  'w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ' +
+                  (setting.enabled ? 'bg-blue-500/20' : 'bg-[var(--ff-secondary)]')
                 "
               >
-                {{ setting.label }}
-              </p>
-              <p
-                [class]="
-                  'text-xs mt-0.5 ' +
-                  (setting.enabled ? 'ff-text-secondary' : 'ff-text-muted')
-                "
+                <i
+                  [class]="
+                    setting.icon +
+                    ' text-sm ' +
+                    (setting.enabled ? 'text-blue-400' : 'ff-text-muted')
+                  "
+                ></i>
+              </div>
+              <div class="min-w-0">
+                <p
+                  [class]="
+                    'text-sm font-medium ' + (setting.enabled ? 'ff-text-primary' : 'ff-text-muted')
+                  "
+                >
+                  {{ setting.label }}
+                </p>
+                <p
+                  [class]="
+                    'text-xs mt-0.5 ' + (setting.enabled ? 'ff-text-secondary' : 'ff-text-muted')
+                  "
+                >
+                  {{ setting.description }}
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-4 shrink-0 ml-auto">
+              <div
+                class="flex flex-col items-end gap-1"
+                [attr.data-cy]="'notif-frequency-' + setting.id"
               >
-                {{ setting.description }}
-              </p>
+                <span class="text-[10px] ff-text-muted uppercase tracking-wide">Frecuencia</span>
+                @if (setting.supportsDaily) {
+                  <p-selectButton
+                    [options]="frequencyOptions"
+                    optionLabel="label"
+                    optionValue="value"
+                    [allowEmpty]="false"
+                    [disabled]="!setting.enabled"
+                    [(ngModel)]="setting.frequency"
+                    (ngModelChange)="onSettingChange()"
+                    styleClass="notif-frequency-select"
+                  />
+                } @else {
+                  <span class="text-xs ff-text-secondary h-8 flex items-center">Instantánea</span>
+                }
+              </div>
+              <div class="flex flex-col items-center gap-1">
+                <span class="text-[10px] ff-text-muted uppercase tracking-wide">Push</span>
+                <p-inputSwitch
+                  [attr.data-cy]="'notif-toggle-push-' + setting.id"
+                  [(ngModel)]="setting.enabled"
+                  (ngModelChange)="onSettingChange()"
+                />
+              </div>
             </div>
           </div>
-          <div class="flex items-center gap-4 shrink-0">
-            <div class="flex flex-col items-center gap-1">
-              <span class="text-[10px] ff-text-muted uppercase tracking-wide">Push</span>
-              <p-inputSwitch
-                [attr.data-cy]="'notif-toggle-push-' + setting.id"
-                [(ngModel)]="setting.enabled"
-                (ngModelChange)="onSettingChange()"
-              />
-            </div>
-          </div>
-        </div>
         }
       }
     </div>
@@ -135,30 +149,21 @@
 
     <!-- Frecuencia -->
     <div
-      class="border rounded-2xl p-4 space-y-3"
+      class="border rounded-2xl p-4 space-y-2"
       style="border-color: var(--ff-border); background: var(--ff-panel-raised)"
+      data-cy="notif-frequency-info"
     >
       <h3 class="text-xs font-bold ff-text-secondary uppercase tracking-widest">
         Frecuencia de envío
       </h3>
-      <div class="space-y-2">
-        <div class="flex items-start justify-between gap-2">
-          <span class="text-sm ff-text-secondary min-w-0"
-            >Alertas de mora</span
-          >
-          <span class="text-xs ff-text-primary text-right"
-            >Inmediata</span
-          >
-        </div>
-        <div class="flex items-start justify-between gap-2">
-          <span class="text-sm ff-text-secondary min-w-0"
-            >Vencimiento de cuotas</span
-          >
-          <span class="text-xs text-blue-400 text-right"
-            >Diaria (3 días antes)</span
-          >
-        </div>
-      </div>
+      <p class="text-sm ff-text-secondary">
+        <span class="ff-text-primary font-medium">Instantánea:</span> la alerta llega en el momento.
+      </p>
+      <p class="text-sm ff-text-secondary">
+        <span class="ff-text-primary font-medium">Diaria:</span> a las 08:00 llega un resumen por
+        tipo con todo lo del día anterior.
+      </p>
+      <p class="text-xs ff-text-muted">Aprobaciones y cierre de caja son siempre instantáneas.</p>
     </div>
 
     <!-- Historial -->
@@ -179,20 +184,16 @@
           {{ mobileHistoryExpanded ? 'Ocultar' : 'Ver' }}
         </button>
       </div>
-      <p class="md:hidden text-xs ff-text-muted">
-        Últimas alertas del sistema.
-      </p>
+      <p class="md:hidden text-xs ff-text-muted">Últimas alertas del sistema.</p>
       <div class="hidden md:block space-y-2">
         @if (history.length === 0) {
           <p class="text-xs ff-text-muted">Sin notificaciones recientes.</p>
         }
         @for (item of history; track item.id) {
           <div class="flex items-center justify-between gap-2">
-            <span
-              class="text-sm ff-text-secondary truncate"
-              [title]="item.title"
-              >{{ item.title }}</span
-            >
+            <span class="text-sm ff-text-secondary truncate" [title]="item.title">{{
+              item.title
+            }}</span>
             <span class="text-xs ff-text-muted whitespace-nowrap">{{
               item.created_at | date: 'short'
             }}</span>
@@ -206,11 +207,9 @@
           }
           @for (item of history; track item.id) {
             <div class="flex items-center justify-between gap-2">
-              <span
-                class="text-sm ff-text-secondary truncate"
-                [title]="item.title"
-                >{{ item.title }}</span
-              >
+              <span class="text-sm ff-text-secondary truncate" [title]="item.title">{{
+                item.title
+              }}</span>
               <span class="text-xs ff-text-muted whitespace-nowrap">{{
                 item.created_at | date: 'short'
               }}</span>

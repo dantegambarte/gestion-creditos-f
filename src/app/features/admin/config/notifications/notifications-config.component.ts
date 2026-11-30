@@ -4,8 +4,11 @@ import { MessageService } from 'primeng/api';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputSwitchModule } from 'primeng/inputswitch';
+import { SelectButtonModule } from 'primeng/selectbutton';
 import { SkeletonModule } from 'primeng/skeleton';
 import {
+  DAILY_CAPABLE_TYPES,
+  NotificationFrequency,
   NotificationHistoryPage,
   NotificationPreference,
   NotificationType,
@@ -18,10 +21,21 @@ interface NotifSetting {
   description: string;
   icon: string;
   enabled: boolean;
+  frequency: NotificationFrequency;
+  supportsDaily: boolean;
+}
+
+/** Snapshot de lo guardado en backend para detectar cambios pendientes. */
+interface SavedSetting {
+  enabled: boolean;
+  frequency: NotificationFrequency;
 }
 
 /** Metadata estática (label/descripción/icono) por tipo — el backend solo conoce enabled/frequency. */
-const SETTING_META: Record<NotificationType, Omit<NotifSetting, 'enabled'>> = {
+const SETTING_META: Record<
+  NotificationType,
+  Omit<NotifSetting, 'enabled' | 'frequency' | 'supportsDaily'>
+> = {
   MORA: {
     id: 'MORA',
     label: 'Alertas de mora',
@@ -59,7 +73,14 @@ const isKnownNotificationType = (type: string): type is NotificationType => type
 
 @Component({
   selector: 'app-notifications-config',
-  imports: [CommonModule, FormsModule, ButtonModule, InputSwitchModule, SkeletonModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ButtonModule,
+    InputSwitchModule,
+    SelectButtonModule,
+    SkeletonModule,
+  ],
   templateUrl: './notifications-config.component.html',
 })
 export class NotificationsConfigComponent implements OnInit {
@@ -72,7 +93,11 @@ export class NotificationsConfigComponent implements OnInit {
   saving = false;
   hasChanges = false;
   mobileHistoryExpanded = false;
-  private originalEnabled = new Map<NotificationType, boolean>();
+  readonly frequencyOptions: { label: string; value: NotificationFrequency }[] = [
+    { label: 'Instantánea', value: 'INSTANT' },
+    { label: 'Diaria', value: 'DAILY' },
+  ];
+  private original = new Map<NotificationType, SavedSetting>();
 
   ngOnInit(): void {
     this.loadPreferences();
@@ -88,10 +113,13 @@ export class NotificationsConfigComponent implements OnInit {
           if (!isKnownNotificationType(p.type)) return settings;
 
           const meta = SETTING_META[p.type];
+          const supportsDaily = DAILY_CAPABLE_TYPES.includes(p.type);
 
           settings.push({
             ...meta,
             enabled: p.enabled,
+            frequency: supportsDaily && p.frequency === 'DAILY' ? 'DAILY' : 'INSTANT',
+            supportsDaily,
           });
           return settings;
         }, []);
@@ -119,9 +147,21 @@ export class NotificationsConfigComponent implements OnInit {
 
   /** Recalcula si hay cambios pendientes contra el estado cargado desde backend. */
   onSettingChange(): void {
-    this.hasChanges = this.settings.some(
-      (setting) => this.originalEnabled.get(setting.id) !== setting.enabled,
-    );
+    this.hasChanges = this.settings.some((setting) => this.changesOf(setting) !== null);
+  }
+
+  /**
+   * Devuelve solo los campos que difieren de lo guardado, o null si no cambió nada.
+   * Así el PATCH no reenvía valores que el usuario no tocó.
+   */
+  private changesOf(setting: NotifSetting): Partial<SavedSetting> | null {
+    const saved = this.original.get(setting.id);
+    const changes: Partial<SavedSetting> = {};
+    if (saved?.enabled !== setting.enabled) changes.enabled = setting.enabled;
+    if (setting.supportsDaily && saved?.frequency !== setting.frequency) {
+      changes.frequency = setting.frequency;
+    }
+    return Object.keys(changes).length > 0 ? changes : null;
   }
 
   /**
@@ -131,12 +171,10 @@ export class NotificationsConfigComponent implements OnInit {
   save(): void {
     if (this.loading || this.saving || !this.hasChanges) return;
 
-    const updates = this.settings
-      .filter((setting) => this.originalEnabled.get(setting.id) !== setting.enabled)
-      .map((setting) => ({
-        type: setting.id,
-        enabled: setting.enabled,
-      }));
+    const updates = this.settings.flatMap((setting) => {
+      const changes = this.changesOf(setting);
+      return changes ? [{ type: setting.id, ...changes }] : [];
+    });
 
     if (updates.length === 0) return;
 
@@ -148,7 +186,12 @@ export class NotificationsConfigComponent implements OnInit {
         );
         this.settings = this.settings.map((setting) => {
           const updated = updatedByType.get(setting.id);
-          return updated ? { ...setting, enabled: updated.enabled } : setting;
+          if (!updated) return setting;
+          return {
+            ...setting,
+            enabled: updated.enabled,
+            frequency: setting.supportsDaily ? updated.frequency : 'INSTANT',
+          };
         });
         this.captureOriginalState();
         this.saving = false;
@@ -176,7 +219,12 @@ export class NotificationsConfigComponent implements OnInit {
 
   /** Guarda el snapshot local usado para detectar cambios pendientes. */
   private captureOriginalState(): void {
-    this.originalEnabled = new Map(this.settings.map((setting) => [setting.id, setting.enabled]));
+    this.original = new Map(
+      this.settings.map((setting) => [
+        setting.id,
+        { enabled: setting.enabled, frequency: setting.frequency },
+      ]),
+    );
     this.hasChanges = false;
   }
 }

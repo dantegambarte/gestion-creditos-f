@@ -4,11 +4,17 @@ import { finalize, shareReplay, switchMap, tap } from 'rxjs/operators';
 import { ApiHttpService } from '../http/api-http.service';
 
 export type NotificationType =
-  | 'MORA'
-  | 'INSTALLMENT_DUE'
-  | 'APPROVAL_REQUEST'
-  | 'CASH_REGISTER'
-  | 'NEW_CUSTOMER';
+  'MORA' | 'INSTALLMENT_DUE' | 'APPROVAL_REQUEST' | 'CASH_REGISTER' | 'NEW_CUSTOMER';
+
+/** Frecuencia de envío: al momento o en un resumen diario a las 08:00. */
+export type NotificationFrequency = 'INSTANT' | 'DAILY';
+
+/** Tipos que el backend acepta en resumen diario; el resto es solo instantáneo. */
+export const DAILY_CAPABLE_TYPES: readonly NotificationType[] = [
+  'MORA',
+  'INSTALLMENT_DUE',
+  'NEW_CUSTOMER',
+];
 
 export interface NotificationItem {
   id: string;
@@ -31,7 +37,7 @@ export interface NotificationHistoryPage {
 export interface NotificationPreference {
   type: NotificationType | string;
   enabled: boolean;
-  frequency: 'INSTANT' | 'DAILY' | 'WEEKLY';
+  frequency: NotificationFrequency;
   updated_at: string;
 }
 
@@ -50,8 +56,7 @@ export class NotificationsService {
   private historyRequest: Observable<NotificationHistoryPage> | null = null;
   private historyRequestKey: string | null = null;
   private preferencesCache: NotificationPreference[] | null = null;
-  private preferencesRequest: Observable<NotificationPreference[]> | null =
-    null;
+  private preferencesRequest: Observable<NotificationPreference[]> | null = null;
   private visibilityHandler: (() => void) | null = null;
 
   /** Cantidad de notificaciones no leídas del usuario autenticado. */
@@ -114,25 +119,13 @@ export class NotificationsService {
    * @param limit - Tamaño de página (default backend: 20).
    * @param forceRefresh - Ignora el cache local cuando se necesita dato fresco.
    */
-  list(
-    page = 1,
-    limit = 20,
-    forceRefresh = false,
-  ): Observable<NotificationHistoryPage> {
+  list(page = 1, limit = 20, forceRefresh = false): Observable<NotificationHistoryPage> {
     const key = `${page}:${limit}`;
     const now = Date.now();
-    if (
-      !forceRefresh &&
-      this.historyCache?.key === key &&
-      this.historyCache.expiresAt > now
-    ) {
+    if (!forceRefresh && this.historyCache?.key === key && this.historyCache.expiresAt > now) {
       return of(this.historyCache.page);
     }
-    if (
-      !forceRefresh &&
-      this.historyRequest &&
-      this.historyRequestKey === key
-    ) {
+    if (!forceRefresh && this.historyRequest && this.historyRequestKey === key) {
       return this.historyRequest;
     }
 
@@ -169,9 +162,7 @@ export class NotificationsService {
 
   /** Marca todas las notificaciones del usuario como leídas. */
   markAllRead(): Observable<void> {
-    return this.api
-      .post<void>('notifications/read-all')
-      .pipe(tap(() => this.unreadCount.set(0)));
+    return this.api.post<void>('notifications/read-all').pipe(tap(() => this.unreadCount.set(0)));
   }
 
   /**
@@ -243,54 +234,36 @@ export class NotificationsService {
   ): Observable<NotificationPreference> {
     return this.api
       .put<NotificationPreference>(`notifications/preferences/${type}`, data)
-      .pipe(
-        tap((updatedPreference) =>
-          this.updatePreferenceCache(updatedPreference),
-        ),
-      );
+      .pipe(tap((updatedPreference) => this.updatePreferenceCache(updatedPreference)));
   }
 
   /** Actualiza varias preferencias en una sola request batch. */
   updatePreferences(
     preferences: Array<
-      { type: NotificationType } & Partial<
-        Pick<NotificationPreference, 'enabled' | 'frequency'>
-      >
+      { type: NotificationType } & Partial<Pick<NotificationPreference, 'enabled' | 'frequency'>>
     >,
   ): Observable<NotificationPreference[]> {
     return this.api
       .patch<NotificationPreference[]>('notifications/preferences', {
         preferences,
       })
-      .pipe(
-        tap((updatedPreferences) =>
-          this.updatePreferencesCache(updatedPreferences),
-        ),
-      );
+      .pipe(tap((updatedPreferences) => this.updatePreferencesCache(updatedPreferences)));
   }
 
   /** Actualiza el cache local de preferencias después de guardar una preferencia. */
-  private updatePreferenceCache(
-    updatedPreference: NotificationPreference,
-  ): void {
+  private updatePreferenceCache(updatedPreference: NotificationPreference): void {
     if (!this.preferencesCache) return;
 
     this.preferencesCache = this.preferencesCache.map((preference) =>
-      preference.type === updatedPreference.type
-        ? updatedPreference
-        : preference,
+      preference.type === updatedPreference.type ? updatedPreference : preference,
     );
   }
 
   /** Actualiza el cache local con una lista de preferencias devueltas por batch. */
-  private updatePreferencesCache(
-    updatedPreferences: NotificationPreference[],
-  ): void {
+  private updatePreferencesCache(updatedPreferences: NotificationPreference[]): void {
     if (!this.preferencesCache) return;
 
-    const byType = new Map(
-      updatedPreferences.map((preference) => [preference.type, preference]),
-    );
+    const byType = new Map(updatedPreferences.map((preference) => [preference.type, preference]));
     this.preferencesCache = this.preferencesCache.map(
       (preference) => byType.get(preference.type) ?? preference,
     );
