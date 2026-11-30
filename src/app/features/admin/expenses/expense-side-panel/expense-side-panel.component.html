@@ -14,13 +14,7 @@
     data-cy="expense-side-panel-header"
   >
     <h2 class="text-base font-semibold">
-      {{
-        showCats
-          ? "Categorías de gastos"
-          : isEditMode
-            ? "Editar gasto"
-            : "Registrar gasto"
-      }}
+      {{ showCats ? 'Categorías de gastos' : isEditMode ? 'Editar gasto' : 'Registrar gasto' }}
     </h2>
     <button
       type="button"
@@ -41,9 +35,7 @@
   <!-- Form registrar / editar gasto -->
   <div class="flex-1 overflow-y-auto p-5 space-y-4" data-cy="expense-side-panel-body">
     @if (showCats) {
-      <app-expense-category-manager
-        (categoriesChanged)="categoriesChanged.emit()"
-      />
+      <app-expense-category-manager (categoriesChanged)="categoriesChanged.emit()" />
     } @else {
       <div class="flex flex-col gap-1">
         <label class="auth-label">Monto ($)</label>
@@ -109,9 +101,7 @@
           <label class="auth-label">Origen del gasto</label>
           <div class="flex gap-4">
             @for (opt of sourceOptions; track opt.value) {
-              <label
-                class="flex items-center gap-2 cursor-pointer text-sm ff-text-secondary"
-              >
+              <label class="flex items-center gap-2 cursor-pointer text-sm ff-text-secondary">
                 <p-radioButton
                   name="expenseSource"
                   [value]="opt.value"
@@ -123,21 +113,12 @@
               </label>
             }
           </div>
-          <div
-            class="pl-1 text-xs opacity-60"
-            style="color: var(--ff-text-secondary)"
-          >
-            @if (createSource === "DAILY" && dailyAvailable !== null) {
-              <span
-                >Disponible en Caja del día:
-                {{ fmt.currency(dailyAvailable) }}</span
-              >
+          <div class="pl-1 text-xs opacity-60" style="color: var(--ff-text-secondary)">
+            @if (createSource === 'DAILY' && dailyAvailable !== null) {
+              <span>Disponible en Caja del día: {{ fmt.currency(dailyAvailable) }}</span>
             }
-            @if (createSource === "COMPANY" && generalAvailable !== null) {
-              <span
-                >Disponible en Caja General:
-                {{ fmt.currency(generalAvailable) }}</span
-              >
+            @if (createSource === 'COMPANY' && generalAvailable !== null) {
+              <span>Disponible en Caja General: {{ fmt.currency(generalAvailable) }}</span>
             }
           </div>
         </div>
@@ -174,7 +155,7 @@
         </div>
       </div>
 
-      @if (createPaymentMethod === "TRANSFER") {
+      @if (createPaymentMethod === 'TRANSFER') {
         <div class="flex flex-col gap-1" #transferRefField>
           <label class="auth-label">Referencia</label>
           <input
@@ -207,7 +188,8 @@
             (onClick)="resetForm()"
           />
           <p-button
-            label="Eliminar"
+            label="Anular"
+            data-cy="expense-cancel-open"
             [outlined]="true"
             styleClass="w-full py-2 !bg-transparent !border !border-[rgba(248,113,113,0.7)] !text-[var(--ff-danger)] hover:!bg-[rgba(248,113,113,0.1)]"
             (onClick)="removeSelectedExpense()"
@@ -247,7 +229,7 @@
               <div class="font-bold font-mono">
                 {{ fmt.currency(periodMax.amount) }}
                 <span class="font-normal ff-text-secondary text-xs ml-1">{{
-                  periodMax.categoryName ?? ""
+                  periodMax.categoryName ?? ''
                 }}</span>
               </div>
             }
@@ -260,65 +242,75 @@
       </div>
     </div>
   }
-@if (!showCats) {
-  <footer class="shrink-0 border-t p-4" style="border-color: var(--ff-border); background: var(--ff-panel-raised)">
-    <p-button
-      [label]="isEditMode ? 'Guardar cambios' : 'Registrar gasto'"
-      styleClass="w-full h-11 justify-center rounded-xl"
-      data-cy="expense-submit-action"
-      [loading]="saving"
-      [disabled]="
-        !createAmount ||
-        createAmount <= 0 ||
-        !createDescription.trim() ||
-        (createPaymentMethod === 'TRANSFER' && !createTransferRef.trim())
-      "
-      (onClick)="submitCreate()"
-    />
-  </footer>
-}
+  @if (!showCats) {
+    <footer
+      class="shrink-0 border-t p-4"
+      style="border-color: var(--ff-border); background: var(--ff-panel-raised)"
+    >
+      <p-button
+        [label]="isEditMode ? 'Guardar cambios' : 'Registrar gasto'"
+        styleClass="w-full h-11 justify-center rounded-xl"
+        data-cy="expense-submit-action"
+        [loading]="saving"
+        [disabled]="
+          !createAmount ||
+          createAmount <= 0 ||
+          !createDescription.trim() ||
+          (createPaymentMethod === 'TRANSFER' && !createTransferRef.trim())
+        "
+        (onClick)="submitCreate()"
+      />
+    </footer>
+  }
 </div>
 
-<!-- Dialog: confirmar eliminación -->
+<!-- Dialog: anular gasto (baja lógica con motivo, back #172) -->
 <p-dialog
   [(visible)]="showConfirmDelete"
   [modal]="true"
-  [style]="{ width: '380px' }"
-  header="Eliminar gasto"
+  [style]="{ width: 'min(420px, calc(100vw - 2rem))' }"
+  [draggable]="false"
+  [resizable]="false"
+  header="Anular gasto"
 >
   <div class="py-2 space-y-3">
-    <div
-      class="flex items-start gap-2 rounded-lg border p-3"
-      style="
-        border-color: rgba(248, 113, 113, 0.35);
-        background: rgba(248, 113, 113, 0.12);
-      "
-    >
-      <i
-        class="pi pi-exclamation-triangle mt-0.5"
-        style="color: var(--ff-danger)"
-      ></i>
-      <p class="text-sm font-semibold" style="color: var(--ff-danger)">
-        Esta acción no se puede deshacer.
-      </p>
-    </div>
     <p class="text-sm ff-text-secondary">
-      ¿Confirmás la eliminación de este gasto?
+      El gasto queda anulado con el motivo que indiques y deja de contar en la caja y en los
+      reportes.
     </p>
+    <div class="flex flex-col gap-1">
+      <label class="auth-label" for="expense-cancel-reason">Motivo (obligatorio)</label>
+      <textarea
+        id="expense-cancel-reason"
+        data-cy="expense-cancel-reason"
+        [(ngModel)]="cancelReason"
+        rows="3"
+        maxlength="255"
+        class="w-full resize-none rounded-lg px-3 py-2"
+        style="
+          border: 1px solid var(--ff-border);
+          background: var(--ff-secondary);
+          color: var(--ff-text-primary);
+        "
+        placeholder="Ej.: cargado dos veces"
+      ></textarea>
+    </div>
   </div>
   <ng-template pTemplate="footer">
     <p-button
-      label="Cancelar"
+      label="Volver"
       severity="secondary"
       [outlined]="true"
       (onClick)="showConfirmDelete = false"
       [disabled]="deleting"
     />
     <p-button
-      label="Eliminar"
+      label="Anular"
       severity="danger"
-      icon="pi pi-trash"
+      icon="pi pi-ban"
+      data-cy="expense-cancel-confirm"
       (onClick)="doDelete()"
+      [disabled]="!canConfirmCancel"
       [loading]="deleting"
     />
   </ng-template>
