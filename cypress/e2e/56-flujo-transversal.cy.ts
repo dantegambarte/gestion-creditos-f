@@ -124,18 +124,17 @@ describe('El Viaje del Crédito — Multi-Rol (real)', () => {
     cy.logout();
 
     // Aprobar un LOAN desembolsa el préstamo desde la caja activa de la
-    // jornada — sin caja abierta responde 409 NO_ACTIVE_SESSION. No falla si
-    // ya existe una (409 ACTIVE_SESSION_IN_BUSINESS_DAY). Se abre antes de
-    // cargar Aprobaciones: la pantalla lee la caja activa al iniciar.
+    // jornada — sin caja abierta responde 409 NO_ACTIVE_SESSION. Se resetea la
+    // jornada antes de abrir: una caja que dejó otro spec (p. ej. 54, con
+    // $10.000) no alcanza para el desembolso. Se abre antes de cargar
+    // Aprobaciones: la pantalla lee la caja activa al iniciar.
     cy.getAuthToken('ADMIN').then((token) =>
-      cy
-        .apiRequest('POST', '/cash-sessions', { opening_amount: 1000000 }, token)
-        .then((res) => {
-          expect(
-            [201, 409],
-            'abrir caja operativa (nueva o ya existente)',
-          ).to.include(res.status);
-        }),
+      cy.apiRequest('DELETE', '/test/business-days/today', null, token).then((reset) => {
+        expect(reset.status, 'reset jornada').to.eq(200);
+        cy.apiRequest('POST', '/cash-sessions', { opening_amount: 1000000 }, token).then((res) => {
+          expect(res.status, 'abrir caja operativa').to.eq(201);
+        });
+      }),
     );
 
     cy.loginReal('ADMIN', '/admin/approvals');
