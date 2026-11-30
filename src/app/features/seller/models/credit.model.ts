@@ -414,8 +414,14 @@ export interface PlanChangeSimulation {
 /** Destino del sobrepago en un cambio de plan: solo devolución en efectivo (back #136). */
 export type ExcessDisposition = 'REFUND';
 
+/**
+ * Destino del sobrepago registrado en un cambio de plan. Incluye CREDIT_BALANCE
+ * porque los cambios de plan anteriores a back #136 pudieron guardarlo.
+ */
+export type RecordedExcessDisposition = ExcessDisposition | 'CREDIT_BALANCE';
+
 export interface PlanChangeResult extends PlanChangeSimulation {
-  excessDisposition: ExcessDisposition | null;
+  excessDisposition: RecordedExcessDisposition | null;
   planChangeId: string;
   executedAt: string;
   message: string;
