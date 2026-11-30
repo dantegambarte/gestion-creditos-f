@@ -13,6 +13,15 @@ const COMMISSION_STATUS_SEVERITY: Record<CommissionStatus, 'warning' | 'success'
 };
 
 /**
+ * Opciones del filtro por estado de "Mis comisiones". Sin REVERSED: la falta de
+ * pago de un crédito no afecta las comisiones (back #149), ninguna llega a ese estado.
+ */
+export const COMMISSION_STATUS_FILTER_OPTIONS: { label: string; value: CommissionStatus }[] = [
+  { label: 'Pendiente', value: 'PENDING' },
+  { label: 'Pagada', value: 'PAID' },
+];
+
+/**
  * Etiqueta legible del estado de una comisión; devuelve el valor crudo si es desconocido.
  * @param status - Estado de la comisión.
  */
