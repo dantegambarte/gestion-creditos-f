@@ -1,0 +1,128 @@
+<p-dialog
+  [visible]="visible"
+  (visibleChange)="visibleChange.emit($event)"
+  header="Traer fondos de Caja General"
+  [modal]="true"
+  [style]="{ width: '440px', maxWidth: '95vw' }"
+  styleClass="ff-fullscreen-form-dialog"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!submitting"
+>
+  <div class="flex flex-col gap-4 py-2" data-cy="cash-funding-dialog">
+    <p class="text-sm text-[var(--ff-text-secondary)]">
+      Pasa plata que ya está en Caja General a la caja del día. No es un ingreso nuevo: Caja General
+      baja lo mismo que sube la caja.
+    </p>
+
+    @if (hint) {
+      <div
+        class="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-100"
+        data-cy="cash-funding-hint"
+      >
+        {{ hint }}
+      </div>
+    }
+
+    <div class="flex flex-col gap-2">
+      <span class="text-sm font-semibold text-[var(--ff-text-primary)]">Medio</span>
+      <div class="grid grid-cols-2 gap-2">
+        @for (m of methods; track m) {
+          <button
+            type="button"
+            class="flex flex-col items-start gap-1 rounded-xl border px-3 py-2 text-left transition"
+            [class]="method === m ? 'border-blue-400 bg-blue-500/15' : 'border-[var(--ff-border)]'"
+            [attr.data-cy]="'cash-funding-method-' + m"
+            [attr.aria-pressed]="method === m"
+            (click)="selectMethod(m)"
+          >
+            <span class="text-sm font-semibold text-[var(--ff-text-primary)]">{{
+              methodLabel(m)
+            }}</span>
+            <span
+              class="ff-mono text-xs text-[var(--ff-text-secondary)]"
+              [attr.data-cy]="'cash-funding-available-' + m"
+            >
+              @if (available) {
+                Disponible {{ available[m] | currencyArs: 2 }}
+              } @else {
+                —
+              }
+            </span>
+          </button>
+        }
+      </div>
+    </div>
+
+    <div>
+      <label
+        class="mb-1.5 block text-sm font-semibold text-[var(--ff-text-primary)]"
+        for="funding-amount"
+      >
+        Monto
+      </label>
+      <p-inputNumber
+        inputId="funding-amount"
+        data-cy="cash-funding-amount"
+        [(ngModel)]="amount"
+        mode="currency"
+        currency="ARS"
+        appCurrencyAmountInput
+        [min]="0"
+        [showButtons]="false"
+        styleClass="w-full"
+        inputStyleClass="w-full h-11 rounded-xl border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 text-[var(--ff-text-primary)]"
+      ></p-inputNumber>
+      @if (exceedsAvailable) {
+        <p class="mt-1 text-xs text-red-300" data-cy="cash-funding-exceeds">
+          Supera lo que hay en Caja General en
+          {{ method === 'CASH' ? 'efectivo' : 'transferencia' }}.
+        </p>
+      }
+    </div>
+
+    <div>
+      <label
+        class="mb-1.5 block text-sm font-semibold text-[var(--ff-text-primary)]"
+        for="funding-notes"
+      >
+        Notas <span class="text-[var(--ff-text-secondary)]">(opcional)</span>
+      </label>
+      <input
+        id="funding-notes"
+        type="text"
+        maxlength="200"
+        [(ngModel)]="notes"
+        class="h-11 w-full rounded-xl border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 text-[var(--ff-text-primary)]"
+        placeholder="Ej.: para préstamos de la tarde"
+      />
+    </div>
+
+    @if (errorMessage) {
+      <div
+        class="rounded-xl border border-red-400/25 bg-red-500/10 p-3 text-sm text-red-200"
+        data-cy="cash-funding-error"
+      >
+        {{ errorMessage }}
+      </div>
+    }
+  </div>
+
+  <ng-template pTemplate="footer">
+    <p-button
+      label="Cancelar"
+      severity="secondary"
+      [outlined]="true"
+      [disabled]="submitting"
+      (onClick)="close()"
+    />
+    <p-button
+      label="Traer fondos"
+      icon="pi pi-download"
+      data-cy="cash-funding-submit"
+      [disabled]="!canSubmit()"
+      [loading]="submitting"
+      (onClick)="submit()"
+    />
+  </ng-template>
+</p-dialog>
