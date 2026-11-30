@@ -34,32 +34,6 @@ const YESTERDAY = dateOffset(-1);
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 
-const MOCK_PRE_CLOSE_YESTERDAY = {
-  ok: true,
-  data: {
-    date: YESTERDAY,
-    ingresos: {
-      cobros_efectivo: 50000,
-      cobros_transferencia: 20000,
-      enganches_efectivo: 0,
-      enganches_transferencia: 0,
-      total_bruto: 70000,
-    },
-    egresos: {
-      gastos_efectivo: 5000,
-      gastos_transferencia: 0,
-      comisiones_efectivo: 0,
-      comisiones_transferencia: 0,
-      total: 5000,
-    },
-    efectivo: { esperado: 45000 },
-    transferencias: { esperado: 20000 },
-    pendientes: { count: 0, amount: 0 },
-  },
-};
-
-const MOCK_CASH_HISTORY = { ok: true, data: [] };
-
 const MOCK_PAYMENT_PENDING = {
   ok: true,
   data: [
@@ -193,11 +167,6 @@ VIEWPORTS.forEach(({ name, width, height }) => {
 
   describe(`CA-02a — Caja muestra badge de jornada cuando la fecha activa es anterior a hoy (${name})`, () => {
     beforeEach(() => {
-      cy.intercept('GET', '**/api/cash-register/pre-close', {
-        statusCode: 200,
-        body: MOCK_PRE_CLOSE_YESTERDAY,
-      }).as('getPreClose');
-
       cy.intercept('GET', '**/api/business-days/active', {
         statusCode: 200,
         body: MOCK_ACTIVE_BUSINESS_DAY_CA02B,
@@ -207,11 +176,6 @@ VIEWPORTS.forEach(({ name, width, height }) => {
         statusCode: 200,
         body: MOCK_ACTIVE_SESSION_CA02B,
       }).as('getActiveSession');
-
-      cy.intercept('GET', '**/api/cash-register', {
-        statusCode: 200,
-        body: MOCK_CASH_HISTORY,
-      }).as('getCashHistory');
 
       cy.viewport(width, height);
       cy.loginAs('ADMIN', '/admin/cash-register');
@@ -300,11 +264,6 @@ VIEWPORTS.forEach(({ name, width, height }) => {
         },
       }).as('postClose');
 
-      cy.intercept('GET', '**/api/cash-register', {
-        statusCode: 200,
-        body: MOCK_CASH_HISTORY,
-      }).as('getCashHistory');
-
       cy.viewport(width, height);
       cy.loginAs('ADMIN', '/admin/cash-register');
       cy.wait('@getActiveBusinessDay');
@@ -331,10 +290,7 @@ VIEWPORTS.forEach(({ name, width, height }) => {
       cy.wait('@getSnapshot');
 
       // Ingresar efectivo declarado en la primera fila (CASH)
-      cy.get('.p-dialog:visible p-inputNumber input:visible')
-        .first()
-        .clear()
-        .type('45000');
+      cy.get('.p-dialog:visible p-inputNumber input:visible').first().clear().type('45000');
 
       // Confirmar cierre con el botón "Cerrar caja"
       cy.contains('button', 'Cerrar caja').click();
@@ -357,11 +313,6 @@ VIEWPORTS.forEach(({ name, width, height }) => {
         statusCode: 200,
         body: MOCK_COLLECTORS,
       }).as('getCollectors');
-
-      cy.intercept('GET', '**/api/cash-register/**', {
-        statusCode: 200,
-        body: { ok: true, data: { isClosed: false, isOpen: true } },
-      }).as('getCashRegister');
 
       cy.intercept('GET', '**/api/payments', {
         statusCode: 200,
@@ -427,11 +378,6 @@ VIEWPORTS.forEach(({ name, width, height }) => {
         statusCode: 200,
         body: MOCK_COLLECTORS,
       }).as('getCollectors');
-
-      cy.intercept('GET', '**/api/cash-register/**', {
-        statusCode: 200,
-        body: { ok: true, data: { isClosed: false, isOpen: true } },
-      }).as('getCashRegister');
 
       const approvedList = {
         ok: true,
