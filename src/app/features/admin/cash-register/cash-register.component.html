@@ -284,6 +284,7 @@
             <div class="grid grid-cols-1 gap-3 md:grid-cols-3" data-cy="admin-cash-register-kpis">
               @for (card of summaryCards(); track card.label) {
                 <div
+                  [attr.data-cy]="'admin-cash-register-kpi-' + card.kind"
                   class="relative overflow-hidden rounded-2xl border px-5 py-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition hover:-translate-y-0.5 hover:border-white/10"
                   [class]="
                     card.tone === 'danger'
@@ -344,7 +345,9 @@
                             : 'text-sky-200'
                     "
                   >
-                    {{ formatCurrency(card.value) }}
+                    <span data-cy="admin-cash-register-kpi-value">{{
+                      formatCurrency(card.value)
+                    }}</span>
                   </p>
                   <p class="mt-2 text-xs text-[var(--ff-text-muted)]">
                     {{ card.hint }}
