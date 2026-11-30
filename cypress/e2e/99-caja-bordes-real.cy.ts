@@ -150,6 +150,12 @@ describe('Caja — bordes reales (API)', () => {
     });
   });
 
+  // Estos casos dejan la caja en $0 o cerrada; los specs siguientes del shard
+  // arrancan con la jornada limpia.
+  after(() => {
+    admin().then((tok) => cy.apiRequest('DELETE', '/test/business-days/today', null, tok));
+  });
+
   context('Ciclo de vida de sesión', () => {
     it('abrir dos veces la misma jornada → 409 ACTIVE_SESSION_IN_BUSINESS_DAY', () => {
       resetAndOpen(t, 1000).then(() => {
@@ -493,11 +499,13 @@ describe('Caja — bordes reales (API)', () => {
   context('Cobros y comisiones', () => {
     it('cobro admin-direct mixto entra a la caja operativa por medio; comisiones no salen de la sesión', () => {
       resetAndOpen(t, 100000).then((sid) => {
-        cy.apiRequest('GET', '/customers', null, t).then((r) => {
-          const d = r.body.data;
-          const items = Array.isArray(d) ? d : d?.items ?? [];
-          const cid = items[0]?.id;
-          expect(cid, 'cliente seed').to.exist;
+        // Cliente propio: otro spec del shard puede haber cambiado al primero del seed.
+        const stamp = String(Date.now()).slice(-7);
+        cy.apiRequest('POST', '/customers',
+          { full_name: 'Cliente Bordes E2E', dni: `5${stamp}`, address: 'Calle E2E 1', phone: `381${stamp}` }, t)
+          .then((r) => {
+          expect(r.status, 'crear cliente').to.eq(201);
+          const cid = r.body.data.id;
           cy.apiRequest('POST', '/credits',
             { customer_id: cid, type: 'LOAN', total_amount: 30000, installments_count: 3, payment_frequency: 'MONTHLY' }, t)
             .then((c) => {
