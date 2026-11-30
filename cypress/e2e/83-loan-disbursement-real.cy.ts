@@ -34,15 +34,11 @@ function resetToday(token: string): Cypress.Chainable<unknown> {
     });
 }
 
-/** Busca un cliente existente o crea uno si la seed no dejó clientes activos. */
+/** Crea un cliente propio para el spec (DNI y teléfono únicos por corrida). */
 function ensureCustomer(token: string): Cypress.Chainable<string> {
-  return cy.apiRequest('GET', '/customers', null, token).then((res) => {
-    const data = (res.body as ApiData<unknown>).data;
-    const items = Array.isArray(data)
-      ? data
-      : ((data as { items?: unknown[] })?.items ?? []);
-    const existing = items[0] as { id?: string } | undefined;
-    if (existing?.id) return cy.wrap(existing.id, { log: false });
+  return cy.wrap(null, { log: false }).then(() => {
+    // Siempre un cliente propio: otro spec del shard puede haber bloqueado o
+    // castigado al primer cliente del seed.
 
     return cy
       .apiRequest(
@@ -52,7 +48,7 @@ function ensureCustomer(token: string): Cypress.Chainable<string> {
           full_name: 'Cliente Préstamo E2E',
           dni: `6${unique()}`.slice(0, 8),
           address: 'Calle E2E 789',
-          phone: '3815550002',
+          phone: `381${unique()}`.slice(0, 10),
         },
         token,
       )
