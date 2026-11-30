@@ -12,23 +12,6 @@ const VIEWPORTS: { name: string; width: number; height: number }[] = [
 /** Stubea la pantalla de caja sin caja activa y Caja General con saldo por medio. */
 const stubCashWithGeneralSplit = (): void => {
   cy.intercept('GET', '**/api/expense-categories*', { ok: true, data: [] });
-  cy.intercept('GET', '**/api/cash-register/dashboard*', {
-    ok: true,
-    data: {
-      date: '2026-06-23',
-      is_closed: false,
-      cash_amount: 0,
-      transfer_amount: 0,
-      total_collected: 0,
-      total_outflows: 0,
-      approved_count: 0,
-      pending_count: 0,
-      net_balance: 0,
-      pending_amount: 0,
-      down_payments_total: 0,
-      down_payments_count: 0,
-    },
-  }).as('dashboard');
   cy.intercept('GET', '**/api/business-days/active', { ok: true, data: null }).as('businessDay');
   cy.intercept('GET', '**/api/cash-sessions/active', { ok: true, data: null }).as('activeSession');
   cy.intercept('GET', '**/api/cash-accounts', {
@@ -67,7 +50,7 @@ describe('#60 — Caja General: disponible por medio desde el backend', () => {
 
       it('la conversión COMPANY muestra el disponible del medio de origen', () => {
         cy.loginAs('ADMIN', '/admin/cash-register');
-        cy.wait(['@dashboard', '@activeSession']);
+        cy.wait(['@businessDay', '@activeSession']);
 
         cy.contains('button', 'Convertir Dinero').scrollIntoView().click();
         cy.wait('@generalBalance');

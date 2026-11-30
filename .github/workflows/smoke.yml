@@ -1,0 +1,36 @@
+name: Smoke
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      SMOKE_BASE_URL:
+        required: true
+      SMOKE_API_URL:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check secret
+        env:
+          SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
+        run: |
+          if [ -z "$SMOKE_BASE_URL" ]; then
+            echo "::error::Repository secret SMOKE_BASE_URL is empty or missing. See docs/smoke.md."
+            exit 1
+          fi
+      - name: Run smoke test
+        env:
+          SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
+          SMOKE_API_URL: ${{ secrets.SMOKE_API_URL }}
+        run: node scripts/smoke.mjs

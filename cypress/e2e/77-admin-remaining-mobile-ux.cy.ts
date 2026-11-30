@@ -229,11 +229,6 @@ describe('Admin Backoffice — Remaining Mobile UX (Cobros, Mora, Gastos)', () =
     cy.intercept('GET', '**/api/installments*', overdueInstallmentsResponse).as(
       'overdueList',
     );
-    cy.intercept('GET', '**/api/cash-register/dashboard*', {
-      statusCode: 200,
-      body: { ok: true, data: { isClosed: false } },
-    }).as('cashDashboard');
-
     cy.loginAs('ADMIN', '/admin/delinquency');
     cy.wait('@overdueList');
 
@@ -986,11 +981,6 @@ describe('Admin Backoffice — Remaining Mobile UX (Cobros, Mora, Gastos)', () =
       '**/api/installments*',
       longOverdueInstallmentsResponse,
     ).as('overdueListLong');
-    cy.intercept('GET', '**/api/cash-register/dashboard*', {
-      statusCode: 200,
-      body: { ok: true, data: { isClosed: false } },
-    }).as('cashDashboardLong');
-
     cy.visit('/admin/delinquency');
     cy.wait('@overdueListLong');
 
@@ -1084,11 +1074,6 @@ describe('Admin Backoffice — Android chico (360×640)', () => {
     cy.intercept('GET', '**/api/installments*', overdueInstallmentsResponse).as(
       'overdueList',
     );
-    cy.intercept('GET', '**/api/cash-register/dashboard*', {
-      statusCode: 200,
-      body: { ok: true, data: { isClosed: false } },
-    }).as('cashDashboard');
-
     cy.loginAs('ADMIN', '/admin/delinquency');
     cy.wait('@overdueList');
 

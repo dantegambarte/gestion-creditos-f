@@ -12,7 +12,7 @@ import { InputTextareaModule } from 'primeng/inputtextarea';
 import { RadioButtonModule } from 'primeng/radiobutton';
 import { SkeletonModule } from 'primeng/skeleton';
 import { ToastModule } from 'primeng/toast';
-import { Subject, interval, of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { finalize, switchMap, takeUntil } from 'rxjs/operators';
 import { AppError } from '../../../core/models/app-error';
 import { FormatService } from '../../../core/services/format.service';
@@ -26,7 +26,6 @@ import { ExpenseSidePanelComponent } from '../expenses/expense-side-panel/expens
 import { ActiveBusinessDay } from '../models/business-day.model';
 import {
   CashConversionPayload,
-  CashRegisterDashboard,
   CashRegisterMovement,
   CashRegisterMovementType,
 } from '../models/cash-register.model';
@@ -81,10 +80,6 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
   readonly format = inject(FormatService);
   private readonly dateSvc = inject(DateService);
   private destroy$ = new Subject<void>();
-
-  readonly dashboard = signal<CashRegisterDashboard | null>(null);
-  readonly loadingDashboard = signal(true);
-  readonly errorDashboard = signal<AppError | null>(null);
 
   readonly movements = signal<CashRegisterMovement[]>([]);
   readonly loadingMovements = signal(false);
@@ -167,15 +162,15 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
   readonly operationsDisabled = computed(() => !this.activeBusinessDay());
 
   /**
-   * True cuando el dashboard muestra una jornada de un día anterior a hoy (post-medianoche).
+   * True cuando la jornada activa corresponde a un día anterior a hoy (post-medianoche).
    * Compara contra la fecha local: con toISOString() (UTC) en UTC-3 después de las 21hs
    * "hoy" pasaba a ser mañana y la jornada actual se marcaba como anterior.
    */
   readonly isPostMidnightJornada = computed(() => {
-    const d = this.dashboard();
-    if (!d) return false;
+    const businessDate = this.activeBusinessDay()?.business_date;
+    if (!businessDate) return false;
     const today = this.dateSvc.toLocalIso(new Date());
-    return d.date < today;
+    return businessDate.slice(0, 10) < today;
   });
 
   /** Esperado en caja (efectivo + transferencia) según el snapshot V4 de la única sesión de la jornada. */
@@ -343,56 +338,14 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.header.set([{ label: 'Caja' }]);
     this.loadExpenseCategories();
-    this.loadDashboard();
     this.loadJornadaState();
     this.loadGeneralCashBalance();
-    this.startPolling();
   }
 
   ngOnDestroy(): void {
     this.header.reset();
     this.destroy$.next();
     this.destroy$.complete();
-  }
-
-  /**
-   * Inicia el polling para actualizar el dashboard cada minuto.
-   */
-  private startPolling(): void {
-    interval(60_000)
-      .pipe(
-        takeUntil(this.destroy$),
-        switchMap(() => this.service.getDashboard()),
-      )
-      .subscribe({
-        next: (d) => {
-          this.dashboard.set(d);
-        },
-      });
-  }
-
-  /**
-   * Carga los datos del dashboard desde el servidor.
-   */
-  loadDashboard(): void {
-    this.loadingDashboard.set(true);
-    this.errorDashboard.set(null);
-    this.service
-      .getDashboard()
-      .pipe(
-        takeUntil(this.destroy$),
-        finalize(() => {
-          this.loadingDashboard.set(false);
-        }),
-      )
-      .subscribe({
-        next: (d) => {
-          this.dashboard.set(d);
-        },
-        error: (err: AppError) => {
-          this.errorDashboard.set(err);
-        },
-      });
   }
 
   /**
@@ -648,7 +601,6 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
       sourceMethod: this.conversionSourceMethod(),
       amount,
       notes: this.conversionNotes().trim() || undefined,
-      registerDate: this.dashboard()?.date,
     };
 
     this.conversionSubmitting.set(true);
@@ -859,11 +811,10 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Refresca jornada, dashboard y movimientos después de operar la caja.
+   * Refresca jornada y movimientos después de operar la caja.
    */
   onJornadaStateChanged(): void {
     this.loadJornadaState();
-    this.loadDashboard();
     this.loadGeneralCashBalance();
   }
 
@@ -900,12 +851,10 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
             });
             this.loadJornadaState();
           }
-          this.loadDashboard();
           this.loadGeneralCashBalance();
         },
         error: (err: AppError) => {
           this.errorJornada.set(err);
-          this.loadDashboard();
         },
       });
   }

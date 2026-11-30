@@ -113,14 +113,15 @@ function cases() {
     cy.wait('@execute').its('request.body').should('not.have.property', 'excess_disposition');
   });
 
-  it('con excedente exige elegir destino y envía el valor elegido', () => {
+  // #162: el excedente se devuelve solo en efectivo; no se elige destino.
+  it('con excedente avisa la devolución en efectivo y envía REFUND', () => {
     openDialog(2000);
     cy.get('[data-cy="plan-change-excess"]').scrollIntoView().should('be.visible');
     cy.get('[data-cy="plan-change-excess-amount"]').should('contain', '2.000');
-    cy.get('[data-cy="plan-change-confirm"] button').should('be.disabled');
+    cy.get('[data-cy="plan-change-excess"]').should('contain', 'en efectivo');
+    cy.get('[data-cy="excess-credit-balance"]').should('not.exist');
+    cy.get('[data-cy="plan-change-excess"]').should('not.contain', 'Saldo a favor');
 
-    cy.get('[data-cy="excess-refund"]').scrollIntoView().click();
-    cy.get('[data-cy="excess-refund"]').should('have.attr', 'aria-checked', 'true');
     cy.get('[data-cy="plan-change-confirm"] button').should('be.enabled').click();
     cy.wait('@execute').its('request.body').should('have.property', 'excess_disposition', 'REFUND');
   });
@@ -131,15 +132,14 @@ function cases() {
       statusCode: 422,
       body: {
         ok: false,
-        message: 'Indicá excess_disposition: CREDIT_BALANCE o REFUND',
+        message: 'Se devuelve en efectivo desde la caja: indicá excess_disposition: REFUND.',
         code: 'EXCESS_DISPOSITION_REQUIRED',
       },
     }).as('execute422');
-    cy.get('[data-cy="excess-credit-balance"]').scrollIntoView().click();
     cy.get('[data-cy="plan-change-confirm"] button').click();
     cy.wait('@execute422');
     cy.get('.p-toast-message:visible')
-      .should('contain', 'saldo a favor o devolución')
+      .should('contain', 'devuelve en efectivo')
       .and('not.contain', 'excess_disposition');
   });
 }

@@ -378,7 +378,6 @@ describe('ReportsService', () => {
           cash_session_id: 'cs-1',
           business_date: '2026-06-10',
           branch_name: 'Sucursal Centro',
-          shift_label: 'Mañana',
           amount: 5000,
           payment_method: 'MIXED',
           description: 'Cobro cuota #1 · Juan Pérez',

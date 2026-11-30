@@ -144,27 +144,6 @@ const interceptCashRegister = (): void => {
     body: { ok: true, data: [] },
   }).as('expenseCategoriesHeavy');
 
-  cy.intercept('GET', '**/api/cash-register/dashboard*', {
-    statusCode: 200,
-    body: {
-      ok: true,
-      data: {
-        date: '2026-06-23',
-        is_closed: false,
-        cash_amount: 120000,
-        transfer_amount: 85000,
-        total_collected: 205000,
-        total_outflows: 30000,
-        approved_count: 4,
-        pending_count: 1,
-        net_balance: 175000,
-        pending_amount: 15000,
-        down_payments_total: 20000,
-        down_payments_count: 1,
-      },
-    },
-  }).as('cashDashboardHeavy');
-
   cy.intercept('GET', '**/api/business-days/active', {
     statusCode: 200,
     body: {
@@ -191,7 +170,6 @@ const interceptCashRegister = (): void => {
         opened_at: '2026-06-23T09:00:00.000Z',
         opened_by: 'admin-001',
         owner_name: 'QA Admin',
-        shift_label: 'Central',
       },
     },
   }).as('activeCashSessionHeavy');
@@ -216,7 +194,7 @@ const interceptCashRegister = (): void => {
     },
   }).as('cashSnapshotHeavy');
 
-  cy.intercept('GET', '**/api/cash-register/sessions/cash-session-mobile-heavy/movements', {
+  cy.intercept('GET', '**/api/cash-sessions/cash-session-mobile-heavy/movements', {
     statusCode: 200,
     body: {
       ok: true,
@@ -271,7 +249,7 @@ describe('Admin Backoffice — Heavy Mobile UX', () => {
     cy.loginAs('ADMIN', '/admin/cash-register');
 
     cy.get('[data-cy="admin-cash-register-page"]', { timeout: 15000 }).should('be.visible');
-    cy.wait(['@cashDashboardHeavy', '@activeBusinessDayHeavy', '@activeCashSessionHeavy']);
+    cy.wait(['@activeBusinessDayHeavy', '@activeCashSessionHeavy']);
 
     cy.get('[data-cy="admin-cash-register-kpis"]').should('be.visible');
     cy.get('[data-cy="admin-cash-register-breakdown-mobile"]')

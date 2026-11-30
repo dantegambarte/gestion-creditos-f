@@ -65,27 +65,10 @@ describe('ExpenseSidePanelComponent', () => {
       'getActiveSession',
       'getSessionSnapshot',
       'getCashAccounts',
-      'getDashboard',
     ]);
     cashRegisterSpy.getActiveSession.and.returnValue(of(hasActiveSession ? mockSession : null));
     cashRegisterSpy.getSessionSnapshot.and.returnValue(of(mockSnapshot));
     cashRegisterSpy.getCashAccounts.and.returnValue(of([mockGeneralAccount]));
-    cashRegisterSpy.getDashboard.and.returnValue(
-      of({
-        date: '2026-06-17',
-        isClosed: false,
-        cashAmount: 1000,
-        transferAmount: 500,
-        totalCollected: 0,
-        totalOutflows: 0,
-        approvedCount: 0,
-        pendingCount: 0,
-        netBalance: 0,
-        pendingAmount: 0,
-        downPaymentsTotal: 0,
-        downPaymentsCount: 0,
-      }),
-    );
 
     expensesSpy = jasmine.createSpyObj<ExpensesService>('ExpensesService', [
       'create',
@@ -236,27 +219,10 @@ describe('ExpenseSidePanelComponent', () => {
         'getActiveSession',
         'getSessionSnapshot',
         'getCashAccounts',
-        'getDashboard',
       ]);
       cashRegisterSpy.getActiveSession.and.returnValue(of(null));
       cashRegisterSpy.getSessionSnapshot.and.returnValue(of(mockSnapshot));
       cashRegisterSpy.getCashAccounts.and.returnValue(of([]));
-      cashRegisterSpy.getDashboard.and.returnValue(
-        of({
-          date: '2026-06-17',
-          isClosed: false,
-          cashAmount: 0,
-          transferAmount: 0,
-          totalCollected: 0,
-          totalOutflows: 0,
-          approvedCount: 0,
-          pendingCount: 0,
-          netBalance: 0,
-          pendingAmount: 0,
-          downPaymentsTotal: 0,
-          downPaymentsCount: 0,
-        }),
-      );
 
       expensesSpy = jasmine.createSpyObj<ExpensesService>('ExpensesService', [
         'create',

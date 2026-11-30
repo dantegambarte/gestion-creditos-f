@@ -170,8 +170,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
       'getActiveBusinessDay',
     );
     cy.intercept('GET', '**/api/cash-sessions/active').as('getActiveSession');
-    cy.intercept('GET', '**/api/cash-register/dashboard*').as('getDashboard');
-    cy.intercept('GET', '**/api/cash-register/sessions/*/movements').as(
+    cy.intercept('GET', '**/api/cash-sessions/*/movements').as(
       'getMovements',
     );
     cy.intercept('GET', '**/api/cash-sessions/*/snapshot').as('getSnapshot');
@@ -180,7 +179,6 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
 
     cy.wait('@getActiveBusinessDay');
     cy.wait('@getActiveSession');
-    cy.wait('@getDashboard');
     cy.wait('@getSnapshot');
     cy.get('[data-cy="admin-cash-register-title"]').should('be.visible');
   });
@@ -232,7 +230,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
 
       cy.wait('@postManualIncome').its('response.statusCode').should('eq', 201);
       cy.wait('@getMovements');
-      cy.wait('@getDashboard');
+      cy.wait('@getActiveBusinessDay');
 
       cy.contains('tbody tr', 'Ingresos del día')
         .find('td')
@@ -290,7 +288,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
         expect(interception.request.body.payment_method).to.equal(undefined);
       });
       cy.wait('@getMovements');
-      cy.wait('@getDashboard');
+      cy.wait('@getActiveBusinessDay');
 
       cy.contains('tbody tr', 'Ingresos del día')
         .find('td')
@@ -309,7 +307,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
   });
 
   it('TEST 3 — Convertir Dinero: Efectivo → Transferencia, aparece badge CONVERSION y el Saldo Estimado se mantiene', () => {
-    cy.intercept('POST', '**/api/cash-register/conversions').as(
+    cy.intercept('POST', '**/api/cash-sessions/conversions').as(
       'postConversion',
     );
 
@@ -343,7 +341,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
 
         cy.wait('@postConversion').its('response.statusCode').should('eq', 201);
         cy.wait('@getMovements');
-        cy.wait('@getDashboard');
+        cy.wait('@getActiveBusinessDay');
 
         cy.contains('span', 'Saldo Estimado')
           .parent()
@@ -436,7 +434,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
         expect(interception.request.body.source).to.eq('DAILY');
       });
       cy.wait('@getMovements');
-      cy.wait('@getDashboard');
+      cy.wait('@getActiveBusinessDay');
 
       cy.contains('tbody tr', 'Egresos del día')
         .find('td')
@@ -469,13 +467,11 @@ describe('Admin — Caja Fuerte Central V4 — apertura de jornada (caja cerrada
       'getActiveBusinessDay',
     );
     cy.intercept('GET', '**/api/cash-sessions/active').as('getActiveSession');
-    cy.intercept('GET', '**/api/cash-register/dashboard*').as('getDashboard');
 
     cy.loginReal('ADMIN', '/admin/cash-register');
 
     cy.wait('@getActiveBusinessDay');
     cy.wait('@getActiveSession');
-    cy.wait('@getDashboard');
     cy.get('[data-cy="admin-cash-register-title"]').should('be.visible');
   });
 
@@ -500,7 +496,6 @@ describe('Admin — Caja Fuerte Central V4 — apertura de jornada (caja cerrada
           .should('eq', 201);
         cy.wait('@getActiveBusinessDay');
         cy.wait('@getActiveSession');
-        cy.wait('@getDashboard');
       }
     });
 
@@ -536,7 +531,6 @@ describe('Admin — Caja Fuerte Central V4 — operaciones a Caja General con jo
       'getActiveBusinessDay',
     );
     cy.intercept('GET', '**/api/cash-sessions/active').as('getActiveSession');
-    cy.intercept('GET', '**/api/cash-register/dashboard*').as('getDashboard');
     cy.intercept('GET', '**/api/cash-accounts').as('getCashAccounts');
     cy.intercept('GET', '**/api/cash-accounts/*/balance').as('getCashBalance');
 
@@ -544,7 +538,6 @@ describe('Admin — Caja Fuerte Central V4 — operaciones a Caja General con jo
 
     cy.wait('@getActiveBusinessDay');
     cy.wait('@getActiveSession');
-    cy.wait('@getDashboard');
     // El Saldo Total Empresa se lee antes de operar: esperar el saldo real.
     cy.wait('@getCashBalance');
     cy.get('[data-cy="admin-cash-register-title"]').should('be.visible');
@@ -638,7 +631,7 @@ describe('Admin — Caja Fuerte Central V4 — operaciones a Caja General con jo
   });
 
   it('Convertir Dinero a Caja General (UI): ejecuta una conversión sin caja abierta', () => {
-    cy.intercept('POST', '**/api/cash-register/conversions').as(
+    cy.intercept('POST', '**/api/cash-sessions/conversions').as(
       'postConversionCompany',
     );
 

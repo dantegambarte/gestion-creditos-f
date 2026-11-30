@@ -59,6 +59,5 @@ export interface BusinessDayDetail extends BusinessDayListItem {
     closed_at?: string | null;
     opening_amount: number;
     status: string;
-    shift_label?: string | null;
   }>;
 }

@@ -18,27 +18,6 @@ const interceptCashCentral = (): void => {
     },
   }).as('cashModalExpenseCategories');
 
-  cy.intercept('GET', '**/api/cash-register/dashboard*', {
-    statusCode: 200,
-    body: {
-      ok: true,
-      data: {
-        date: '2026-06-23',
-        is_closed: false,
-        cash_amount: 120000,
-        transfer_amount: 85000,
-        total_collected: 205000,
-        total_outflows: 30000,
-        approved_count: 4,
-        pending_count: 1,
-        net_balance: 175000,
-        pending_amount: 15000,
-        down_payments_total: 20000,
-        down_payments_count: 1,
-      },
-    },
-  }).as('cashModalDashboard');
-
   cy.intercept('GET', '**/api/business-days/active', {
     statusCode: 200,
     body: {
@@ -71,7 +50,6 @@ const interceptCashCentral = (): void => {
         opened_at: '2026-06-23T09:00:00.000Z',
         opened_by: 'admin-001',
         owner_name: 'QA Admin',
-        shift_label: 'Central',
       },
     },
   }).as('cashModalActiveSession');
@@ -104,7 +82,7 @@ const interceptCashCentral = (): void => {
 
   cy.intercept(
     'GET',
-    '**/api/cash-register/sessions/cash-session-modal-1/movements',
+    '**/api/cash-sessions/cash-session-modal-1/movements',
     {
       statusCode: 200,
       body: {
@@ -162,7 +140,6 @@ describe('Caja Central — Modales Mobile iPhone SE', () => {
     interceptCashCentral();
     cy.loginAs('ADMIN', '/admin/cash-register');
     cy.wait([
-      '@cashModalDashboard',
       '@cashModalBusinessDay',
       '@cashModalActiveSession',
     ]);

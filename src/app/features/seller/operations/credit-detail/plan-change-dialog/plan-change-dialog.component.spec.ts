@@ -69,22 +69,15 @@ describe('PlanChangeDialogComponent (excedente #95)', () => {
     });
   });
 
-  it('con excedente no puede confirmar sin elegir destino', () => {
-    const c = open(excessSim);
-    expect(c.canConfirm).toBeFalse();
-    c.confirm();
-    expect(service.changePlan).not.toHaveBeenCalled();
-  });
-
-  it('con excedente envía el destino elegido', () => {
+  // #162: el excedente se devuelve solo en efectivo; no hay destino que elegir.
+  it('con excedente puede confirmar sin elegir y envía REFUND', () => {
     const c = open(excessSim);
     service.changePlan.and.returnValue(of({ message: 'ok' } as unknown as PlanChangeResult));
-    c.excessDisposition = 'CREDIT_BALANCE';
     expect(c.canConfirm).toBeTrue();
     c.confirm();
     expect(service.changePlan).toHaveBeenCalledWith('credit-1', {
       reason: undefined,
-      excess_disposition: 'CREDIT_BALANCE',
+      excess_disposition: 'REFUND',
     });
   });
 
@@ -95,13 +88,12 @@ describe('PlanChangeDialogComponent (excedente #95)', () => {
       throwError(() => ({
         status: 422,
         code: 'EXCESS_DISPOSITION_REQUIRED',
-        message: 'Indicá excess_disposition: CREDIT_BALANCE o REFUND',
+        message: 'Se devuelve en efectivo desde la caja: indicá excess_disposition: REFUND.',
       })),
     );
-    c.excessDisposition = 'REFUND';
     c.confirm();
     const detail = add.calls.mostRecent().args[0].detail as string;
-    expect(detail).toContain('saldo a favor o devolución');
+    expect(detail).toContain('devuelve en efectivo');
     expect(detail).not.toContain('excess_disposition');
   });
 });

@@ -46,7 +46,7 @@ describe('CommissionsComponent', () => {
   let commissionsSpy: jasmine.SpyObj<CommissionsService>;
   let usersSpy: jasmine.SpyObj<UsersService>;
   let headerSpy: jasmine.SpyObj<HeaderService>;
-  let cashRegisterSpy: jasmine.SpyObj<CashRegisterService>;
+  let cashRegisterSpy: Partial<CashRegisterService>;
   let formatSpy: jasmine.SpyObj<FormatService>;
   let messageService: MessageService;
   let cashStatusSpy: jasmine.SpyObj<CashStatusService>;
@@ -61,28 +61,12 @@ describe('CommissionsComponent', () => {
     ]);
     usersSpy = jasmine.createSpyObj('UsersService', ['listCollectors']);
     headerSpy = jasmine.createSpyObj('HeaderService', ['set', 'reset']);
-    cashRegisterSpy = jasmine.createSpyObj('CashRegisterService', ['getDashboard']);
+    cashRegisterSpy = {};
     formatSpy = jasmine.createSpyObj('FormatService', ['currency']);
 
     commissionsSpy.getWeeklySummary.and.returnValue(of(mockSummary));
     commissionsSpy.getLiquidations.and.returnValue(of([]));
     usersSpy.listCollectors.and.returnValue(of([]));
-    cashRegisterSpy.getDashboard.and.returnValue(
-      of({
-        date: '2026-06-02',
-        isClosed: false,
-        cashAmount: 0,
-        transferAmount: 0,
-        totalCollected: 0,
-        totalOutflows: 0,
-        approvedCount: 0,
-        pendingCount: 0,
-        netBalance: 0,
-        pendingAmount: 0,
-        downPaymentsTotal: 0,
-        downPaymentsCount: 0,
-      }),
-    );
     formatSpy.currency.and.callFake((value: number) => `$${value}`);
     cashStatusSpy = jasmine.createSpyObj('CashStatusService', ['resolve', 'unknownMessage']);
     cashStatusSpy.resolve.and.returnValue(of('OPEN'));

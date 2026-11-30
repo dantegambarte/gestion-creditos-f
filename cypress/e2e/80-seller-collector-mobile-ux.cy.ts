@@ -234,10 +234,6 @@ describe('Seller / Collector — Remaining Mobile UX', () => {
   });
 
   it('Admin Comisiones Mobile — resumen e historial usan cards en vez de tablas', () => {
-    cy.intercept('GET', '**/api/cash-register/dashboard*', {
-      ok: true,
-      data: { is_closed: false },
-    }).as('cashDashboardCommissions');
     cy.intercept('GET', '**/api/commissions/weekly-summary', adminWeeklySummaryResponse).as(
       'weeklySummary',
     );
