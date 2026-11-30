@@ -3,7 +3,8 @@
  *
  * El resumen de la caja trae `collections` (cobros + enganches) y, aparte,
  * `manual_incomes` (ingresos manuales, incluido el fondeo desde Caja General).
- * El detalle de la jornada los muestra en tarjetas separadas.
+ * El detalle de la jornada y el diálogo "Ver cierre" (que arma los totales
+ * desde el closure_snapshot) los muestran en tarjetas separadas.
  */
 
 const BUSINESS_DAY = {
@@ -37,6 +38,23 @@ const SESSION = {
   },
 };
 
+const CLOSURE_SNAPSHOT = {
+  opening: { cash: 0, transfer: 0 },
+  collections: {
+    payments: { cash: 4000, transfer: 1500 },
+    down_payments: { cash: 0, transfer: 0 },
+    manual_incomes: { cash: 40000, transfer: 800 },
+  },
+  outflows: {
+    expenses: { cash: 1200, transfer: 0 },
+    commissions: { cash: 0, transfer: 0 },
+    loans: { cash: 30000, transfer: 0 },
+  },
+  conversions: { cash_delta: 0, transfer_delta: 0 },
+  drops: { cash: 0, transfer: 0, items: [] },
+  expected: { cash: 12800, transfer: 2300 },
+};
+
 const interceptReport = (): void => {
   cy.intercept('GET', '**/api/business-days?*', { ok: true, data: [BUSINESS_DAY] }).as('days');
   cy.intercept('GET', `**/api/business-days/${BUSINESS_DAY.id}`, {
@@ -48,6 +66,10 @@ const interceptReport = (): void => {
     },
   }).as('day');
   cy.intercept('GET', '**/api/cash-sessions?*', { ok: true, data: [SESSION] }).as('sessions');
+  cy.intercept('GET', `**/api/cash-sessions/${SESSION.id}`, {
+    ok: true,
+    data: { ...SESSION, closure_snapshot: CLOSURE_SNAPSHOT, closure_details: [], drops: [] },
+  }).as('sessionDetail');
 };
 
 const viewports: Array<[string, number, number]> = [
@@ -81,6 +103,16 @@ describe('Reportes > Cajas — cobros e ingresos por separado (back #182)', () =
         .and('contain.text', '40.800');
       cy.get('[data-cy="cash-session-summary-expenses"]').should('contain.text', '1.200');
       cy.get('[data-cy="cash-session-summary-difference"]').should('contain.text', '0');
+
+      // Diálogo "Ver cierre": mismos totales, calculados desde el snapshot.
+      cy.contains('button', 'Ver cierre').scrollIntoView().click();
+      cy.wait('@sessionDetail');
+      cy.get('[data-cy="cash-session-detail-collections"]')
+        .scrollIntoView()
+        .should('contain.text', '5.500');
+      cy.get('[data-cy="cash-session-detail-manual-incomes"]')
+        .should('contain.text', 'Ingresos')
+        .and('contain.text', '40.800');
 
       cy.window().then((win) => {
         expect(win.document.documentElement.scrollWidth).to.be.lte(win.innerWidth);
