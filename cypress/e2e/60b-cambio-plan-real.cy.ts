@@ -95,8 +95,17 @@ describe('Cambio de plan — acortar cuotas restantes (real)', () => {
     // re-renderiza al llegar las respuestas (estado de caja, header) y un click
     // durante ese reflow se perdía. La simulación (GET plan-change/simulate)
     // sólo se dispara al abrir el diálogo: esperarla confirma que el click llegó.
-    cy.intercept('GET', new RegExp(`/api/credits/${creditId}$`)).as('creditDetail');
-    cy.intercept('GET', /\/api\/credits\/[^/]+\/plan-change\/simulate/).as('planSimulate');
+    // Front #175: si el navegador ya tiene la respuesta en caché, revalida con
+    // If-None-Match y el back contesta 304 sin cuerpo. Se sacan los headers
+    // condicionales para que estas esperas vean siempre el 200 con datos.
+    const noConditional = (req: { headers: Record<string, unknown> }): void => {
+      delete req.headers['if-none-match'];
+      delete req.headers['if-modified-since'];
+    };
+    cy.intercept('GET', new RegExp(`/api/credits/${creditId}$`), noConditional).as('creditDetail');
+    cy.intercept('GET', /\/api\/credits\/[^/]+\/plan-change\/simulate/, noConditional).as(
+      'planSimulate',
+    );
 
     cy.loginReal('ADMIN', `/admin/operations/${creditId}`);
     cy.wait('@creditDetail', { timeout: 20000 }).its('response.statusCode').should('eq', 200);
