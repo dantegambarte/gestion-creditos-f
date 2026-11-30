@@ -139,3 +139,16 @@ test('e2e: a feature no spec visits falls back to the full suite', () => {
 test('e2e: forced full run ignores the file list', () => {
   assert.equal(resolveE2eScope(['README.md'], { forceFull: true }).mode, 'full');
 });
+
+test('e2e: a selected spec brings the rest of its family', () => {
+  const sources = {
+    '59-admin-mobile-ux.cy.ts': "cy.visit('/admin/operations')",
+    '59b-refinanciacion-real.cy.ts': "cy.visit('/seller/operations')",
+    '60-otro.cy.ts': "cy.visit('/seller/x')",
+  };
+  const scope = resolveE2eScope(['cypress/e2e/59-admin-mobile-ux.cy.ts'], { specSources: sources });
+  assert.deepEqual(scope.specs, [
+    'cypress/e2e/59-admin-mobile-ux.cy.ts',
+    'cypress/e2e/59b-refinanciacion-real.cy.ts',
+  ]);
+});

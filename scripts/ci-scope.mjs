@@ -5,6 +5,7 @@
 // With --e2e it decides the Cypress specs instead: { mode, specs: string[] }
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { familyOf } from './e2e-shards.mjs';
 
 const SHARED_PATTERNS = [
   /^src\/app\/core\//,
@@ -114,6 +115,9 @@ export function resolveE2eScope(files, { forceFull = false, specSources = {} } =
   }
 
   if (specs.size === 0) return { mode: 'none', specs: [] };
+  // Specs of one family (59, 59b) can depend on each other's data: run them together.
+  const families = new Set([...specs].map(familyOf));
+  for (const name of Object.keys(specSources)) if (families.has(familyOf(name))) specs.add(name);
   return { mode: 'affected', specs: [...specs].sort().map((s) => `cypress/e2e/${s}`) };
 }
 
@@ -146,9 +150,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const forceFull = process.argv.includes('--full');
   const scope = process.argv.includes('--e2e')
     ? resolveE2eScope(input.split('\n'), { forceFull, specSources: readSpecSources() })
-    : resolveScope(input.split('\n'), {
-    forceFull: process.argv.includes('--full'),
-    hasSpecs: dirHasSpecs,
-  });
+    : resolveScope(input.split('\n'), { forceFull, hasSpecs: dirHasSpecs });
   process.stdout.write(JSON.stringify(scope));
 }

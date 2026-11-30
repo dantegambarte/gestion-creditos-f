@@ -18,23 +18,36 @@ on:
 permissions:
   contents: read
 
+# A PR run does work only when it has `ci:e2e` and was triggered by a push or by
+# adding that label; adding any other label is a no-op. This condition is repeated
+# in the concurrency group, `plan` and `e2e` (workflow env is not available there).
+# No-op runs get their own group so they never cancel a run that is testing.
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-${{ github.ref }}-${{ (github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci:e2e') && (github.event.action == 'synchronize' || github.event.label.name == 'ci:e2e'))) && 'run' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   TZ: America/Argentina/Buenos_Aires
+  # Number of Cypress shards; the plan never creates more matrix jobs than this.
+  E2E_SHARDS: '4'
 
 jobs:
   plan:
     name: Plan shards
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:e2e')
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci:e2e') && (github.event.action == 'synchronize' || github.event.label.name == 'ci:e2e'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       shards: ${{ steps.plan.outputs.shards }}
+      day: ${{ steps.day.outputs.day }}
     steps:
+      # One business day for every shard, so a run that crosses midnight does not
+      # mix dumps from two days.
+      - name: Business day
+        id: day
+        run: echo "day=$(date +%F)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # PRs diff against the base to pick the affected specs.
@@ -58,13 +71,13 @@ jobs:
             cat scope.json
             MODE=$(node -p "require('./scope.json').mode")
             case "$MODE" in
-              full) PLAN=$(node scripts/e2e-shards.mjs --total 4 --report) ;;
-              affected) PLAN=$(node scripts/e2e-shards.mjs --total 4 --report --specs "$(node -p "require('./scope.json').specs.join(',')")") ;;
+              full) PLAN=$(node scripts/e2e-shards.mjs --total "$E2E_SHARDS" --report) ;;
+              affected) PLAN=$(node scripts/e2e-shards.mjs --total "$E2E_SHARDS" --report --specs "$(node -p "require('./scope.json').specs.join(',')")") ;;
               *) PLAN='{"matrix":[],"shards":{}}' ;;
             esac
           else
             # Nightly and manual runs without a spec always run everything.
-            PLAN=$(node scripts/e2e-shards.mjs --total 4 --report)
+            PLAN=$(node scripts/e2e-shards.mjs --total "$E2E_SHARDS" --report)
           fi
           echo "$PLAN"
           echo "matrix=$(node -p 'JSON.stringify(JSON.parse(process.argv[1]).matrix)' "$PLAN")" >> "$GITHUB_OUTPUT"
@@ -177,7 +190,7 @@ jobs:
         run: |
           test -d src/config/migrations && test -d src/seeds
           HASH=$(find src pnpm-lock.yaml -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-32)
-          DAY=$(TZ=America/Argentina/Buenos_Aires date +%F)
+          DAY=${{ needs.plan.outputs.day }}
           echo "key=e2e-db-pg16-$DAY-$HASH" >> "$GITHUB_OUTPUT"
 
       - name: Restore database dump
@@ -220,7 +233,6 @@ jobs:
         working-directory: backend
         run: nohup node src/app.js > "$RUNNER_TEMP/backend.log" 2>&1 &
 
-      # Same as the VPS: production build served by the SSR server (pm2 finflow-frontend).
       # Shards race to save the same key; the first one wins, the rest only restore.
       - name: Cache Angular build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -230,6 +242,7 @@ jobs:
           restore-keys: |
             angular-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'angular.json') }}-
 
+      # Same as the VPS: production build served by the SSR server (pm2 finflow-frontend).
       - name: Build frontend (production)
         run: pnpm run build
 
@@ -280,7 +293,7 @@ jobs:
   e2e:
     name: Cypress (full suite)
     needs: [plan, cypress]
-    if: always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:e2e'))
+    if: always() && (github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci:e2e') && (github.event.action == 'synchronize' || github.event.label.name == 'ci:e2e')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

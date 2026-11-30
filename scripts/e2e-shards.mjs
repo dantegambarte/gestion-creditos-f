@@ -1,8 +1,14 @@
 #!/usr/bin/env node
 // Splits Cypress specs into CI shards balanced by estimated duration.
-// Usage: node scripts/e2e-shards.mjs --total 4 [--specs a.cy.ts,b.cy.ts]
+// Usage: node scripts/e2e-shards.mjs --total 4 [--specs a.cy.ts,b.cy.ts] [--report]
 // Prints JSON: { matrix: number[], shards: { "<n>": "cypress/e2e/a.cy.ts,..." } }
 // Without --specs every spec in cypress/e2e is assigned.
+// --report also prints each shard's spec count and estimated minutes to stderr.
+//
+// e2e-spec-durations.json holds seconds per spec, taken from the "Run Cypress" step of
+// the first sharded full run (PR #158). Specs missing from it count as DEFAULT_DURATION.
+// To refresh it, copy each spec's duration from the Cypress run table of a recent full
+// nightly run, rounded to whole seconds.
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
