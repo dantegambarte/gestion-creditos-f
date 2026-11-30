@@ -276,23 +276,25 @@ export class CashSessionsReportComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Calcula los totales de cobros/gastos/drops/diferencia a partir del
-   * snapshot de cierre persistido, con el mismo shape que `CashSessionSummary`
-   * para reutilizar el bloque de tarjetas ya existente.
+   * Calcula los totales de cobros/ingresos/gastos/drops/diferencia a partir
+   * del snapshot de cierre persistido, con el mismo shape que `CashSessionSummary`
+   * para reutilizar el bloque de tarjetas ya existente. Los ingresos manuales
+   * (incluido el fondeo desde Caja General) van aparte de los cobros (back #182).
    */
   closureSummary(snapshot: CashSessionClosureSnapshot): CashSessionSummary {
     const collections =
       snapshot.collections.payments.cash +
       snapshot.collections.payments.transfer +
       snapshot.collections.down_payments.cash +
-      snapshot.collections.down_payments.transfer +
-      snapshot.collections.manual_incomes.cash +
-      snapshot.collections.manual_incomes.transfer;
+      snapshot.collections.down_payments.transfer;
+    const manualIncomes =
+      snapshot.collections.manual_incomes.cash + snapshot.collections.manual_incomes.transfer;
     const expenses = snapshot.outflows.expenses.cash + snapshot.outflows.expenses.transfer;
     const loans = (snapshot.outflows.loans?.cash ?? 0) + (snapshot.outflows.loans?.transfer ?? 0);
     const drops = snapshot.drops.cash + snapshot.drops.transfer;
     return {
       collections,
+      manual_incomes: manualIncomes,
       expenses,
       loans,
       drops,
