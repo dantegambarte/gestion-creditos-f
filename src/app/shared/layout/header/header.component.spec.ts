@@ -114,6 +114,18 @@ describe('HeaderComponent', () => {
       expect(route).toBeNull();
     });
 
+    it('un resumen diario sin entity_type ni entity_id no genera link para ADMIN', () => {
+      spyOnProperty(component.auth, 'snapshot', 'get').and.returnValue({
+        roles: ['ADMIN'],
+      } as never);
+      const route = (
+        component as never as {
+          getNotificationRoute: (i: unknown) => string[] | null;
+        }
+      ).getNotificationRoute({ id: 'n1', entity_type: null, entity_id: null });
+      expect(route).toBeNull();
+    });
+
     it('sin sesión no se generan deep links', () => {
       spyOnProperty(component.auth, 'snapshot', 'get').and.returnValue(null as never);
       const route = (

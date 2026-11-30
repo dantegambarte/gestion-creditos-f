@@ -3,18 +3,19 @@
  *
  * Cubre:
  *  - Guardar preferencias persiste y refleja al recargar (PUT real por tipo).
+ *  - Selector de frecuencia Instantánea/Diaria solo en tipos con resumen diario.
  *  - Repetido en mobile (375x667) por regla obligatoria del CLAUDE.md de frontend.
  */
 
 type PreferenceMock = {
   type: string;
   enabled: boolean;
-  frequency: 'INSTANT' | 'DAILY' | 'WEEKLY';
+  frequency: 'INSTANT' | 'DAILY';
   updated_at: string;
 };
 
 const BASE_PREFERENCES: PreferenceMock[] = [
-  { type: 'MORA', enabled: true, frequency: 'INSTANT', updated_at: '2026-01-01T00:00:00Z' },
+  { type: 'MORA', enabled: true, frequency: 'DAILY', updated_at: '2026-01-01T00:00:00Z' },
   { type: 'INSTALLMENT_DUE', enabled: true, frequency: 'INSTANT', updated_at: '2026-01-01T00:00:00Z' },
   { type: 'APPROVAL_REQUEST', enabled: true, frequency: 'INSTANT', updated_at: '2026-01-01T00:00:00Z' },
   { type: 'CASH_REGISTER', enabled: true, frequency: 'INSTANT', updated_at: '2026-01-01T00:00:00Z' },
@@ -53,6 +54,38 @@ const mockHistory = () => {
       },
     },
   }).as('historyList');
+};
+
+/**
+ * Cambia MORA a instantánea, guarda y verifica que el PATCH mande solo la frecuencia.
+ * También chequea que aprobaciones y caja muestren frecuencia fija sin selector.
+ */
+const changeMoraFrequency = () => {
+  cy.intercept('PATCH', '**/api/notifications/preferences', (req) => {
+    expect(req.body.preferences).to.deep.equal([{ type: 'MORA', frequency: 'INSTANT' }]);
+    req.reply({
+      statusCode: 200,
+      body: { ok: true, data: [{ ...BASE_PREFERENCES[0], frequency: 'INSTANT' }] },
+    });
+  }).as('updateFrequency');
+
+  ['APPROVAL_REQUEST', 'CASH_REGISTER'].forEach((type) => {
+    cy.get(`[data-cy="notif-frequency-${type}"]`)
+      .should('contain.text', 'Instantánea')
+      .find('p-selectbutton')
+      .should('not.exist');
+  });
+  cy.get('[data-cy="notif-frequency-MORA"]')
+    .contains('.p-button', 'Diaria')
+    .should('have.class', 'p-highlight');
+  cy.get('[data-cy="notif-frequency-MORA"]').contains('.p-button', 'Instantánea').click();
+  cy.get('[data-cy="notif-save-btn"] button').should('not.be.disabled');
+  cy.get('[data-cy="notif-save-btn"]').click();
+  cy.wait('@updateFrequency');
+  cy.get('[data-cy="notif-save-btn"] button').should('be.disabled');
+  cy.get('[data-cy="notif-frequency-MORA"]')
+    .contains('.p-button', 'Instantánea')
+    .should('have.class', 'p-highlight');
 };
 
 const mockUnreadCount = () => {
@@ -143,6 +176,21 @@ describe('Admin — Configuración — Notificaciones (Desktop)', () => {
   });
 });
 
+describe('Admin — Configuración — Notificaciones — frecuencia (Desktop)', () => {
+  beforeEach(() => {
+    cy.viewport(1280, 720);
+    mockPreferences(BASE_PREFERENCES);
+    mockHistory();
+    mockUnreadCount();
+    cy.loginAs('ADMIN', '/admin/config/notifications');
+    cy.wait('@getPreferences');
+  });
+
+  it('cambia la frecuencia de mora a instantánea y la guarda', () => {
+    changeMoraFrequency();
+  });
+});
+
 describe('Admin — Configuración — Notificaciones (Mobile 375x667)', () => {
   beforeEach(() => {
     cy.viewport(375, 667);
@@ -199,5 +247,13 @@ describe('Admin — Configuración — Notificaciones (Mobile 375x667)', () => {
     cy.get('[data-cy="notif-save-btn"] button').should('be.visible');
     cy.get('[data-cy="notif-save-btn"]').click();
     cy.wait('@updatePreferences');
+  });
+
+  it('cambia la frecuencia en mobile sin desbordar la pantalla', () => {
+    cy.get('[data-cy="notif-frequency-MORA"]').scrollIntoView().should('be.visible');
+    cy.window().then((win) => {
+      expect(win.document.documentElement.scrollWidth).to.be.lte(win.innerWidth);
+    });
+    changeMoraFrequency();
   });
 });
