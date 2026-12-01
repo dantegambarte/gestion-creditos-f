@@ -53,9 +53,9 @@ const END_OF_DAY = {
 // Cobros netos de la caja: los tres cobros menos la reversión.
 const NET_COLLECTIONS =
   PAY_CASH + PAY_TRANSFER + PAY_MIXED.cash + PAY_MIXED.transfer - PAY_TRANSFER;
-// Ingresos manuales: el fondeo desde Caja General y el ingreso del paso 5.
-// No son cobros (back #182).
-const MANUAL_INCOMES = FUNDING + INCOME_TRANSFER;
+// Ingresos manuales: solo el ingreso del paso 5. No son cobros (back #182).
+// El fondeo desde Caja General va aparte, en `fundings` (back #128, front #180).
+const MANUAL_INCOMES = INCOME_TRANSFER;
 
 /**
  * Importes es-AR que aparecen en un texto ("$ 12.800", "-$ 30.000,00"), con su signo.
@@ -361,6 +361,7 @@ describe('Jornada completa de caja (real, #150)', () => {
               cy.get('[data-cy="cash-session-summary-manual-incomes"]').should(
                 showsAmount(MANUAL_INCOMES),
               );
+              cy.get('[data-cy="cash-session-summary-fundings"]').should(showsAmount(FUNDING));
               cy.get('[data-cy="cash-session-summary-expenses"]').should(showsAmount(EXPENSE_CASH));
               cy.get('[data-cy="cash-session-summary-loans"]').should(showsAmount(LOAN));
               cy.get('[data-cy="cash-session-summary-difference"]').should(showsAmount(0));
