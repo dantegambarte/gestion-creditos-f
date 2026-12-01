@@ -73,7 +73,7 @@ describe('ExpenseSidePanelComponent', () => {
     expensesSpy = jasmine.createSpyObj<ExpensesService>('ExpensesService', [
       'create',
       'update',
-      'remove',
+      'cancel',
     ]);
 
     TestBed.configureTestingModule({
@@ -107,6 +107,35 @@ describe('ExpenseSidePanelComponent', () => {
       component.createSource = 'COMPANY';
       component.resetForm();
       expect(component.createSource).toBe('DAILY');
+    });
+    describe('anular gasto (baja lógica con motivo, back #172)', () => {
+      beforeEach(() => {
+        component.editingExpenseId = 'exp-1';
+        component.removeSelectedExpense();
+      });
+
+      it('abre el diálogo con el motivo vacío y no deja confirmar sin motivo', () => {
+        expect(component.showConfirmDelete).toBeTrue();
+        expect(component.cancelReason).toBe('');
+        expect(component.canConfirmCancel).toBeFalse();
+        component.cancelReason = '  ab ';
+        expect(component.canConfirmCancel).toBeFalse();
+        component.doDelete();
+        expect(expensesSpy.cancel).not.toHaveBeenCalled();
+      });
+
+      it('con motivo anula el gasto enviando el motivo sin espacios de más', () => {
+        expensesSpy.cancel.and.returnValue(of(undefined));
+        const deletedSpy = spyOn(component.deleted, 'emit');
+        component.cancelReason = '  cargado dos veces ';
+        expect(component.canConfirmCancel).toBeTrue();
+
+        component.doDelete();
+
+        expect(expensesSpy.cancel).toHaveBeenCalledWith('exp-1', 'cargado dos veces');
+        expect(component.showConfirmDelete).toBeFalse();
+        expect(deletedSpy).toHaveBeenCalled();
+      });
     });
   });
 
@@ -227,7 +256,7 @@ describe('ExpenseSidePanelComponent', () => {
       expensesSpy = jasmine.createSpyObj<ExpensesService>('ExpensesService', [
         'create',
         'update',
-        'remove',
+        'cancel',
       ]);
 
       TestBed.configureTestingModule({
