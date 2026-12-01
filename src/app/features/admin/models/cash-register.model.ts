@@ -25,6 +25,15 @@ export interface CashSessionManualIncome {
   createdAt: string;
 }
 
+/** Fondeo de la caja del día desde Caja General (back #128). */
+export interface CashSessionFundingPayload {
+  amount: number;
+  paymentMethod: 'CASH' | 'TRANSFER';
+  notes?: string;
+  /** UUID por intento: un reintento no duplica el fondeo. */
+  clientRequestId?: string;
+}
+
 export interface CashConversion {
   id: string;
   registerDate: string;

@@ -120,6 +120,14 @@ export class ExpenseSidePanelComponent implements OnInit, OnChanges, OnDestroy {
   showConfirmDelete = false;
   deletingId: string | null = null;
   deleting = false;
+  /** Motivo de la anulación: el gasto no se borra, queda anulado con el motivo (back #172). */
+  cancelReason = '';
+
+  /** El back exige un motivo de 3 a 255 caracteres. */
+  get canConfirmCancel(): boolean {
+    const len = this.cancelReason.trim().length;
+    return !this.deleting && len >= 3 && len <= 255;
+  }
 
   readonly todayDate: Date = this.dateSvc.startOfToday();
 
@@ -276,20 +284,21 @@ export class ExpenseSidePanelComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   /**
-   * Abre el diálogo de confirmación de eliminación para el gasto en edición.
+   * Abre el diálogo de anulación para el gasto en edición.
    */
   removeSelectedExpense(): void {
     if (!this.editingExpenseId) return;
     this.deletingId = this.editingExpenseId;
+    this.cancelReason = '';
     this.showConfirmDelete = true;
   }
 
-  /** Ejecuta la eliminación del gasto confirmado. */
+  /** Anula el gasto confirmado con el motivo ingresado. */
   doDelete(): void {
-    if (!this.deletingId) return;
+    if (!this.deletingId || !this.canConfirmCancel) return;
     this.deleting = true;
     this.svc
-      .remove(this.deletingId)
+      .cancel(this.deletingId, this.cancelReason.trim())
       .pipe(
         takeUntil(this.destroy$),
         finalize(() => (this.deleting = false)),
@@ -298,11 +307,12 @@ export class ExpenseSidePanelComponent implements OnInit, OnChanges, OnDestroy {
         next: () => {
           this.showConfirmDelete = false;
           this.deletingId = null;
+          this.cancelReason = '';
           this.resetForm();
           this.msg.add({
             severity: 'success',
-            summary: 'Eliminado',
-            detail: 'Gasto eliminado.',
+            summary: 'Anulado',
+            detail: 'Gasto anulado.',
           });
           this.deleted.emit();
         },
@@ -311,7 +321,7 @@ export class ExpenseSidePanelComponent implements OnInit, OnChanges, OnDestroy {
           this.msg.add({
             severity: 'error',
             summary: 'Error',
-            detail: err.message ?? 'No se pudo eliminar.',
+            detail: err.message ?? 'No se pudo anular.',
           });
         },
       });

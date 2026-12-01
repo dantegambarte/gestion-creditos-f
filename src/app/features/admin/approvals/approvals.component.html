@@ -415,6 +415,23 @@
       </p>
     </div>
 
+    @if (insufficientCashMessage) {
+      <div
+        class="flex flex-col gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3"
+        data-cy="admin-approvals-insufficient-cash"
+      >
+        <p class="text-sm text-amber-100">{{ insufficientCashMessage }}</p>
+        <p-button
+          label="Traer fondos de Caja General"
+          icon="pi pi-download"
+          size="small"
+          [outlined]="true"
+          data-cy="admin-approvals-funding-cta"
+          (onClick)="showFundingDialog = true"
+        />
+      </div>
+    }
+
     <p class="text-xs px-1" style="color: var(--ff-text-muted); line-height: 1.4">
       ⚠ Al aprobar quedan definitivos el <strong>vendedor</strong>, el cliente, el importe, el
       enganche y las cuotas. No podrán modificarse después.
@@ -450,6 +467,12 @@
     </div>
   </ng-template>
 </p-dialog>
+
+<app-cash-session-funding-dialog
+  [(visible)]="showFundingDialog"
+  [hint]="insufficientCashMessage"
+  (funded)="onFunded()"
+></app-cash-session-funding-dialog>
 
 <!-- Dialog: Rechazar -->
 <p-dialog

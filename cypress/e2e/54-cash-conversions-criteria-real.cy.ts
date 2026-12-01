@@ -1,5 +1,6 @@
 /**
  * SUITE REAL: criterio de la conversión (`criteria`: DAILY/COMPANY) contra backend E2E.
+ * Endpoint V4 `POST /cash-sessions/conversions` (el legacy `/cash-register` se borró en back #150).
  *
  * Mismo patrón que `expenses.source`:
  *   - DAILY (default): imputa la conversión a la caja activa de la jornada
@@ -26,33 +27,18 @@ interface CashAccountApi {
   current_balance: number;
 }
 
-/** YYYY-MM-DD de hoy (hora local Buenos Aires). */
-function today(): string {
-  return new Date().toLocaleDateString('en-CA', {
-    timeZone: 'America/Argentina/Buenos_Aires',
-  });
-}
-
 /** Devuelve el token ADMIN real cacheado por Cypress. */
 function adminToken(): Cypress.Chainable<string> {
   return cy.getAuthToken('ADMIN');
 }
 
 /** Resetea la jornada de hoy y abre una caja operativa con opening_amount conocido. */
-function resetAndOpenSession(
-  token: string,
-  openingAmount: number,
-): Cypress.Chainable<string> {
+function resetAndOpenSession(token: string, openingAmount: number): Cypress.Chainable<string> {
   return cy
     .apiRequest('DELETE', '/test/business-days/today', null, token)
     .then((resetRes) => {
       expect(resetRes.status, 'reset jornada').to.eq(200);
-      return cy.apiRequest(
-        'POST',
-        '/cash-sessions',
-        { opening_amount: openingAmount },
-        token,
-      );
+      return cy.apiRequest('POST', '/cash-sessions', { opening_amount: openingAmount }, token);
     })
     .then((openRes) => {
       expect(openRes.status, 'abrir caja').to.eq(201);
@@ -61,9 +47,7 @@ function resetAndOpenSession(
 }
 
 /** Busca la cuenta GENERAL_CASH (Caja General). */
-function getGeneralCashAccount(
-  token: string,
-): Cypress.Chainable<CashAccountApi> {
+function getGeneralCashAccount(token: string): Cypress.Chainable<CashAccountApi> {
   return cy.apiRequest('GET', '/cash-accounts', null, token).then((res) => {
     expect(res.status, 'listar cash-accounts').to.eq(200);
     const accounts = (res.body as ApiData<CashAccountApi[]>).data ?? [];
@@ -114,12 +98,11 @@ describe('Cash conversions criteria (DAILY/COMPANY) — real backend', () => {
   it('DAILY (default) con caja activa → 201 imputado a la caja activa', () => {
     cy.apiRequest(
       'POST',
-      '/cash-register/conversions',
+      '/cash-sessions/conversions',
       {
         criteria: 'DAILY',
         source_method: 'CASH',
         amount: 100,
-        register_date: today(),
       },
       token,
     ).then((res) => {
@@ -139,12 +122,11 @@ describe('Cash conversions criteria (DAILY/COMPANY) — real backend', () => {
 
       cy.apiRequest(
         'POST',
-        '/cash-register/conversions',
+        '/cash-sessions/conversions',
         {
           criteria: 'COMPANY',
           source_method: 'CASH',
           amount,
-          register_date: today(),
         },
         token,
       ).then((res) => {
@@ -155,10 +137,7 @@ describe('Cash conversions criteria (DAILY/COMPANY) — real backend', () => {
 
         getGeneralCashAccount(token).then((after) => {
           // Pool único: conversión CASH<->TRANSFER tiene delta neto 0.
-          expect(after.current_balance).to.be.closeTo(
-            account.current_balance,
-            0.001,
-          );
+          expect(after.current_balance).to.be.closeTo(account.current_balance, 0.001);
         });
       });
     });
@@ -170,12 +149,11 @@ describe('Cash conversions criteria (DAILY/COMPANY) — real backend', () => {
 
       cy.apiRequest(
         'POST',
-        '/cash-register/conversions',
+        '/cash-sessions/conversions',
         {
           criteria: 'COMPANY',
           source_method: 'CASH',
           amount,
-          register_date: today(),
         },
         token,
       ).then((res) => {

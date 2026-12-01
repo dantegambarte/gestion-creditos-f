@@ -14,6 +14,7 @@ import {
   CashRegisterMovement,
   CashRegisterMovementRaw,
   CashSessionManualIncome,
+  CashSessionFundingPayload,
   CashSessionManualIncomePayload,
 } from '../models/cash-register.model';
 import {
@@ -148,6 +149,28 @@ export class CashRegisterService {
     if (payload.receiptReference) body['receipt_reference'] = payload.receiptReference;
     return this.api
       .post<CashSessionManualIncomeRaw>(`cash-sessions/${cashSessionId}/manual-incomes`, body)
+      .pipe(map(toManualIncome));
+  }
+
+  /**
+   * Trae plata de Caja General a la caja del día (back #128): baja Caja General
+   * en el medio elegido y suma a la caja como ingreso. No es capital nuevo.
+   * Sin saldo en ese medio responde 409 INSUFFICIENT_CASH / INSUFFICIENT_TRANSFER.
+   * @param cashSessionId - Caja operativa OPEN.
+   * @param payload - Monto, medio, notas y clave de idempotencia.
+   */
+  fundSession(
+    cashSessionId: string,
+    payload: CashSessionFundingPayload,
+  ): Observable<CashSessionManualIncome> {
+    const body: Record<string, unknown> = {
+      amount: payload.amount,
+      payment_method: payload.paymentMethod,
+    };
+    if (payload.notes) body['notes'] = payload.notes;
+    if (payload.clientRequestId) body['client_request_id'] = payload.clientRequestId;
+    return this.api
+      .post<CashSessionManualIncomeRaw>(`cash-sessions/${cashSessionId}/funding`, body)
       .pipe(map(toManualIncome));
   }
 
