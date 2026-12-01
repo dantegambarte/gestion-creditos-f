@@ -280,7 +280,7 @@
               </div>
 
               @if (session.summary) {
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
                   <div
                     class="rounded-lg bg-[var(--ff-panel)] px-3 py-2"
                     data-cy="cash-session-summary-collections"
@@ -301,6 +301,17 @@
                     </p>
                     <p class="text-sm font-mono font-semibold text-emerald-300">
                       {{ formatCurrency(session.summary.manual_incomes ?? 0) }}
+                    </p>
+                  </div>
+                  <div
+                    class="rounded-lg bg-[var(--ff-panel)] px-3 py-2"
+                    data-cy="cash-session-summary-fundings"
+                  >
+                    <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
+                      Fondeos
+                    </p>
+                    <p class="text-sm font-mono font-semibold text-sky-300">
+                      {{ formatCurrency(session.summary.fundings ?? 0) }}
                     </p>
                   </div>
                   <div
@@ -526,7 +537,7 @@
 
         <!-- Totales de cobros / gastos / drops / diferencia -->
         @if (detailSummary(); as summary) {
-          <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
             <div
               class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2"
               data-cy="cash-session-detail-collections"
@@ -547,6 +558,17 @@
               </p>
               <p class="text-sm font-mono font-semibold text-emerald-300">
                 {{ formatCurrency(summary.manual_incomes ?? 0) }}
+              </p>
+            </div>
+            <div
+              class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2"
+              data-cy="cash-session-detail-fundings"
+            >
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
+                Fondeos
+              </p>
+              <p class="text-sm font-mono font-semibold text-sky-300">
+                {{ formatCurrency(summary.fundings ?? 0) }}
               </p>
             </div>
             <div class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2">

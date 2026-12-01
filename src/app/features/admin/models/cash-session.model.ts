@@ -60,8 +60,10 @@ export interface CashSession {
 export interface CashSessionSummary {
   /** Cobros y enganches (no incluye ingresos manuales, back #182). */
   collections: number;
-  /** Ingresos manuales, incluido el fondeo desde Caja General (back #182). */
+  /** Ingresos manuales, sin el fondeo desde Caja General (back #182). */
   manual_incomes?: number;
+  /** Fondeos desde Caja General: no son cobranzas ni capital nuevo (back #128, front #180). */
+  fundings?: number;
   expenses: number;
   /** Préstamos desembolsados y reintegros por cambio de plan desde la caja. */
   loans?: number;
@@ -112,6 +114,8 @@ export interface CashSessionSnapshot {
     payments: CashByMethod;
     down_payments: CashByMethod;
     manual_incomes: CashByMethod;
+    /** Fondeos desde Caja General (back #128). Snapshots viejos no lo traen. */
+    fundings?: CashByMethod;
   };
   outflows: {
     expenses: CashByMethod;
@@ -235,6 +239,8 @@ export interface CashSessionClosureSnapshot {
     payments: CashByMethod;
     down_payments: CashByMethod;
     manual_incomes: CashByMethod;
+    /** Fondeos desde Caja General (back #128). Snapshots viejos no lo traen. */
+    fundings?: CashByMethod;
   };
   outflows: {
     expenses: CashByMethod;

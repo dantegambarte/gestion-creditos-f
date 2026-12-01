@@ -295,12 +295,15 @@ export class CashSessionsReportComponent implements OnInit, OnDestroy {
       snapshot.collections.down_payments.transfer;
     const manualIncomes =
       snapshot.collections.manual_incomes.cash + snapshot.collections.manual_incomes.transfer;
+    const fundings =
+      (snapshot.collections.fundings?.cash ?? 0) + (snapshot.collections.fundings?.transfer ?? 0);
     const expenses = snapshot.outflows.expenses.cash + snapshot.outflows.expenses.transfer;
     const loans = (snapshot.outflows.loans?.cash ?? 0) + (snapshot.outflows.loans?.transfer ?? 0);
     const drops = snapshot.drops.cash + snapshot.drops.transfer;
     return {
       collections,
       manual_incomes: manualIncomes,
+      fundings,
       expenses,
       loans,
       drops,

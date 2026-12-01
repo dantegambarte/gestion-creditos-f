@@ -324,6 +324,59 @@ describe('CashRegisterComponent', () => {
     });
   });
 
+  describe('fondeo desde Caja General en el desglose (#180)', () => {
+    beforeEach(() =>
+      component.sessionSnapshot.set({
+        session_id: 'sess-1',
+        status: 'OPEN' as const,
+        owner_user_id: 'u-1',
+        opened_at: '2026-06-15T00:00:00Z',
+        opening: { cash: 0, transfer: 0 },
+        collections: {
+          payments: { cash: 0, transfer: 0 },
+          down_payments: { cash: 0, transfer: 0 },
+          manual_incomes: { cash: 0, transfer: 800 },
+          fundings: { cash: 40000, transfer: 0 },
+        },
+        outflows: {
+          expenses: { cash: 0, transfer: 0 },
+          commissions: { cash: 0, transfer: 0 },
+          loans: { cash: 30000, transfer: 0 },
+        },
+        conversions: { cash_delta: 0, transfer_delta: 0 },
+        drops: { cash: 0, transfer: 0, items: [] },
+        expected: { cash: 10000, transfer: 800 },
+      }),
+    );
+
+    it('expone el fondeo aparte de los ingresos', () => {
+      expect(component.dailyFundings()).toEqual({ cash: 40000, transfer: 0 });
+      expect(component.dailyIncomeTotals()).toEqual({ cash: 0, transfer: 800 });
+    });
+
+    it('con fondeo, las filas del desglose suman el esperado', () => {
+      const rows = [
+        component.dailyOpening(),
+        component.dailyIncomeTotals(),
+        component.dailyFundings(),
+      ];
+      const minus = [component.dailyOutflowTotals(), component.dailyDrops()];
+      const conv = component.dailyConversions();
+      (['cash', 'transfer'] as const).forEach((m) => {
+        const total =
+          rows.reduce((acc, r) => acc + r[m], 0) -
+          minus.reduce((acc, r) => acc + r[m], 0) +
+          conv[m];
+        expect(total).toBe(component.dailyExpected()[m]);
+      });
+    });
+
+    it('sin fondeo en el snapshot, la fila queda en 0', () => {
+      component.sessionSnapshot.set(null);
+      expect(component.dailyFundings()).toEqual({ cash: 0, transfer: 0 });
+    });
+  });
+
   describe('badge de jornada post-medianoche', () => {
     afterEach(() => jasmine.clock().uninstall());
 
