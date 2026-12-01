@@ -82,7 +82,11 @@ describe('Reportes > Cajas — cobros e ingresos por separado (back #182)', () =
     it(`muestra Ingresos aparte de Cobros (${name} ${width}×${height})`, () => {
       cy.viewport(width, height);
       interceptReport();
-      cy.loginAs('ADMIN', '/admin/reports?tab=cashSessions');
+      cy.loginAs('ADMIN', '/admin/reports');
+      cy.get('[data-cy="admin-reports-tabs"]')
+        .contains('button', /^\s*Cajas\s*$/)
+        .scrollIntoView()
+        .click();
       cy.wait('@days');
 
       cy.get(
