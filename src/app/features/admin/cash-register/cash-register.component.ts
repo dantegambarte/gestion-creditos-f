@@ -194,6 +194,15 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
     };
   });
 
+  /**
+   * Fondeos desde Caja General de la jornada, separados por método (#180).
+   * Van en fila propia: el back los suma al esperado pero no son ingresos del día.
+   */
+  readonly dailyFundings = computed<{ cash: number; transfer: number }>(() => {
+    const f = this.sessionSnapshot()?.collections.fundings;
+    return { cash: f?.cash ?? 0, transfer: f?.transfer ?? 0 };
+  });
+
   /** Apertura de la caja de la jornada, separada por método. */
   readonly dailyOpening = computed<{ cash: number; transfer: number }>(() => {
     const snap = this.sessionSnapshot();

@@ -2,7 +2,7 @@
  * back #182 — Reportes > Cajas: "Cobros" no incluye los ingresos manuales.
  *
  * El resumen de la caja trae `collections` (cobros + enganches) y, aparte,
- * `manual_incomes` (ingresos manuales, incluido el fondeo desde Caja General).
+ * `manual_incomes` (ingresos manuales) y `fundings` (fondeo desde Caja General, front #180).
  * El detalle de la jornada y el diálogo "Ver cierre" (que arma los totales
  * desde el closure_snapshot) los muestran en tarjetas separadas.
  */
@@ -30,7 +30,8 @@ const SESSION = {
   closure_difference_status: 'EXACT',
   summary: {
     collections: 5500,
-    manual_incomes: 40800,
+    manual_incomes: 800,
+    fundings: 40000,
     expenses: 1200,
     loans: 30000,
     drops: 0,
@@ -43,7 +44,8 @@ const CLOSURE_SNAPSHOT = {
   collections: {
     payments: { cash: 4000, transfer: 1500 },
     down_payments: { cash: 0, transfer: 0 },
-    manual_incomes: { cash: 40000, transfer: 800 },
+    manual_incomes: { cash: 0, transfer: 800 },
+    fundings: { cash: 40000, transfer: 0 },
   },
   outflows: {
     expenses: { cash: 1200, transfer: 0 },
@@ -71,6 +73,22 @@ const interceptReport = (): void => {
     data: { ...SESSION, closure_snapshot: CLOSURE_SNAPSHOT, closure_details: [], drops: [] },
   }).as('sessionDetail');
 };
+
+/**
+ * Importe que muestra una tarjeta de totales, como número (lee el `p.font-mono`).
+ * @param selector - selector de la tarjeta
+ */
+const amountOf = (selector: string): Cypress.Chainable<number> =>
+  cy
+    .get(`${selector} p.font-mono`)
+    .invoke('text')
+    .then((text) =>
+      Number(
+        String(text)
+          .replace(/[^\d,-]/g, '')
+          .replace(',', '.'),
+      ),
+    );
 
 const viewports: Array<[string, number, number]> = [
   ['desktop', 1280, 720],
@@ -103,9 +121,10 @@ describe('Reportes > Cajas — cobros e ingresos por separado (back #182)', () =
         .should('contain.text', 'Cobros')
         .and('contain.text', '5.500')
         .and('not.contain.text', '46.300');
-      cy.get('[data-cy="cash-session-summary-manual-incomes"]')
-        .should('contain.text', 'Ingresos')
-        .and('contain.text', '40.800');
+      cy.get('[data-cy="cash-session-summary-manual-incomes"]').should('contain.text', 'Ingresos');
+      amountOf('[data-cy="cash-session-summary-manual-incomes"]').should('eq', 800);
+      cy.get('[data-cy="cash-session-summary-fundings"]').should('contain.text', 'Fondeos');
+      amountOf('[data-cy="cash-session-summary-fundings"]').should('eq', 40000);
       cy.get('[data-cy="cash-session-summary-expenses"]').should('contain.text', '1.200');
       cy.get('[data-cy="cash-session-summary-difference"] p.font-mono')
         .invoke('text')
@@ -118,9 +137,10 @@ describe('Reportes > Cajas — cobros e ingresos por separado (back #182)', () =
         .scrollIntoView()
         .should('contain.text', '5.500')
         .and('not.contain.text', '46.300');
-      cy.get('[data-cy="cash-session-detail-manual-incomes"]')
-        .should('contain.text', 'Ingresos')
-        .and('contain.text', '40.800');
+      cy.get('[data-cy="cash-session-detail-manual-incomes"]').should('contain.text', 'Ingresos');
+      amountOf('[data-cy="cash-session-detail-manual-incomes"]').should('eq', 800);
+      cy.get('[data-cy="cash-session-detail-fundings"]').should('contain.text', 'Fondeos');
+      amountOf('[data-cy="cash-session-detail-fundings"]').should('eq', 40000);
 
       cy.window().then((win) => {
         expect(win.document.documentElement.scrollWidth).to.be.lte(win.innerWidth);

@@ -9,7 +9,10 @@
 
 const SESSION_ID = 'cs-177';
 
-/** Apertura 100.000 + ingresos 323.000 − egresos 421.200 − conversión 500 − envío 1.000 = 300. */
+/**
+ * Apertura 100.000 + ingresos 323.000 + fondeo 5.000 − egresos 421.200 − conversión 500
+ * − envío 1.000 = 5.300 (fondeo: front #180).
+ */
 const SNAPSHOT = {
   session_id: SESSION_ID,
   status: 'OPEN',
@@ -20,6 +23,7 @@ const SNAPSHOT = {
     payments: { cash: 3000, transfer: 1500 },
     down_payments: { cash: 0, transfer: 0 },
     manual_incomes: { cash: 320000, transfer: 0 },
+    fundings: { cash: 5000, transfer: 0 },
   },
   outflows: {
     expenses: { cash: 1200, transfer: 300 },
@@ -32,7 +36,7 @@ const SNAPSHOT = {
     transfer: 0,
     items: [{ id: 'drop-1', amount: 1000, payment_method: 'CASH', destination: 'GENERAL_CASH' }],
   },
-  expected: { cash: 300, transfer: 1700 },
+  expected: { cash: 5300, transfer: 1700 },
 };
 
 /** Mockea los endpoints que la pantalla de Caja consulta al cargar. */
@@ -127,10 +131,11 @@ describe('Caja — desglose del día con préstamos y envíos (front #177)', () 
       expectCell(row('outflow'), 'transfer', -300);
       expectCell(row('drops'), 'cash', -1000);
       expectCell(row('opening'), 'cash', 100000);
+      expectCell(row('fundings'), 'cash', 5000);
 
       // Las filas firmadas suman el esperado que muestra la pantalla, por medio.
       (['cash', 'transfer'] as const).forEach((cell) => {
-        const keys = ['opening', 'income', 'outflow', 'conversions', 'drops'];
+        const keys = ['opening', 'income', 'fundings', 'outflow', 'conversions', 'drops'];
         let total = 0;
         keys.forEach((k) => readCell(row(k), cell).then((v) => (total += v)));
         cy.then(() => {
