@@ -341,7 +341,7 @@ describe('Jornada completa de caja (real, #150)', () => {
                 .scrollIntoView()
                 .should(showsAmount(NET_COLLECTIONS));
               cy.get('[data-cy="cash-movements-total-expenses"]').should(showsAmount(EXPENSE_CASH));
-              cy.get('[data-cy="cash-movements-total-loans"]').should(showsAmount(LOAN));
+              cy.get('[data-cy="cash-movements-total-loans"]').should(showsAmount(-LOAN));
 
               // ── 7b. Reportes > Cajas: la caja del día cerró sin diferencia ─
               const [y, m, d] = today().split('-');
