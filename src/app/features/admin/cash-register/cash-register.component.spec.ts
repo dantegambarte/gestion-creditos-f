@@ -266,6 +266,64 @@ describe('CashRegisterComponent', () => {
     });
   });
 
+  describe('desglose del día (#177)', () => {
+    const snapshotWith = () => ({
+      session_id: 'sess-1',
+      status: 'OPEN' as const,
+      owner_user_id: 'u-1',
+      opened_at: '2026-06-15T00:00:00Z',
+      opening: { cash: 100000, transfer: 0 },
+      collections: {
+        payments: { cash: 3000, transfer: 1500 },
+        down_payments: { cash: 0, transfer: 0 },
+        manual_incomes: { cash: 320000, transfer: 0 },
+      },
+      outflows: {
+        expenses: { cash: 1200, transfer: 300 },
+        commissions: { cash: 0, transfer: 0 },
+        loans: { cash: 420000, transfer: 0 },
+      },
+      conversions: { cash_delta: -500, transfer_delta: 500 },
+      drops: { cash: 1000, transfer: 0, items: [] },
+      expected: { cash: 300, transfer: 1700 },
+    });
+
+    beforeEach(() => component.sessionSnapshot.set(snapshotWith()));
+
+    it('Egresos del día incluye los préstamos desembolsados', () => {
+      expect(component.dailyOutflowTotals()).toEqual({ cash: 421200, transfer: 300 });
+    });
+
+    it('expone los envíos a Caja General por separado', () => {
+      expect(component.dailyDrops()).toEqual({ cash: 1000, transfer: 0 });
+    });
+
+    it('expone la apertura de la caja', () => {
+      expect(component.dailyOpening()).toEqual({ cash: 100000, transfer: 0 });
+    });
+
+    it('las filas del desglose cierran contra el esperado del back', () => {
+      const opening = component.dailyOpening();
+      const income = component.dailyIncomeTotals();
+      const outflow = component.dailyOutflowTotals();
+      const conv = component.dailyConversions();
+      const drops = component.dailyDrops();
+      const expected = component.dailyExpected();
+      expect(opening.cash + income.cash - outflow.cash + conv.cash - drops.cash).toBe(
+        expected.cash,
+      );
+      expect(
+        opening.transfer + income.transfer - outflow.transfer + conv.transfer - drops.transfer,
+      ).toBe(expected.transfer);
+    });
+
+    it('sin snapshot, apertura y envíos quedan en 0', () => {
+      component.sessionSnapshot.set(null);
+      expect(component.dailyOpening()).toEqual({ cash: 0, transfer: 0 });
+      expect(component.dailyDrops()).toEqual({ cash: 0, transfer: 0 });
+    });
+  });
+
   describe('badge de jornada post-medianoche', () => {
     afterEach(() => jasmine.clock().uninstall());
 
