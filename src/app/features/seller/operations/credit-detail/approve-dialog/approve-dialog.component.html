@@ -16,13 +16,8 @@
       @if (!showChangeSeller) {
         <div class="flex items-center justify-between gap-3">
           <div>
-            <p class="text-xs" style="color: var(--ff-text-muted)">
-              Vendedor asignado
-            </p>
-            <p
-              class="text-sm font-medium mt-0.5"
-              style="color: var(--ff-text-primary)"
-            >
+            <p class="text-xs" style="color: var(--ff-text-muted)">Vendedor asignado</p>
+            <p class="text-sm font-medium mt-0.5" style="color: var(--ff-text-primary)">
               👤 {{ currentSellerName }}
             </p>
           </div>
@@ -80,7 +75,11 @@
       <label class="auth-label">Cantidad de cuotas definida</label>
       <div
         class="w-full rounded-xl p-3 text-sm font-medium"
-        style="border: 1px solid var(--ff-border); background: var(--ff-secondary); color: var(--ff-text-primary)"
+        style="
+          border: 1px solid var(--ff-border);
+          background: var(--ff-secondary);
+          color: var(--ff-text-primary);
+        "
       >
         {{ credit?.installmentsCount }} cuota(s)
       </div>
@@ -89,12 +88,26 @@
       </p>
     </div>
 
-    <p
-      class="text-xs px-1"
-      style="color: var(--ff-text-muted); line-height: 1.4"
-    >
-      ⚠ Al aprobar quedan definitivos el <strong>vendedor</strong>, el cliente,
-      el importe, el enganche y las cuotas. No podrán modificarse después.
+    @if (insufficientCashMessage) {
+      <div
+        class="flex flex-col gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3"
+        data-cy="approve-insufficient-cash"
+      >
+        <p class="text-sm text-amber-100">{{ insufficientCashMessage }}</p>
+        <p-button
+          label="Traer fondos de Caja General"
+          icon="pi pi-download"
+          size="small"
+          [outlined]="true"
+          data-cy="approve-funding-cta"
+          (onClick)="showFundingDialog = true"
+        />
+      </div>
+    }
+
+    <p class="text-xs px-1" style="color: var(--ff-text-muted); line-height: 1.4">
+      ⚠ Al aprobar quedan definitivos el <strong>vendedor</strong>, el cliente, el importe, el
+      enganche y las cuotas. No podrán modificarse después.
     </p>
   </div>
   <ng-template pTemplate="footer">
@@ -120,3 +133,9 @@
     </div>
   </ng-template>
 </p-dialog>
+
+<app-cash-session-funding-dialog
+  [(visible)]="showFundingDialog"
+  [hint]="insufficientCashMessage"
+  (funded)="insufficientCashMessage = null"
+></app-cash-session-funding-dialog>

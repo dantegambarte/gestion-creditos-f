@@ -810,6 +810,18 @@
                 <i class="pi pi-sync text-xs text-sky-300"></i>
                 Convertir Dinero
               </button>
+              @if (activeSession(); as session) {
+                <button
+                  type="button"
+                  data-cy="admin-cash-register-funding-cta"
+                  class="col-span-2 inline-flex h-full min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-indigo-400/35 bg-indigo-500/10 px-3 text-center text-sm font-semibold text-indigo-100 transition hover:border-indigo-300/50 hover:bg-indigo-500/18 disabled:cursor-not-allowed disabled:opacity-45"
+                  [disabled]="operationsDisabled() || session.status !== 'OPEN'"
+                  (click)="showFundingDialog.set(true)"
+                >
+                  <i class="pi pi-download text-xs text-indigo-300"></i>
+                  Traer fondos de Caja General
+                </button>
+              }
             </div>
           </article>
 
@@ -1814,6 +1826,13 @@
   (visibleChange)="showOpenSessionDialog.set($event)"
   (openedSuccessfully)="onJornadaStateChanged()"
 ></app-cash-session-open-dialog>
+
+<app-cash-session-funding-dialog
+  [visible]="showFundingDialog()"
+  (visibleChange)="showFundingDialog.set($event)"
+  [sessionId]="activeSession()?.id ?? null"
+  (funded)="onJornadaStateChanged()"
+></app-cash-session-funding-dialog>
 
 <app-cash-session-close-dialog
   [visible]="showCloseSessionDialog()"

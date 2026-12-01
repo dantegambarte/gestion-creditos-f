@@ -33,6 +33,7 @@ import { CashSession, CashSessionSnapshot } from '../models/cash-session.model';
 import { ExpenseCategory } from '../models/interface/expenses';
 import { CashRegisterService } from './cash-register.service';
 import { CashSessionCloseDialogComponent } from './cash-session-close-dialog/cash-session-close-dialog.component';
+import { CashSessionFundingDialogComponent } from './cash-session-funding-dialog/cash-session-funding-dialog.component';
 import { CashSessionOpenDialogComponent } from './cash-session-open-dialog/cash-session-open-dialog.component';
 import { CashSessionSnapshotDialogComponent } from './cash-session-snapshot-dialog/cash-session-snapshot-dialog.component';
 import { FfBackTopFabComponent } from '../../../shared/components/back-top-fab/ff-back-top-fab.component';
@@ -62,6 +63,7 @@ type MovementMethodFilter = 'TODOS' | 'EFECTIVO' | 'TRANSFERENCIA';
     LoadingStateComponent,
     ErrorStateComponent,
     CashSessionOpenDialogComponent,
+    CashSessionFundingDialogComponent,
     CashSessionCloseDialogComponent,
     CashSessionSnapshotDialogComponent,
     ExpenseSidePanelComponent,
@@ -99,6 +101,8 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
   readonly closingJornada = signal(false);
 
   readonly showOpenSessionDialog = signal(false);
+  /** Fondeo de la caja del día desde Caja General (back #128). */
+  readonly showFundingDialog = signal(false);
   readonly showCloseSessionDialog = signal(false);
   readonly showSnapshotDialog = signal(false);
   readonly selectedSessionId = signal<string | null>(null);

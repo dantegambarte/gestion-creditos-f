@@ -243,6 +243,27 @@ describe('ApprovalsComponent', () => {
     expect(component.processingId).toBeNull();
   });
 
+  it('INSUFFICIENT_CASH al aprobar un préstamo: no cierra el diálogo y ofrece traer fondos (back #128)', () => {
+    creditsSvc.approve.and.returnValue(
+      throwError(() => ({
+        status: 409,
+        code: 'INSUFFICIENT_CASH',
+        message: 'El monto del préstamo supera el efectivo disponible en caja ($100.00).',
+      })),
+    );
+    component.approvingRow = MOCK_CREDITS[0];
+    component.showApproveDialog = true;
+
+    component.confirmApprove();
+
+    expect(component.showApproveDialog).toBeTrue();
+    expect(component.insufficientCashMessage).toContain('supera el efectivo disponible');
+    expect(component.processingId).toBeNull();
+
+    component.onFunded();
+    expect(component.insufficientCashMessage).toBeNull();
+  });
+
   it('confirmReject bloquea un motivo de solo espacios', () => {
     component.rejectingRow = MOCK_CREDITS[1];
     component.rejectReason = '     ';
