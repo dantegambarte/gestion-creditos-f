@@ -79,6 +79,18 @@ describe('CashSessionFundingDialogComponent (back #128)', () => {
     expect(component.canSubmit()).toBeFalse();
   });
 
+  it('al reabrir, si falla la carga no deja enviar con la caja y el saldo de antes', () => {
+    open();
+    component.amount = 100;
+    expect(component.canSubmit()).toBeTrue();
+    service.getGeneralCashBalance.and.returnValue(throwError(() => ({ message: 'boom' })));
+    open();
+    component.amount = 100;
+    expect(component.available).toBeNull();
+    expect(component.targetSessionId).toBeNull();
+    expect(component.canSubmit()).toBeFalse();
+  });
+
   it('no deja enviar un monto mayor al saldo del medio elegido', () => {
     open();
     component.selectMethod('TRANSFER');

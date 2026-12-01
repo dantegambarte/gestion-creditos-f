@@ -83,8 +83,14 @@ export class CashSessionFundingDialogComponent implements OnChanges {
     this.load();
   }
 
+  /**
+   * Carga el saldo de Caja General y la caja destino. Descarta los valores de la apertura
+   * anterior para que un fallo no deje enviar contra una caja o un saldo viejos.
+   */
   private load(): void {
     this.loading = true;
+    this.available = null;
+    this.targetSessionId = null;
     forkJoin({
       balance: this.service.getGeneralCashBalance(),
       session: this.sessionId ? of({ id: this.sessionId }) : this.service.getActiveSession(),
