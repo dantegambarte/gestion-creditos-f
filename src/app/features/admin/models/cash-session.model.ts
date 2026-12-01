@@ -58,7 +58,10 @@ export interface CashSession {
  * del snapshot (v2, métodos nuevos, etc.).
  */
 export interface CashSessionSummary {
+  /** Cobros y enganches (no incluye ingresos manuales, back #182). */
   collections: number;
+  /** Ingresos manuales, incluido el fondeo desde Caja General (back #182). */
+  manual_incomes?: number;
   expenses: number;
   /** Préstamos desembolsados y reintegros por cambio de plan desde la caja. */
   loans?: number;

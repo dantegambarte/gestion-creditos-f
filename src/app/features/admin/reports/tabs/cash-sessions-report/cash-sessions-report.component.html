@@ -280,8 +280,11 @@
               </div>
 
               @if (session.summary) {
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                  <div class="rounded-lg bg-[var(--ff-panel)] px-3 py-2">
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                  <div
+                    class="rounded-lg bg-[var(--ff-panel)] px-3 py-2"
+                    data-cy="cash-session-summary-collections"
+                  >
                     <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                       Cobros
                     </p>
@@ -289,7 +292,21 @@
                       {{ formatCurrency(session.summary.collections) }}
                     </p>
                   </div>
-                  <div class="rounded-lg bg-[var(--ff-panel)] px-3 py-2">
+                  <div
+                    class="rounded-lg bg-[var(--ff-panel)] px-3 py-2"
+                    data-cy="cash-session-summary-manual-incomes"
+                  >
+                    <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
+                      Ingresos
+                    </p>
+                    <p class="text-sm font-mono font-semibold text-emerald-300">
+                      {{ formatCurrency(session.summary.manual_incomes ?? 0) }}
+                    </p>
+                  </div>
+                  <div
+                    class="rounded-lg bg-[var(--ff-panel)] px-3 py-2"
+                    data-cy="cash-session-summary-expenses"
+                  >
                     <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                       Gastos
                     </p>
@@ -316,7 +333,10 @@
                       {{ formatCurrency(session.summary.drops) }}
                     </p>
                   </div>
-                  <div class="rounded-lg bg-[var(--ff-panel)] px-3 py-2">
+                  <div
+                    class="rounded-lg bg-[var(--ff-panel)] px-3 py-2"
+                    data-cy="cash-session-summary-difference"
+                  >
                     <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                       Diferencia
                     </p>
@@ -505,14 +525,28 @@
         </div>
 
         <!-- Totales de cobros / gastos / drops / diferencia -->
-        @if (sessionDetail()!.closure_snapshot) {
-          <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            <div class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2">
+        @if (detailSummary(); as summary) {
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <div
+              class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2"
+              data-cy="cash-session-detail-collections"
+            >
               <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
                 Cobros
               </p>
               <p class="text-sm font-mono font-semibold text-emerald-300">
-                {{ formatCurrency(closureSummary(sessionDetail()!.closure_snapshot!).collections) }}
+                {{ formatCurrency(summary.collections) }}
+              </p>
+            </div>
+            <div
+              class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2"
+              data-cy="cash-session-detail-manual-incomes"
+            >
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
+                Ingresos
+              </p>
+              <p class="text-sm font-mono font-semibold text-emerald-300">
+                {{ formatCurrency(summary.manual_incomes ?? 0) }}
               </p>
             </div>
             <div class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2">
@@ -520,7 +554,7 @@
                 Gastos
               </p>
               <p class="text-sm font-mono font-semibold text-red-300">
-                {{ formatCurrency(closureSummary(sessionDetail()!.closure_snapshot!).expenses) }}
+                {{ formatCurrency(summary.expenses) }}
               </p>
             </div>
             <div
@@ -531,13 +565,13 @@
                 Préstamos
               </p>
               <p class="text-sm font-mono font-semibold text-red-300">
-                {{ formatCurrency(closureSummary(sessionDetail()!.closure_snapshot!).loans ?? 0) }}
+                {{ formatCurrency(summary.loans ?? 0) }}
               </p>
             </div>
             <div class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2">
               <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">Drops</p>
               <p class="font-mono text-sm font-semibold text-[var(--ff-text-primary)]">
-                {{ formatCurrency(closureSummary(sessionDetail()!.closure_snapshot!).drops) }}
+                {{ formatCurrency(summary.drops) }}
               </p>
             </div>
             <div class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2">
@@ -559,7 +593,7 @@
                   differenceTone(sessionDetail()!.closure_difference_status) === 'neutral'
                 "
               >
-                {{ formatCurrency(closureSummary(sessionDetail()!.closure_snapshot!).difference) }}
+                {{ formatCurrency(summary.difference) }}
               </p>
             </div>
           </div>
