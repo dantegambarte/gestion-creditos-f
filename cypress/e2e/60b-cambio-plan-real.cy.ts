@@ -98,6 +98,10 @@ describe('Cambio de plan — acortar cuotas restantes (real)', () => {
     // Front #175: si el navegador ya tiene la respuesta en caché, revalida con
     // If-None-Match y el back contesta 304 sin cuerpo. Se sacan los headers
     // condicionales para que estas esperas vean siempre el 200 con datos.
+    /**
+     * Quita los headers condicionales del request para que el back responda 200 con cuerpo.
+     * @param req - request interceptado por Cypress
+     */
     const noConditional = (req: { headers: Record<string, unknown> }): void => {
       delete req.headers['if-none-match'];
       delete req.headers['if-modified-since'];
