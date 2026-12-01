@@ -143,6 +143,24 @@ describe('Expenses source (DAILY/COMPANY) — real backend', () => {
   });
 
   it('COMPANY → 201 sin cash_session_id, descuenta de Caja General', () => {
+    // El back rechaza el gasto COMPANY sin saldo en Caja General (INSUFFICIENT_BALANCE):
+    // se carga antes un ingreso manual por el monto que el test va a gastar, y el gasto lo consume.
+    getGeneralCashAccount(token).then((general) => {
+      cy.apiRequest(
+        'POST',
+        `/cash-accounts/${general.id}/movements`,
+        {
+          movement_type: 'MANUAL_INCOME',
+          amount: 50,
+          amount_cash: 50,
+          amount_transfer: 0,
+          description: '[source test] saldo para gasto COMPANY',
+        },
+        token,
+      ).then((res) => {
+        expect(res.status, JSON.stringify(res.body)).to.be.oneOf([200, 201]);
+      });
+    });
     getGeneralCashAccount(token).then((account) => {
       const balanceBefore = account.current_balance;
       const amount = 50;
@@ -170,21 +188,6 @@ describe('Expenses source (DAILY/COMPANY) — real backend', () => {
             balanceBefore - amount,
             0.001,
           );
-
-          // Cleanup: restaurar el saldo de Caja General para no afectar otros tests.
-          cy.apiRequest(
-            'POST',
-            `/cash-accounts/${account.id}/movements`,
-            {
-              movement_type: 'ADJUSTMENT',
-              direction: 'IN',
-              amount,
-              description: '[source test] restock tras COMPANY OK',
-            },
-            token,
-          )
-            .its('status')
-            .should('eq', 201);
         });
       });
     });
