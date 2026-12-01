@@ -57,21 +57,28 @@ const NET_COLLECTIONS =
 // No son cobros (back #182).
 const MANUAL_INCOMES = FUNDING + INCOME_TRANSFER;
 
-/** Importes es-AR que aparecen en un texto ("$ 12.800", "−$ 30.000,00"), como números. */
+/**
+ * Importes es-AR que aparecen en un texto ("$ 12.800", "-$ 30.000,00"), con su signo.
+ * @param text - texto visible del elemento
+ * @returns los importes encontrados, negativos cuando llevan "-" o "−" delante
+ */
 const amountsIn = (text: string): number[] =>
-  (text.match(/\d[\d.]*(?:,\d+)?/g) ?? []).map((t) =>
-    Number(t.replace(/\./g, '').replace(',', '.')),
-  );
+  Array.from(text.matchAll(/([-−]\s*)?\$?\s*(\d[\d.]*(?:,\d+)?)/g)).map(([, sign, digits]) => {
+    const n = Number(digits.replace(/\./g, '').replace(',', '.'));
+    return sign ? -n : n;
+  });
 
-/** El elemento muestra el importe `value` (sin importar formato ni signo). */
+/**
+ * El elemento muestra un único importe y es exactamente `value`, con su signo.
+ * @param value - importe esperado; negativo si la pantalla lo muestra con "-"
+ */
 const showsAmount =
   (value: number) =>
   ($el: JQuery<HTMLElement>): void => {
-    const found = amountsIn($el.text());
-    expect(
-      found.some((n) => Math.abs(n - Math.abs(value)) < 0.005),
-      `"${$el.text().trim()}" muestra ${value}`,
-    ).to.eq(true);
+    const text = $el.text().trim();
+    const found = amountsIn(text);
+    expect(found, `"${text}" muestra un solo importe`).to.have.length(1);
+    expect(Math.abs(found[0] - value), `"${text}" muestra ${value}`).to.be.lessThan(0.005);
   };
 
 /** YYYY-MM-DD de hoy (hora local Buenos Aires). */
