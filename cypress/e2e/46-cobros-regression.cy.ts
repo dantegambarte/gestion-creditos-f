@@ -48,8 +48,6 @@ const MOCK_PAYMENT_DETAIL_APPROVED = {
 /** Misma lista post-reversión: reversal_payment_id seteado. */
 const MOCK_PAYMENT_REVERSED = { ...MOCK_PAYMENT_APPROVED, reversal_payment_id: 'pay-002' };
 
-const MOCK_CASH_OPEN = { ok: true, data: { isClosed: false, isOpen: true } };
-
 const MOCK_COLLECTORS = {
   ok: true,
   data: [
@@ -136,11 +134,6 @@ function setupPaymentsBaseIntercepts(): void {
     statusCode: 200,
     body: MOCK_COLLECTORS,
   }).as('getCollectors');
-
-  cy.intercept('GET', '**/api/cash-register/**', {
-    statusCode: 200,
-    body: MOCK_CASH_OPEN,
-  }).as('getCashRegister');
 }
 
 // ── CO-01a: Revertir cobro desde admin/payments ────────────────────────────────
@@ -196,7 +189,9 @@ describe('CO-01a — Revertir cobro: tag "Revertido" aparece en lista tras confi
     cy.get('textarea').should('be.visible').type('Cobro registrado por error');
 
     // Confirmar reversión — el dialog activo tiene la clase .p-dialog visible
-    cy.contains('button', /^Revertir cobro$/).last().click();
+    cy.contains('button', /^Revertir cobro$/)
+      .last()
+      .click();
     cy.wait('@postReverse');
     cy.wait('@getPayments');
 
@@ -224,11 +219,6 @@ describe('CO-01b — Cuota revertida muestra "Pendiente" en planilla de cobros (
       statusCode: 200,
       body: MOCK_COLLECTORS,
     }).as('getCollectors');
-
-    cy.intercept('GET', '**/api/cash-register/**', {
-      statusCode: 200,
-      body: MOCK_CASH_OPEN,
-    }).as('getCashRegister');
 
     cy.viewport(1280, 720);
     cy.loginAs('ADMIN', '/admin/collections');
