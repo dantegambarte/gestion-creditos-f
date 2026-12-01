@@ -132,11 +132,12 @@ export class ExpensesService {
   }
 
   /**
-   * Elimina un gasto por su ID.
-   * @param id
-   * @returns
+   * Anula un gasto (baja lógica, back #172): queda registrado con el motivo y
+   * deja de contar en la caja y en los reportes.
+   * @param id - Gasto a anular.
+   * @param reason - Motivo obligatorio (3 a 255 caracteres).
    */
-  remove(id: string): Observable<void> {
-    return this.api.delete<void>(`expenses/${id}`);
+  cancel(id: string, reason: string): Observable<void> {
+    return this.api.post<void>(`expenses/${id}/cancel`, { reason });
   }
 }

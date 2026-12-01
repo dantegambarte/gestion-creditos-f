@@ -108,10 +108,12 @@ describe('ExpensesService', () => {
     expect((body as Record<string, unknown>)['payment_method']).toBe('TRANSFER');
   });
 
-  it('remove calls DELETE and returns void', (done) => {
-    apiSpy.delete.and.returnValue(of(undefined));
-    service.remove('exp-1').subscribe(() => {
-      expect(apiSpy.delete).toHaveBeenCalledWith('expenses/exp-1');
+  it('cancel hace POST /expenses/:id/cancel con el motivo (baja lógica, back #172)', (done) => {
+    apiSpy.post.and.returnValue(of(undefined));
+    service.cancel('exp-1', 'cargado dos veces').subscribe(() => {
+      expect(apiSpy.post).toHaveBeenCalledWith('expenses/exp-1/cancel', {
+        reason: 'cargado dos veces',
+      });
       done();
     });
   });

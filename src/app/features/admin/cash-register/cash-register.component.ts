@@ -194,15 +194,35 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
     };
   });
 
-  /** Total de egresos (gastos + comisiones), separado por método. */
+  /** Apertura de la caja de la jornada, separada por método. */
+  readonly dailyOpening = computed<{ cash: number; transfer: number }>(() => {
+    const snap = this.sessionSnapshot();
+    // Snapshots viejos o mocks pueden no traer el bloque: se toma 0.
+    return { cash: snap?.opening?.cash ?? 0, transfer: snap?.opening?.transfer ?? 0 };
+  });
+
+  /**
+   * Total de egresos (gastos + comisiones + préstamos desembolsados), separado por método.
+   * #177: el back ya descuenta los préstamos (incluye devoluciones por cambio de plan)
+   * del esperado; sin sumarlos acá la fila quedaba en 0 en días con desembolsos.
+   */
   readonly dailyOutflowTotals = computed<{ cash: number; transfer: number }>(() => {
     const snap = this.sessionSnapshot();
     if (!snap) return { cash: 0, transfer: 0 };
     const o = snap.outflows;
     return {
-      cash: o.expenses.cash + o.commissions.cash,
-      transfer: o.expenses.transfer + o.commissions.transfer,
+      cash: o.expenses.cash + o.commissions.cash + (o.loans?.cash ?? 0),
+      transfer: o.expenses.transfer + o.commissions.transfer + (o.loans?.transfer ?? 0),
     };
+  });
+
+  /**
+   * Envíos a Caja General (drops activos) de la jornada, separados por método.
+   * Van en fila propia: no es plata que sale de la empresa, pasa a Caja General.
+   */
+  readonly dailyDrops = computed<{ cash: number; transfer: number }>(() => {
+    const snap = this.sessionSnapshot();
+    return { cash: snap?.drops?.cash ?? 0, transfer: snap?.drops?.transfer ?? 0 };
   });
 
   /** Delta neto de conversiones internas efectivo↔transferencia de la jornada. */
