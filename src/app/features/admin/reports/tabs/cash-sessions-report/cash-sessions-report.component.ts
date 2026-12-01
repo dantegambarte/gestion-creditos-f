@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FfBackTopFabComponent } from './../../../../../shared/components/back-top-fab/ff-back-top-fab.component';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -60,6 +60,12 @@ export class CashSessionsReportComponent implements OnInit, OnDestroy {
 
   readonly showSessionDialog = signal(false);
   readonly sessionDetail = signal<CashSessionDetail | null>(null);
+
+  /** Totales del cierre de la caja en detalle; null si la caja no tiene snapshot de cierre. */
+  readonly detailSummary = computed<CashSessionSummary | null>(() => {
+    const snapshot = this.sessionDetail()?.closure_snapshot;
+    return snapshot ? this.closureSummary(snapshot) : null;
+  });
   readonly loadingSession = signal(false);
   readonly sessionError = signal<AppError | null>(null);
 

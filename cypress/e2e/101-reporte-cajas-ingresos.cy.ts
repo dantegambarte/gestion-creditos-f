@@ -97,19 +97,23 @@ describe('Reportes > Cajas — cobros e ingresos por separado (back #182)', () =
       cy.get('[data-cy="cash-session-summary-collections"]')
         .scrollIntoView()
         .should('contain.text', 'Cobros')
-        .and('contain.text', '5.500');
+        .and('contain.text', '5.500')
+        .and('not.contain.text', '46.300');
       cy.get('[data-cy="cash-session-summary-manual-incomes"]')
         .should('contain.text', 'Ingresos')
         .and('contain.text', '40.800');
       cy.get('[data-cy="cash-session-summary-expenses"]').should('contain.text', '1.200');
-      cy.get('[data-cy="cash-session-summary-difference"]').should('contain.text', '0');
+      cy.get('[data-cy="cash-session-summary-difference"] p.font-mono')
+        .invoke('text')
+        .should('match', /^\s*\$\s*0(,00)?\s*$/);
 
       // Diálogo "Ver cierre": mismos totales, calculados desde el snapshot.
       cy.contains('button', 'Ver cierre').scrollIntoView().click();
       cy.wait('@sessionDetail');
       cy.get('[data-cy="cash-session-detail-collections"]')
         .scrollIntoView()
-        .should('contain.text', '5.500');
+        .should('contain.text', '5.500')
+        .and('not.contain.text', '46.300');
       cy.get('[data-cy="cash-session-detail-manual-incomes"]')
         .should('contain.text', 'Ingresos')
         .and('contain.text', '40.800');
