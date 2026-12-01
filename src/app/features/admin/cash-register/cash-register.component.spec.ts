@@ -302,7 +302,7 @@ describe('CashRegisterComponent', () => {
       expect(component.dailyOpening()).toEqual({ cash: 100000, transfer: 0 });
     });
 
-    it('las filas del desglose cierran contra el esperado del back', () => {
+    it('las filas del desglose suman el esperado del snapshot', () => {
       const opening = component.dailyOpening();
       const income = component.dailyIncomeTotals();
       const outflow = component.dailyOutflowTotals();

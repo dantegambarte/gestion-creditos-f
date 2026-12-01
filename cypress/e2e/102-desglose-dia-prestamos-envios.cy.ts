@@ -35,6 +35,7 @@ const SNAPSHOT = {
   expected: { cash: 300, transfer: 1700 },
 };
 
+/** Mockea los endpoints que la pantalla de Caja consulta al cargar. */
 const interceptCashRegister = (): void => {
   cy.intercept('GET', '**/api/expense-categories*', { ok: true, data: [] });
   cy.intercept('GET', '**/api/business-days/active', {
@@ -85,6 +86,7 @@ const amountOf = (text: string): number => {
   return negative ? -n : n;
 };
 
+/** Arma el selector de la celda de un medio de pago dentro de una fila del desglose. */
 const cellOf = (rowSelector: string, cell: 'cash' | 'transfer'): string =>
   `${rowSelector} [data-cy="cash-breakdown-${cell}"]`;
 
@@ -126,13 +128,16 @@ describe('Caja — desglose del día con préstamos y envíos (front #177)', () 
       expectCell(row('drops'), 'cash', -1000);
       expectCell(row('opening'), 'cash', 100000);
 
-      // Las filas firmadas suman el esperado del back, por medio.
+      // Las filas firmadas suman el esperado que muestra la pantalla, por medio.
       (['cash', 'transfer'] as const).forEach((cell) => {
         const keys = ['opening', 'income', 'outflow', 'conversions', 'drops'];
         let total = 0;
         keys.forEach((k) => readCell(row(k), cell).then((v) => (total += v)));
         cy.then(() => {
-          expect(Math.round(total * 100) / 100, `filas ${cell}`).to.eq(SNAPSHOT.expected[cell]);
+          readCell(row('expected'), cell).then((shown) => {
+            expect(shown, `esperado ${cell}`).to.eq(SNAPSHOT.expected[cell]);
+            expect(Math.round(total * 100) / 100, `filas ${cell}`).to.eq(shown);
+          });
         });
       });
 
