@@ -254,15 +254,9 @@ function seedInternalSession(win: Cypress.AUTWindow, role: InternalRole): void {
  * @param win Ventana del AUT donde se inyecta storage.
  * @param session Datos de sesión portal a inyectar.
  */
-function seedPortalSession(
-  win: Cypress.AUTWindow,
-  session: PortalSession,
-): void {
+function seedPortalSession(win: Cypress.AUTWindow, session: PortalSession): void {
   win.localStorage.setItem(PORTAL_TOKEN_KEY, session.token);
-  win.localStorage.setItem(
-    PORTAL_CUSTOMER_KEY,
-    JSON.stringify(session.customer),
-  );
+  win.localStorage.setItem(PORTAL_CUSTOMER_KEY, JSON.stringify(session.customer));
 }
 
 /**
@@ -332,10 +326,7 @@ function requestLoginWithRetry(
           ? retryAfterSeconds * 1000
           : 5000;
 
-      const cappedWaitMs = Math.min(
-        waitMs,
-        Number(Cypress.env('realAuth429MaxWaitMs') ?? 60000),
-      );
+      const cappedWaitMs = Math.min(waitMs, Number(Cypress.env('realAuth429MaxWaitMs') ?? 60000));
 
       cy.wait(cappedWaitMs);
       return requestLoginWithRetry(creds, retries - 1);
@@ -348,9 +339,7 @@ function requestLoginWithRetry(
  * @param user Usuario crudo devuelto por auth/login.
  * @returns Perfil normalizado para `sgcf_user`.
  */
-function normalizeRealInternalUser(
-  user: Record<string, unknown>,
-): Record<string, unknown> {
+function normalizeRealInternalUser(user: Record<string, unknown>): Record<string, unknown> {
   const fullName = String(user['full_name'] ?? user['name'] ?? '').trim();
   const role = String(user['role'] ?? '').trim();
 
@@ -454,10 +443,7 @@ function requestPortalLoginWithRetry(
           ? retryAfterSeconds * 1000
           : 5000;
 
-      const cappedWaitMs = Math.min(
-        waitMs,
-        Number(Cypress.env('realAuth429MaxWaitMs') ?? 60000),
-      );
+      const cappedWaitMs = Math.min(waitMs, Number(Cypress.env('realAuth429MaxWaitMs') ?? 60000));
 
       cy.wait(cappedWaitMs);
       return requestPortalLoginWithRetry(creds, retries - 1);
@@ -525,43 +511,35 @@ Cypress.Commands.add('loginAs', (role: InternalRole, destination?: string) => {
  * @param role Rol a autenticar contra backend real.
  * @param destination Ruta protegida de destino (por defecto, home del rol).
  */
-Cypress.Commands.add(
-  'loginReal',
-  (role: InternalRole, destination?: string) => {
-    assertRealAuthEnabled();
-    const creds = getRealCredentials(role);
-    const targetPath = normalizePath(destination ?? REAL_ROLE_HOME[role]);
+Cypress.Commands.add('loginReal', (role: InternalRole, destination?: string) => {
+  assertRealAuthEnabled();
+  const creds = getRealCredentials(role);
+  const targetPath = normalizePath(destination ?? REAL_ROLE_HOME[role]);
 
-    cy.intercept('POST', '**/auth/refresh').as('authRefreshReal');
-    cy.intercept('GET', '**/auth/me').as('authMeReal');
+  cy.intercept('POST', '**/auth/refresh').as('authRefreshReal');
+  cy.intercept('GET', '**/auth/me').as('authMeReal');
 
-    requestLoginWithRetry(creds).then((res) => {
-      expect(res.status, `[cypress][loginReal] login ${role}`).to.eq(200);
-      const token = res.body?.data?.token;
-      const user = res.body?.data?.user;
+  requestLoginWithRetry(creds).then((res) => {
+    expect(res.status, `[cypress][loginReal] login ${role}`).to.eq(200);
+    const token = res.body?.data?.token;
+    const user = res.body?.data?.user;
 
-      expect(token, '[cypress][loginReal] token backend').to.be.a('string')
-        .and.not.be.empty;
-      expect(user, '[cypress][loginReal] user backend').to.be.an('object');
+    expect(token, '[cypress][loginReal] token backend').to.be.a('string').and.not.be.empty;
+    expect(user, '[cypress][loginReal] user backend').to.be.an('object');
 
-      AUTH_TOKEN_CACHE[role] = token as string;
-      const profile = JSON.stringify(
-        normalizeRealInternalUser(user as Record<string, unknown>),
-      );
+    AUTH_TOKEN_CACHE[role] = token as string;
+    const profile = JSON.stringify(normalizeRealInternalUser(user as Record<string, unknown>));
 
-      cy.visit(targetPath, {
-        onBeforeLoad(win) {
-          win.localStorage.setItem(INTERNAL_USER_KEY, profile);
-        },
-      });
+    cy.visit(targetPath, {
+      onBeforeLoad(win) {
+        win.localStorage.setItem(INTERNAL_USER_KEY, profile);
+      },
     });
+  });
 
-    cy.wait('@authRefreshReal', { timeout: 15000 })
-      .its('response.statusCode')
-      .should('eq', 200);
-    cy.location('pathname', { timeout: 15000 }).should('eq', targetPath);
-  },
-);
+  cy.wait('@authRefreshReal', { timeout: 15000 }).its('response.statusCode').should('eq', 200);
+  cy.location('pathname', { timeout: 15000 }).should('eq', targetPath);
+});
 
 /**
  * Inyecta sesión portal usando las claves reales del contrato de la app.
@@ -609,15 +587,10 @@ function requestPortalLoginOrSeed(
 
     return cy.task('db:seed:e2e').then((result) => {
       const taskResult = result as { ok?: boolean; error?: string };
-      expect(taskResult?.ok, '[cypress][loginPortalReal] db:seed:e2e').to.eq(
-        true,
-      );
+      expect(taskResult?.ok, '[cypress][loginPortalReal] db:seed:e2e').to.eq(true);
 
       return requestPortalLoginWithRetry(creds).then((retryRes) => {
-        expect(
-          retryRes.status,
-          '[cypress][loginPortalReal] login portal tras seed',
-        ).to.eq(200);
+        expect(retryRes.status, '[cypress][loginPortalReal] login portal tras seed').to.eq(200);
         return retryRes;
       });
     });
@@ -642,11 +615,9 @@ Cypress.Commands.add('loginPortalReal', (destination?: string) => {
     const token = res.body?.data?.token;
     const customer = res.body?.data?.customer;
 
-    expect(token, '[cypress][loginPortalReal] token backend').to.be.a('string')
-      .and.not.be.empty;
-    expect(customer?.id, '[cypress][loginPortalReal] customer.id').to.be.a(
-      'string',
-    ).and.not.be.empty;
+    expect(token, '[cypress][loginPortalReal] token backend').to.be.a('string').and.not.be.empty;
+    expect(customer?.id, '[cypress][loginPortalReal] customer.id').to.be.a('string').and.not.be
+      .empty;
 
     const session: PortalSession = {
       token: token as string,
@@ -656,10 +627,7 @@ Cypress.Commands.add('loginPortalReal', (destination?: string) => {
           typeof customer?.full_name === 'string' && customer.full_name
             ? customer.full_name
             : 'Cliente Portal',
-        dni:
-          typeof customer?.dni === 'string' && customer.dni
-            ? customer.dni
-            : creds.dni,
+        dni: typeof customer?.dni === 'string' && customer.dni ? customer.dni : creds.dni,
         portalIsTempPassword: Boolean(customer?.portal_is_temp_password),
       },
     };
@@ -672,9 +640,7 @@ Cypress.Commands.add('loginPortalReal', (destination?: string) => {
     });
   });
 
-  cy.wait('@portalRefreshReal', { timeout: 15000 })
-    .its('response.statusCode')
-    .should('eq', 200);
+  cy.wait('@portalRefreshReal', { timeout: 15000 }).its('response.statusCode').should('eq', 200);
   cy.location('pathname', { timeout: 15000 }).should('eq', targetPath);
 });
 
@@ -712,32 +678,29 @@ type ApiEnvelope = {
  * Obtiene un token real haciendo POST /auth/login con las credenciales
  * configuradas en Cypress.env para el rol indicado.
  */
-Cypress.Commands.add(
-  'getAuthToken',
-  (role: ApiRole): Cypress.Chainable<string> => {
-    const pascalRole = role
-      .split('_')
-      .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
-      .join('');
-    const dniKey = `real${pascalRole}Dni`;
-    const passKey = `real${pascalRole}Password`;
+Cypress.Commands.add('getAuthToken', (role: ApiRole): Cypress.Chainable<string> => {
+  const pascalRole = role
+    .split('_')
+    .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
+    .join('');
+  const dniKey = `real${pascalRole}Dni`;
+  const passKey = `real${pascalRole}Password`;
 
-    const dni = String(Cypress.env(dniKey) ?? '').trim();
-    const password = String(Cypress.env(passKey) ?? '').trim();
+  const dni = String(Cypress.env(dniKey) ?? '').trim();
+  const password = String(Cypress.env(passKey) ?? '').trim();
 
-    const cachedToken = AUTH_TOKEN_CACHE[role];
-    if (cachedToken) {
-      return cy.wrap(cachedToken, { log: false });
-    }
+  const cachedToken = AUTH_TOKEN_CACHE[role];
+  if (cachedToken) {
+    return cy.wrap(cachedToken, { log: false });
+  }
 
-    return requestDetachedLogin({ dni, password }).then((res) => {
-      expect(res.status, `login ${role}`).to.eq(200);
-      const token = res.body.data?.token as string;
-      AUTH_TOKEN_CACHE[role] = token;
-      return token;
-    });
-  },
-);
+  return requestDetachedLogin({ dni, password }).then((res) => {
+    expect(res.status, `login ${role}`).to.eq(200);
+    const token = res.body.data?.token as string;
+    AUTH_TOKEN_CACHE[role] = token;
+    return token;
+  });
+});
 
 /**
  * Helper genérico: petición autenticada al backend.
@@ -808,21 +771,13 @@ Cypress.Commands.add(
  * Desbloquea un usuario vía API (Admin).
  * Útil para limpiar estado de bloqueo tras tests de intentos fallidos.
  */
-Cypress.Commands.add(
-  'apiUnlockUser',
-  (userId: string): Cypress.Chainable<unknown> => {
-    return cy.getAuthToken('ADMIN').then((token) =>
-      cy
-        .apiRequest('PATCH', `/users/${userId}/unlock`, null, token)
-        .then((res) => {
-          expect(
-            [200, 409],
-            'desbloquear usuario (ok o ya desbloqueado)',
-          ).to.include(res.status);
-        }),
-    );
-  },
-);
+Cypress.Commands.add('apiUnlockUser', (userId: string): Cypress.Chainable<unknown> => {
+  return cy.getAuthToken('ADMIN').then((token) =>
+    cy.apiRequest('PATCH', `/users/${userId}/unlock`, null, token).then((res) => {
+      expect([200, 409], 'desbloquear usuario (ok o ya desbloqueado)').to.include(res.status);
+    }),
+  );
+});
 
 /**
  * Garantiza una caja operativa abierta en la jornada actual, sin fallar si
@@ -862,10 +817,7 @@ function ensureCashSessionOpen(token: string): Cypress.Chainable<unknown> {
   return cy
     .apiRequest('POST', '/cash-sessions', { opening_amount: 99999999 }, token)
     .then((res) => {
-      expect(
-        [201, 409],
-        'abrir caja operativa (nueva o ya existente)',
-      ).to.include(res.status);
+      expect([201, 409], 'abrir caja operativa (nueva o ya existente)').to.include(res.status);
       if (res.status === 201) return;
       return cy.apiRequest('GET', '/cash-sessions/active', null, token).then((activeRes) => {
         if (activeRes.body?.data) return;
@@ -876,7 +828,10 @@ function ensureCashSessionOpen(token: string): Cypress.Chainable<unknown> {
             return cy.apiRequest('POST', '/cash-sessions', { opening_amount: 99999999 }, token);
           })
           .then((reopenRes) => {
-            expect(reopenRes.status, `abrir caja tras reset — ${JSON.stringify(reopenRes.body)}`).to.eq(201);
+            expect(
+              reopenRes.status,
+              `abrir caja tras reset — ${JSON.stringify(reopenRes.body)}`,
+            ).to.eq(201);
           });
       });
     });
@@ -889,16 +844,18 @@ function ensureCashSessionOpen(token: string): Cypress.Chainable<unknown> {
  * @param value - nuevo valor
  * @returns valor previo (string) o null si no existía
  */
-Cypress.Commands.add('apiSetSystemConfig', (key: string, value: string): Cypress.Chainable<string | null> =>
-  cy.getAuthToken('ADMIN').then((token) =>
-    cy.apiRequest('GET', `/system-config/${key}`, null, token).then((getRes) => {
-      const previous = (getRes.body?.data as { value?: string } | null)?.value ?? null;
-      return cy.apiRequest('PUT', `/system-config/${key}`, { value }, token).then((putRes) => {
-        expect(putRes.status, `PUT ${key}=${value}`).to.eq(200);
-        return previous;
-      });
-    }),
-  ),
+Cypress.Commands.add(
+  'apiSetSystemConfig',
+  (key: string, value: string): Cypress.Chainable<string | null> =>
+    cy.getAuthToken('ADMIN').then((token) =>
+      cy.apiRequest('GET', `/system-config/${key}`, null, token).then((getRes) => {
+        const previous = (getRes.body?.data as { value?: string } | null)?.value ?? null;
+        return cy.apiRequest('PUT', `/system-config/${key}`, { value }, token).then((putRes) => {
+          expect(putRes.status, `PUT ${key}=${value}`).to.eq(200);
+          return previous;
+        });
+      }),
+    ),
 );
 
 /**
@@ -932,7 +889,10 @@ Cypress.Commands.add(
           }
           return fundActiveCashSession(token).then(() =>
             approve(token).then((retry) => {
-              expect(retry.status, `aprobar crédito tras fondear caja — ${JSON.stringify(retry.body)}`).to.eq(200);
+              expect(
+                retry.status,
+                `aprobar crédito tras fondear caja — ${JSON.stringify(retry.body)}`,
+              ).to.eq(200);
               return retry.body.data as Record<string, unknown>;
             }),
           );
@@ -994,24 +954,21 @@ Cypress.Commands.add(
  * pendientes. Tolera 409 (ya no estaba pendiente, por ejemplo si el test lo
  * aprobó) para poder usarse siempre en `after`, pase o falle el test.
  */
-Cypress.Commands.add(
-  'apiRejectCreditIfPending',
-  (creditId: string): Cypress.Chainable<number> => {
-    return cy.getAuthToken('ADMIN').then((token) =>
-      cy
-        .apiRequest(
-          'PATCH',
-          `/credits/${creditId}/reject`,
-          { rejection_reason: 'Limpieza automática de E2E' },
-          token,
-        )
-        .then((res) => {
-          expect(res.status, 'rechazar crédito de E2E').to.be.oneOf([200, 409]);
-          return res.status;
-        }),
-    );
-  },
-);
+Cypress.Commands.add('apiRejectCreditIfPending', (creditId: string): Cypress.Chainable<number> => {
+  return cy.getAuthToken('ADMIN').then((token) =>
+    cy
+      .apiRequest(
+        'PATCH',
+        `/credits/${creditId}/reject`,
+        { rejection_reason: 'Limpieza automática de E2E' },
+        token,
+      )
+      .then((res) => {
+        expect(res.status, 'rechazar crédito de E2E').to.be.oneOf([200, 409]);
+        return res.status;
+      }),
+  );
+});
 
 /**
  * Fuerza el due_date de una cuota vía la ruta test-only del backend
@@ -1021,10 +978,7 @@ Cypress.Commands.add(
  */
 Cypress.Commands.add(
   'apiForceInstallmentDueDate',
-  (
-    installmentId: string,
-    dueDate: string,
-  ): Cypress.Chainable<Record<string, unknown>> => {
+  (installmentId: string, dueDate: string): Cypress.Chainable<Record<string, unknown>> => {
     return cy.getAuthToken('ADMIN').then((token) =>
       cy
         .apiRequest(
@@ -1034,9 +988,7 @@ Cypress.Commands.add(
           token,
         )
         .then((res) => {
-          expect(res.status, 'forzar due_date de cuota (test route)').to.eq(
-            200,
-          );
+          expect(res.status, 'forzar due_date de cuota (test route)').to.eq(200);
           return res.body.data as Record<string, unknown>;
         }),
     );
@@ -1050,10 +1002,7 @@ Cypress.Commands.add(
  */
 Cypress.Commands.add(
   'apiForceCreditCreatedAt',
-  (
-    creditId: string,
-    createdAt: string,
-  ): Cypress.Chainable<Record<string, unknown>> => {
+  (creditId: string, createdAt: string): Cypress.Chainable<Record<string, unknown>> => {
     return cy.getAuthToken('ADMIN').then((token) =>
       cy
         .apiRequest(
@@ -1063,9 +1012,7 @@ Cypress.Commands.add(
           token,
         )
         .then((res) => {
-          expect(res.status, 'forzar created_at de crédito (test route)').to.eq(
-            200,
-          );
+          expect(res.status, 'forzar created_at de crédito (test route)').to.eq(200);
           return res.body.data as Record<string, unknown>;
         }),
     );
@@ -1081,14 +1028,10 @@ Cypress.Commands.add(
   'apiForceTokensExpired',
   (userId: string): Cypress.Chainable<Record<string, unknown>> => {
     return cy.getAuthToken('ADMIN').then((token) =>
-      cy
-        .apiRequest('PATCH', `/test/tokens/${userId}/force-expire`, null, token)
-        .then((res) => {
-          expect(res.status, 'forzar vencimiento de tokens (test route)').to.eq(
-            200,
-          );
-          return res.body.data as Record<string, unknown>;
-        }),
+      cy.apiRequest('PATCH', `/test/tokens/${userId}/force-expire`, null, token).then((res) => {
+        expect(res.status, 'forzar vencimiento de tokens (test route)').to.eq(200);
+        return res.body.data as Record<string, unknown>;
+      }),
     );
   },
 );
@@ -1101,7 +1044,11 @@ Cypress.Commands.add(
  * @returns producto, variante, unidad creada (id y código) y plan de la tasa
  */
 Cypress.Commands.add('apiCreateSaleUnit', (): Cypress.Chainable<SaleUnitFixture> => {
-  type ProductApi = { id: string; status: string; variants?: Array<{ id: string; status: string }> };
+  type ProductApi = {
+    id: string;
+    status: string;
+    variants?: Array<{ id: string; status: string }>;
+  };
   type RateApi = { active: boolean; installments_count: number; payment_frequency: string };
   return cy.getAuthToken('ADMIN').then((token) =>
     cy.apiRequest('GET', '/products', null, token).then((productsRes) => {
@@ -1124,9 +1071,17 @@ Cypress.Commands.add('apiCreateSaleUnit', (): Cypress.Chainable<SaleUnitFixture>
             if (!rate) return tryCandidate(index + 1);
             const unitCode = `E2E-${Date.now()}-${index}`;
             return cy
-              .apiRequest('POST', '/product-units', { variant_id: variant!.id, unit_code: unitCode }, token)
+              .apiRequest(
+                'POST',
+                '/product-units',
+                { variant_id: variant!.id, unit_code: unitCode },
+                token,
+              )
               .then((unitRes) => {
-                expect(unitRes.status, `crear unidad de E2E — ${JSON.stringify(unitRes.body)}`).to.eq(201);
+                expect(
+                  unitRes.status,
+                  `crear unidad de E2E — ${JSON.stringify(unitRes.body)}`,
+                ).to.eq(201);
                 return {
                   productId,
                   variantId: variant!.id,
@@ -1149,14 +1104,21 @@ Cypress.Commands.add('apiCreateSaleUnit', (): Cypress.Chainable<SaleUnitFixture>
  * @param fixture - unidad de E2E a agregar a la venta
  */
 Cypress.Commands.add('selectSaleUnit', (fixture: SaleUnitFixture): void => {
-  cy.get(`[data-cy="sale-product-${fixture.productId}"]`, { timeout: 20000 }).scrollIntoView().click();
-  cy.get(`[data-cy="sale-variant-${fixture.variantId}"]`, { timeout: 15000 }).scrollIntoView().click();
+  cy.get(`[data-cy="sale-product-${fixture.productId}"]`, { timeout: 20000 })
+    .scrollIntoView()
+    .click();
+  cy.get(`[data-cy="sale-variant-${fixture.variantId}"]`, { timeout: 15000 })
+    .scrollIntoView()
+    .click();
   cy.contains('span', fixture.unitCode, { timeout: 20000 })
     .parent()
     .find('[data-cy="sale-add-unit"]')
     .scrollIntoView()
     .click();
-  cy.contains('span', fixture.unitCode).parent().find('[data-cy="sale-remove-unit"]').should('exist');
+  cy.contains('span', fixture.unitCode)
+    .parent()
+    .find('[data-cy="sale-remove-unit"]')
+    .should('exist');
 });
 
 /**
@@ -1168,13 +1130,15 @@ Cypress.Commands.add('apiDeactivateLeftoverSaleUnits', (): void => {
   cy.getAuthToken('ADMIN').then((token) =>
     cy.apiRequest('GET', '/product-units?status=AVAILABLE', null, token).then((res) => {
       expect(res.status, 'listar unidades disponibles').to.eq(200);
-      const leftovers = ((res.body?.data ?? []) as Array<{ id: string; unit_code: string }>).filter((u) =>
-        String(u.unit_code).startsWith('E2E-'),
+      const leftovers = ((res.body?.data ?? []) as Array<{ id: string; unit_code: string }>).filter(
+        (u) => String(u.unit_code).startsWith('E2E-'),
       );
       leftovers.forEach((unit) => {
-        cy.apiRequest('PATCH', `/product-units/${unit.id}/deactivate`, null, token).then((deactivateRes) => {
-          expect(deactivateRes.status, `desactivar unidad de E2E ${unit.unit_code}`).to.eq(200);
-        });
+        cy.apiRequest('PATCH', `/product-units/${unit.id}/deactivate`, null, token).then(
+          (deactivateRes) => {
+            expect(deactivateRes.status, `desactivar unidad de E2E ${unit.unit_code}`).to.eq(200);
+          },
+        );
       });
     }),
   );
@@ -1238,10 +1202,7 @@ declare global {
       apiSessionToken(portal?: boolean): Chainable<string>;
       loginAs(role: InternalRole, destination?: string): Chainable<void>;
       loginReal(role: InternalRole, destination?: string): Chainable<void>;
-      loginPortalAs(
-        destination?: string,
-        overrides?: Partial<PortalSession>,
-      ): Chainable<void>;
+      loginPortalAs(destination?: string, overrides?: Partial<PortalSession>): Chainable<void>;
       loginPortalReal(destination?: string): Chainable<void>;
       logout(): Chainable<void>;
 
