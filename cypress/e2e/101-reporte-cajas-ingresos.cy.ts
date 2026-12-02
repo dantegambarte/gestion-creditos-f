@@ -1,10 +1,13 @@
 /**
- * back #182 — Reportes > Cajas: "Cobros" no incluye los ingresos manuales.
+ * back #182 / #190 — Reportes > Cajas: "Cobros" no incluye los ingresos manuales
+ * ni los enganches.
  *
- * El resumen de la caja trae `collections` (cobros + enganches) y, aparte,
- * `manual_incomes` (ingresos manuales) y `fundings` (fondeo desde Caja General, front #180).
- * El detalle de la jornada y el diálogo "Ver cierre" (que arma los totales
- * desde el closure_snapshot) los muestran en tarjetas separadas.
+ * El resumen de la caja trae `collections` (solo cobros de cuotas, como
+ * "Cobros" en Movimientos de caja) y, aparte, `down_payments` (enganches, back
+ * #190), `manual_incomes` (ingresos manuales) y `fundings` (fondeo desde Caja
+ * General, front #180). El detalle de la jornada y el diálogo "Ver cierre"
+ * (que arma los totales desde el closure_snapshot) los muestran en tarjetas
+ * separadas.
  */
 
 const BUSINESS_DAY = {
@@ -30,6 +33,7 @@ const SESSION = {
   closure_difference_status: 'EXACT',
   summary: {
     collections: 5500,
+    down_payments: 700,
     manual_incomes: 800,
     fundings: 40000,
     expenses: 1200,
@@ -43,7 +47,7 @@ const CLOSURE_SNAPSHOT = {
   opening: { cash: 0, transfer: 0 },
   collections: {
     payments: { cash: 4000, transfer: 1500 },
-    down_payments: { cash: 0, transfer: 0 },
+    down_payments: { cash: 700, transfer: 0 },
     manual_incomes: { cash: 0, transfer: 800 },
     fundings: { cash: 40000, transfer: 0 },
   },
@@ -54,7 +58,7 @@ const CLOSURE_SNAPSHOT = {
   },
   conversions: { cash_delta: 0, transfer_delta: 0 },
   drops: { cash: 0, transfer: 0, items: [] },
-  expected: { cash: 12800, transfer: 2300 },
+  expected: { cash: 13500, transfer: 2300 },
 };
 
 const interceptReport = (): void => {
@@ -95,9 +99,9 @@ const viewports: Array<[string, number, number]> = [
   ['mobile', 375, 667],
 ];
 
-describe('Reportes > Cajas — cobros e ingresos por separado (back #182)', () => {
+describe('Reportes > Cajas — cobros, enganches e ingresos por separado (back #182, #190)', () => {
   viewports.forEach(([name, width, height]) => {
-    it(`muestra Ingresos aparte de Cobros (${name} ${width}×${height})`, () => {
+    it(`muestra Enganches e Ingresos aparte de Cobros (${name} ${width}×${height})`, () => {
       cy.viewport(width, height);
       interceptReport();
       cy.loginAs('ADMIN', '/admin/reports');
@@ -121,6 +125,8 @@ describe('Reportes > Cajas — cobros e ingresos por separado (back #182)', () =
         .should('contain.text', 'Cobros')
         .and('contain.text', '5.500')
         .and('not.contain.text', '46.300');
+      cy.get('[data-cy="cash-session-summary-down-payments"]').should('contain.text', 'Enganches');
+      amountOf('[data-cy="cash-session-summary-down-payments"]').should('eq', 700);
       cy.get('[data-cy="cash-session-summary-manual-incomes"]').should('contain.text', 'Ingresos');
       amountOf('[data-cy="cash-session-summary-manual-incomes"]').should('eq', 800);
       cy.get('[data-cy="cash-session-summary-fundings"]').should('contain.text', 'Fondeos');
@@ -133,10 +139,10 @@ describe('Reportes > Cajas — cobros e ingresos por separado (back #182)', () =
       // Diálogo "Ver cierre": mismos totales, calculados desde el snapshot.
       cy.contains('button', 'Ver cierre').scrollIntoView().click();
       cy.wait('@sessionDetail');
-      cy.get('[data-cy="cash-session-detail-collections"]')
-        .scrollIntoView()
-        .should('contain.text', '5.500')
-        .and('not.contain.text', '46.300');
+      // Cobros del snapshot: solo payments (4000 + 1500), sin el enganche de 700.
+      amountOf('[data-cy="cash-session-detail-collections"]').should('eq', 5500);
+      cy.get('[data-cy="cash-session-detail-down-payments"]').should('contain.text', 'Enganches');
+      amountOf('[data-cy="cash-session-detail-down-payments"]').should('eq', 700);
       cy.get('[data-cy="cash-session-detail-manual-incomes"]').should('contain.text', 'Ingresos');
       amountOf('[data-cy="cash-session-detail-manual-incomes"]').should('eq', 800);
       cy.get('[data-cy="cash-session-detail-fundings"]').should('contain.text', 'Fondeos');
