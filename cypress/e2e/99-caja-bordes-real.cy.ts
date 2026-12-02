@@ -120,9 +120,12 @@ const expense = (token: string, body: object) =>
     token,
   );
 
-/** Conversión. */
+/**
+ * Registra una conversión de medio vía endpoint V4 `POST /cash-sessions/conversions`.
+ * Sin `register_date`: el backend siempre imputa a la jornada activa (#119).
+ */
 const convert = (token: string, body: object) =>
-  cy.apiRequest('POST', '/cash-register/conversions', { criteria: 'DAILY', register_date: today(), ...body }, token);
+  cy.apiRequest('POST', '/cash-sessions/conversions', { criteria: 'DAILY', ...body }, token);
 
 /** Cierra sesión con declarado. */
 const close = (token: string, sid: string, cash: number, transfer: number) =>
@@ -480,7 +483,7 @@ describe('Caja — bordes reales (API)', () => {
           cy.apiRequest('GET', '/cash-accounts', null, rt).its('status').should('eq', 403);
           cy.apiRequest('POST', `/cash-accounts/${gid}/movements`,
             { movement_type: 'MANUAL_INCOME', amount: 1, payment_method: 'CASH' }, rt).its('status').should('eq', 403);
-          cy.apiRequest('POST', '/cash-register/conversions', { criteria: 'DAILY', source_method: 'CASH', amount: 1 }, rt)
+          cy.apiRequest('POST', '/cash-sessions/conversions', { criteria: 'DAILY', source_method: 'CASH', amount: 1 }, rt)
             .its('status').should('eq', 403);
           cy.apiRequest('POST', '/expenses', { amount: 1, description: 'x', expense_date: today(), payment_method: 'CASH' }, rt)
             .its('status').should('eq', 403);
@@ -548,9 +551,10 @@ describe('Caja — bordes reales (API)', () => {
   });
 
   context('Fechas', () => {
-    it('conversión DAILY con register_date distinto a la jornada / fecha inválida', () => {
+    it('conversión DAILY con register_date ajeno: el endpoint V4 no lo valida y lo ignora', () => {
       resetAndOpen(t, 100).then((sid) => {
-        convert(t, { source_method: 'CASH', amount: 1, register_date: '2026-13-40' }).its('status').should('eq', 400);
+        // V4 (cashSessions.routes.js) no declara register_date: una fecha inválida ya no da 400.
+        convert(t, { source_method: 'CASH', amount: 1, register_date: '2026-13-40' }).its('status').should('eq', 201);
         convert(t, { source_method: 'CASH', amount: 1, register_date: '2020-01-01' }).then((r: Res) => {
           // backend#119: register_date se ignora; la conversión se imputa a la jornada activa.
           expect(r.status, JSON.stringify(r.body)).to.eq(201);

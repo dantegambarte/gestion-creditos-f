@@ -30,7 +30,7 @@ const seedCompanyConversion = (): Cypress.Chainable<unknown> =>
           expect(movRes.status, 'ingreso a Caja General').to.be.oneOf([200, 201]);
           return cy.apiRequest(
             'POST',
-            '/cash-register/conversions',
+            '/cash-sessions/conversions',
             { amount: 1500, source_method: 'CASH', criteria: 'COMPANY' },
             token,
           );

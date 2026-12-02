@@ -72,7 +72,6 @@ VIEWPORTS.forEach(({ name, w, h }) => {
   describe(`P35 — Gastos: total del período sobre todo el dataset (${name})`, () => {
     beforeEach(() => {
       cy.intercept('GET', '**/api/expense-categories*', { statusCode: 200, body: { ok: true, data: [] } });
-      cy.intercept('GET', '**/api/cash-register/**', { statusCode: 200, body: { ok: true, data: { isClosed: false, isOpen: true } } });
       // 25 gastos de $1.000: página 1 (limit 20) trae 20, el resto viene en otras páginas.
       cy.intercept('GET', '**/api/expenses*', (req) => {
         const limit = Number(req.query['limit']);
@@ -95,7 +94,6 @@ VIEWPORTS.forEach(({ name, w, h }) => {
   describe(`P35 — Cobros: filtro de cobrador por id (${name})`, () => {
     beforeEach(() => {
       cy.intercept('GET', '**/api/users*', { statusCode: 200, body: COLLECTORS });
-      cy.intercept('GET', '**/api/cash-register/**', { statusCode: 200, body: { ok: true, data: { isClosed: false, isOpen: true } } });
       cy.intercept('GET', '**/api/payments*', (req) => {
         const byCollector: Record<string, unknown[]> = {
           'col-a': [payment('p-a', 'Juan Pérez')],
