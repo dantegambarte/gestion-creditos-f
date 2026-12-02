@@ -1,10 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MessageService } from 'primeng/api';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { CashRegisterService } from '../../cash-register/cash-register.service';
 import { CashStatusService } from '../../cash-register/cash-status.service';
 import { ExpensesService } from '../expenses.service';
-import { ExpenseSidePanelComponent } from './expense-side-panel.component';
+import {
+  CANCEL_REASON_MAX,
+  CANCEL_REASON_MIN,
+  ExpenseSidePanelComponent,
+} from './expense-side-panel.component';
 
 describe('ExpenseSidePanelComponent', () => {
   let component: ExpenseSidePanelComponent;
@@ -111,30 +115,54 @@ describe('ExpenseSidePanelComponent', () => {
     describe('anular gasto (baja lógica con motivo, back #172)', () => {
       beforeEach(() => {
         component.editingExpenseId = 'exp-1';
-        component.removeSelectedExpense();
+        component.openCancelDialog();
       });
 
       it('abre el diálogo con el motivo vacío y no deja confirmar sin motivo', () => {
-        expect(component.showConfirmDelete).toBeTrue();
+        expect(component.showConfirmCancel).toBeTrue();
         expect(component.cancelReason).toBe('');
         expect(component.canConfirmCancel).toBeFalse();
         component.cancelReason = '  ab ';
         expect(component.canConfirmCancel).toBeFalse();
-        component.doDelete();
+        component.confirmCancel();
         expect(expensesSpy.cancel).not.toHaveBeenCalled();
+      });
+
+      it('el motivo admite hasta CANCEL_REASON_MAX caracteres, sin contar espacios de los bordes', () => {
+        component.cancelReason = ` ${'x'.repeat(CANCEL_REASON_MAX)} `;
+        expect(component.canConfirmCancel).toBeTrue();
+        component.cancelReason = 'x'.repeat(CANCEL_REASON_MAX + 1);
+        expect(component.canConfirmCancel).toBeFalse();
+        component.cancelReason = 'x'.repeat(CANCEL_REASON_MIN);
+        expect(component.canConfirmCancel).toBeTrue();
       });
 
       it('con motivo anula el gasto enviando el motivo sin espacios de más', () => {
         expensesSpy.cancel.and.returnValue(of(undefined));
-        const deletedSpy = spyOn(component.deleted, 'emit');
+        const cancelledSpy = spyOn(component.cancelled, 'emit');
         component.cancelReason = '  cargado dos veces ';
         expect(component.canConfirmCancel).toBeTrue();
 
-        component.doDelete();
+        component.confirmCancel();
 
         expect(expensesSpy.cancel).toHaveBeenCalledWith('exp-1', 'cargado dos veces');
-        expect(component.showConfirmDelete).toBeFalse();
-        expect(deletedSpy).toHaveBeenCalled();
+        expect(component.showConfirmCancel).toBeFalse();
+        expect(cancelledSpy).toHaveBeenCalled();
+      });
+
+      it('si el back rechaza la anulación, el diálogo queda abierto con el motivo', () => {
+        expensesSpy.cancel.and.returnValue(
+          throwError(() => ({ status: 409, message: 'La caja ya tiene el arqueo declarado.' })),
+        );
+        const cancelledSpy = spyOn(component.cancelled, 'emit');
+        component.cancelReason = 'cargado dos veces';
+
+        component.confirmCancel();
+
+        expect(component.showConfirmCancel).toBeTrue();
+        expect(component.cancelReason).toBe('cargado dos veces');
+        expect(component.cancelling).toBeFalse();
+        expect(cancelledSpy).not.toHaveBeenCalled();
       });
     });
   });
