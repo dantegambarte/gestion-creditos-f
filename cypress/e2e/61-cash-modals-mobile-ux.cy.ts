@@ -73,6 +73,7 @@ const interceptCashCentral = (): void => {
         outflows: {
           expenses: { cash: 8000, transfer: 4000 },
           commissions: { cash: 2000, transfer: 1000 },
+          loans: { cash: 0, transfer: 0 },
         },
         conversions: { cash_delta: 0, transfer_delta: 0 },
         drops: { cash: 0, transfer: 0, items: [] },

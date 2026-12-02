@@ -216,8 +216,7 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
   /** Apertura de la caja de la jornada, separada por método. */
   readonly dailyOpening = computed<{ cash: number; transfer: number }>(() => {
     const snap = this.sessionSnapshot();
-    // Snapshots viejos o mocks pueden no traer el bloque: se toma 0.
-    return { cash: snap?.opening?.cash ?? 0, transfer: snap?.opening?.transfer ?? 0 };
+    return snap ? { ...snap.opening } : { cash: 0, transfer: 0 };
   });
 
   /**
@@ -230,8 +229,8 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
     if (!snap) return { cash: 0, transfer: 0 };
     const o = snap.outflows;
     return {
-      cash: o.expenses.cash + o.commissions.cash + (o.loans?.cash ?? 0),
-      transfer: o.expenses.transfer + o.commissions.transfer + (o.loans?.transfer ?? 0),
+      cash: o.expenses.cash + o.commissions.cash + o.loans.cash,
+      transfer: o.expenses.transfer + o.commissions.transfer + o.loans.transfer,
     };
   });
 
@@ -241,7 +240,9 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
    */
   readonly dailyDrops = computed<{ cash: number; transfer: number }>(() => {
     const snap = this.sessionSnapshot();
-    return { cash: snap?.drops?.cash ?? 0, transfer: snap?.drops?.transfer ?? 0 };
+    return snap
+      ? { cash: snap.drops.cash, transfer: snap.drops.transfer }
+      : { cash: 0, transfer: 0 };
   });
 
   /** Delta neto de conversiones internas efectivo↔transferencia de la jornada. */
