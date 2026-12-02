@@ -84,6 +84,7 @@ const MOCK_SESSION_SNAPSHOT = {
     outflows: {
       expenses: { cash: 3000, transfer: 1500 },
       commissions: { cash: 0, transfer: 0 },
+      loans: { cash: 0, transfer: 0 },
     },
     conversions: { cash_delta: 0, transfer_delta: 0 },
     drops: { cash: 0, transfer: 0, items: [] },
