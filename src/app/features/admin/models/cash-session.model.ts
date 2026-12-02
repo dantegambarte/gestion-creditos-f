@@ -247,8 +247,11 @@ export interface CashSessionClosureSnapshot {
   outflows: {
     expenses: CashByMethod;
     commissions: CashByMethod;
-    /** Desembolso de préstamos (LOAN) entregados en efectivo desde esta caja (rama DAILY). */
-    loans: CashByMethod;
+    /**
+     * Desembolso de préstamos (LOAN) entregados en efectivo desde esta caja (rama DAILY).
+     * Los cierres migrados de la caja vieja (024/060) y los anteriores a back #135 no lo traen.
+     */
+    loans?: CashByMethod;
   };
   conversions: {
     cash_delta: number;

@@ -180,6 +180,7 @@ const interceptCashRegister = (): void => {
       ok: true,
       data: {
         expected: { cash: 132000, transfer: 93000 },
+        opening: { cash: 0, transfer: 0 },
         collections: {
           payments: { cash: 90000, transfer: 65000 },
           down_payments: { cash: 20000, transfer: 12000 },
@@ -188,8 +189,10 @@ const interceptCashRegister = (): void => {
         outflows: {
           expenses: { cash: 8000, transfer: 4000 },
           commissions: { cash: 2000, transfer: 1000 },
+          loans: { cash: 0, transfer: 0 },
         },
         conversions: { cash_delta: 0, transfer_delta: 0 },
+        drops: { cash: 0, transfer: 0, items: [] },
       },
     },
   }).as('cashSnapshotHeavy');

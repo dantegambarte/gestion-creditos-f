@@ -302,25 +302,63 @@ describe('CashRegisterComponent', () => {
       expect(component.dailyOpening()).toEqual({ cash: 100000, transfer: 0 });
     });
 
-    it('las filas del desglose suman el esperado del snapshot', () => {
-      const opening = component.dailyOpening();
-      const collections = component.dailyCollectionTotals();
-      const manual = component.dailyManualIncomes();
-      const outflow = component.dailyOutflowTotals();
-      const conv = component.dailyConversions();
-      const drops = component.dailyDrops();
-      const expected = component.dailyExpected();
-      expect(
-        opening.cash + collections.cash + manual.cash - outflow.cash + conv.cash - drops.cash,
-      ).toBe(expected.cash);
-      expect(
-        opening.transfer +
-          collections.transfer +
-          manual.transfer -
-          outflow.transfer +
-          conv.transfer -
-          drops.transfer,
-      ).toBe(expected.transfer);
+    /**
+     * Suma de las filas del desglose con el signo que muestra la pantalla
+     * (ingresos suman; egresos y envíos restan; conversiones van con su signo).
+     */
+    const signedRowsTotal = (m: 'cash' | 'transfer'): number =>
+      component.dailyOpening()[m] +
+      component.dailyCollectionTotals()[m] +
+      component.dailyManualIncomes()[m] +
+      component.dailyFundings()[m] -
+      component.dailyOutflowTotals()[m] +
+      component.dailyConversions()[m] -
+      component.dailyDrops()[m];
+
+    type Snap = ReturnType<typeof snapshotWith> & {
+      collections: { fundings?: { cash: number; transfer: number } };
+    };
+
+    // #187: en vez de comparar contra un `expected` calculado a mano, sube en 1
+    // cada rubro del snapshot y mira cuánto se mueve la suma de las filas. Así se
+    // prueba que ningún rubro queda fuera del desglose y que cada uno entra con el
+    // signo con que el back lo suma al esperado (cashSessions.calculations
+    // computeAvailableCash / computeExpectedTransfer; el fondeo va dentro de los
+    // ingresos manuales del back y el snapshot lo separa, #128).
+    type Method = 'cash' | 'transfer';
+    const bumps: Array<[string, (s: Snap, m: Method) => void, 1 | -1]> = [
+      ['apertura', (s, m) => (s.opening[m] += 1), 1],
+      ['cobros', (s, m) => (s.collections.payments[m] += 1), 1],
+      ['enganches', (s, m) => (s.collections.down_payments[m] += 1), 1],
+      ['ingresos manuales', (s, m) => (s.collections.manual_incomes[m] += 1), 1],
+      [
+        'fondeo desde Caja General',
+        (s, m) => (s.collections.fundings = { cash: 0, transfer: 0, [m]: 1 }),
+        1,
+      ],
+      ['gastos', (s, m) => (s.outflows.expenses[m] += 1), -1],
+      ['comisiones', (s, m) => (s.outflows.commissions[m] += 1), -1],
+      ['préstamos', (s, m) => (s.outflows.loans[m] += 1), -1],
+      [
+        'conversiones',
+        (s, m) => (s.conversions[m === 'cash' ? 'cash_delta' : 'transfer_delta'] += 1),
+        1,
+      ],
+      ['envíos a Caja General', (s, m) => (s.drops[m] += 1), -1],
+    ];
+
+    bumps.forEach(([label, bump, sign]) => {
+      (['cash', 'transfer'] as const).forEach((m) => {
+        it(`${label} (${m}): entra en el desglose y mueve la suma de las filas en ${sign > 0 ? '+' : ''}${sign}`, () => {
+          const other: Method = m === 'cash' ? 'transfer' : 'cash';
+          const before = { [m]: signedRowsTotal(m), [other]: signedRowsTotal(other) };
+          const snap: Snap = snapshotWith();
+          bump(snap, m);
+          component.sessionSnapshot.set(snap);
+          expect(signedRowsTotal(m) - before[m]).toBe(sign);
+          expect(signedRowsTotal(other)).toBe(before[other]);
+        });
+      });
     });
 
     it('separa los ingresos manuales de los cobros y enganches (#183)', () => {
@@ -394,24 +432,6 @@ describe('CashRegisterComponent', () => {
       expect(component.dailyFundings()).toEqual({ cash: 40000, transfer: 0 });
       expect(component.dailyManualIncomes()).toEqual({ cash: 0, transfer: 800 });
       expect(component.dailyCollectionTotals()).toEqual({ cash: 0, transfer: 0 });
-    });
-
-    it('con fondeo, las filas del desglose suman el esperado', () => {
-      const rows = [
-        component.dailyOpening(),
-        component.dailyCollectionTotals(),
-        component.dailyManualIncomes(),
-        component.dailyFundings(),
-      ];
-      const minus = [component.dailyOutflowTotals(), component.dailyDrops()];
-      const conv = component.dailyConversions();
-      (['cash', 'transfer'] as const).forEach((m) => {
-        const total =
-          rows.reduce((acc, r) => acc + r[m], 0) -
-          minus.reduce((acc, r) => acc + r[m], 0) +
-          conv[m];
-        expect(total).toBe(component.dailyExpected()[m]);
-      });
     });
 
     it('sin fondeo en el snapshot, la fila queda en 0', () => {
