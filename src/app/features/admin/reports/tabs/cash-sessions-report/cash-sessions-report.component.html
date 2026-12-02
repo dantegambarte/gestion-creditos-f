@@ -280,7 +280,7 @@
               </div>
 
               @if (session.summary) {
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
                   <div
                     class="rounded-lg bg-[var(--ff-panel)] px-3 py-2"
                     data-cy="cash-session-summary-collections"
@@ -290,6 +290,17 @@
                     </p>
                     <p class="text-sm font-mono font-semibold text-emerald-300">
                       {{ formatCurrency(session.summary.collections) }}
+                    </p>
+                  </div>
+                  <div
+                    class="rounded-lg bg-[var(--ff-panel)] px-3 py-2"
+                    data-cy="cash-session-summary-down-payments"
+                  >
+                    <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
+                      Enganches
+                    </p>
+                    <p class="text-sm font-mono font-semibold text-emerald-300">
+                      {{ formatCurrency(session.summary.down_payments ?? 0) }}
                     </p>
                   </div>
                   <div
@@ -535,9 +546,9 @@
           </div>
         </div>
 
-        <!-- Totales de cobros / gastos / drops / diferencia -->
+        <!-- Totales de cobros / enganches / ingresos / gastos / drops / diferencia -->
         @if (detailSummary(); as summary) {
-          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
             <div
               class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2"
               data-cy="cash-session-detail-collections"
@@ -547,6 +558,17 @@
               </p>
               <p class="text-sm font-mono font-semibold text-emerald-300">
                 {{ formatCurrency(summary.collections) }}
+              </p>
+            </div>
+            <div
+              class="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-bg)] px-3 py-2"
+              data-cy="cash-session-detail-down-payments"
+            >
+              <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]">
+                Enganches
+              </p>
+              <p class="text-sm font-mono font-semibold text-emerald-300">
+                {{ formatCurrency(summary.down_payments ?? 0) }}
               </p>
             </div>
             <div

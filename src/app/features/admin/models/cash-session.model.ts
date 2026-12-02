@@ -58,8 +58,10 @@ export interface CashSession {
  * del snapshot (v2, métodos nuevos, etc.).
  */
 export interface CashSessionSummary {
-  /** Cobros y enganches (no incluye ingresos manuales, back #182). */
+  /** Cobros de cuotas, sin enganches (back #190) ni ingresos manuales (back #182). */
   collections: number;
+  /** Enganches y cuotas adelantadas históricas, como "Enganches" en Movimientos de caja (back #190). */
+  down_payments?: number;
   /** Ingresos manuales, sin el fondeo desde Caja General (back #182). */
   manual_incomes?: number;
   /** Fondeos desde Caja General: no son cobranzas ni capital nuevo (back #128, front #180). */
