@@ -11,6 +11,8 @@
  *     se inserta movimiento, y la conversión queda con `cash_session_id: null`.
  */
 
+import { resetAndOpenSession } from '../support/cash-session';
+
 type ApiData<T> = { data: T };
 
 interface CashConversionApi {
@@ -30,20 +32,6 @@ interface CashAccountApi {
 /** Devuelve el token ADMIN real cacheado por Cypress. */
 function adminToken(): Cypress.Chainable<string> {
   return cy.getAuthToken('ADMIN');
-}
-
-/** Resetea la jornada de hoy y abre una caja operativa con opening_amount conocido. */
-function resetAndOpenSession(token: string, openingAmount: number): Cypress.Chainable<string> {
-  return cy
-    .apiRequest('DELETE', '/test/business-days/today', null, token)
-    .then((resetRes) => {
-      expect(resetRes.status, 'reset jornada').to.eq(200);
-      return cy.apiRequest('POST', '/cash-sessions', { opening_amount: openingAmount }, token);
-    })
-    .then((openRes) => {
-      expect(openRes.status, 'abrir caja').to.eq(201);
-      return (openRes.body as ApiData<{ id: string }>).data.id;
-    });
 }
 
 /** Busca la cuenta GENERAL_CASH (Caja General). */
