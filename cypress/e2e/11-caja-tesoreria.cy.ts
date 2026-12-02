@@ -28,7 +28,7 @@ function kpiValueText(label: string) {
 
 /**
  * Devuelve el valor en efectivo (texto) de una fila del "Desglose del Día"
- * (Ingresos del día / Egresos del día / Conversiones), columna Efectivo.
+ * (Cobros y enganches / Ingresos manuales / Egresos del día / Conversiones), columna Efectivo.
  */
 function desgloseCashText(rowLabel: string) {
   return cy.contains('tbody tr', rowLabel).find('td').eq(1).invoke('text');
@@ -196,10 +196,10 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
     ).should('contain.text', 'INGRESO');
   });
 
-  it('TEST 2 — Ingreso Manual (UI): registra un ingreso, suben los Ingresos y aparece badge INGRESO', () => {
+  it('TEST 2 — Ingreso Manual (UI): registra un ingreso, suben los Ingresos manuales y aparece badge INGRESO', () => {
     cy.intercept('POST', '**/api/cash-sessions/*/manual-incomes').as('postManualIncome');
 
-    desgloseCashText('Ingresos del día').then((before) => {
+    desgloseCashText('Ingresos manuales').then((before) => {
       const ingresosAntes = parseAmount(before);
 
       cy.contains('button', 'Ingreso Manual').click();
@@ -213,7 +213,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
       cy.wait('@getMovements');
       cy.wait('@getActiveBusinessDay');
 
-      cy.contains('tbody tr', 'Ingresos del día')
+      cy.contains('tbody tr', 'Ingresos manuales')
         .find('td')
         .eq(1)
         .should(($el) => {
@@ -232,7 +232,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
   it('TEST 2b — Ingreso Manual Mixto (UI): envía efectivo y transferencia al backend real', () => {
     cy.intercept('POST', '**/api/cash-sessions/*/manual-incomes').as('postManualIncomeMixed');
 
-    desgloseCashText('Ingresos del día').then((before) => {
+    desgloseCashText('Ingresos manuales').then((before) => {
       const ingresosAntes = parseAmount(before);
 
       cy.contains('button', 'Ingreso Manual').click();
@@ -261,7 +261,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
       cy.wait('@getMovements');
       cy.wait('@getActiveBusinessDay');
 
-      cy.contains('tbody tr', 'Ingresos del día')
+      cy.contains('tbody tr', 'Ingresos manuales')
         .find('td')
         .eq(1)
         .should(($el) => {
