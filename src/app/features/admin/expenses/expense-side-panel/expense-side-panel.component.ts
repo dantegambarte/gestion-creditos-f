@@ -19,6 +19,7 @@ import { DialogModule } from 'primeng/dialog';
 import { DropdownModule } from 'primeng/dropdown';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
+import { InputTextareaModule } from 'primeng/inputtextarea';
 import { RadioButtonModule } from 'primeng/radiobutton';
 import { Subject, catchError, finalize, of, switchMap, takeUntil } from 'rxjs';
 import { AppError } from '../../../../core/models/app-error';
@@ -32,6 +33,11 @@ import { ExpenseCategoryManagerComponent } from '../expense-category-manager/exp
 import { Expense, ExpenseCreatePayload } from '../expense.model';
 import { ExpensesService } from '../expenses.service';
 
+/** Largo mínimo del motivo de anulación, sin espacios de los bordes (back #172). */
+export const CANCEL_REASON_MIN = 3;
+/** Largo máximo del motivo de anulación, sin espacios de los bordes (back #172). */
+export const CANCEL_REASON_MAX = 255;
+
 @Component({
   selector: 'app-expense-side-panel',
   imports: [
@@ -42,6 +48,7 @@ import { ExpensesService } from '../expenses.service';
     DropdownModule,
     InputNumberModule,
     InputTextModule,
+    InputTextareaModule,
     RadioButtonModule,
     ExpenseCategoryManagerComponent,
   ],
@@ -88,8 +95,8 @@ export class ExpenseSidePanelComponent implements OnInit, OnChanges, OnDestroy {
   @Output() closed = new EventEmitter<void>();
   /** Emite tras crear o editar un gasto con éxito. El padre recarga la lista. */
   @Output() saved = new EventEmitter<void>();
-  /** Emite tras eliminar un gasto con éxito. El padre recarga la lista. */
-  @Output() deleted = new EventEmitter<void>();
+  /** Emite tras anular un gasto con éxito. El padre recarga la lista. */
+  @Output() cancelled = new EventEmitter<void>();
   /** Emite tras crear o cambiar el estado de una categoría. El padre recarga categorías. */
   @Output() categoriesChanged = new EventEmitter<void>();
 
@@ -116,17 +123,19 @@ export class ExpenseSidePanelComponent implements OnInit, OnChanges, OnDestroy {
   generalAvailable: number | null = null;
   editingExpenseId: string | null = null;
   saving = false;
-  // ── Confirmación de eliminación ──────────────────────────────────
-  showConfirmDelete = false;
-  deletingId: string | null = null;
-  deleting = false;
+  // ── Anulación (baja lógica con motivo, back #172) ────────────────
+  showConfirmCancel = false;
+  cancellingId: string | null = null;
+  cancelling = false;
   /** Motivo de la anulación: el gasto no se borra, queda anulado con el motivo (back #172). */
   cancelReason = '';
+  /** Límite del textarea (el template no ve las constantes del módulo). */
+  readonly cancelReasonMax = CANCEL_REASON_MAX;
 
-  /** El back exige un motivo de 3 a 255 caracteres. */
+  /** El back exige un motivo de CANCEL_REASON_MIN a CANCEL_REASON_MAX caracteres, recortado. */
   get canConfirmCancel(): boolean {
     const len = this.cancelReason.trim().length;
-    return !this.deleting && len >= 3 && len <= 255;
+    return !this.cancelling && len >= CANCEL_REASON_MIN && len <= CANCEL_REASON_MAX;
   }
 
   readonly todayDate: Date = this.dateSvc.startOfToday();
@@ -286,27 +295,30 @@ export class ExpenseSidePanelComponent implements OnInit, OnChanges, OnDestroy {
   /**
    * Abre el diálogo de anulación para el gasto en edición.
    */
-  removeSelectedExpense(): void {
+  openCancelDialog(): void {
     if (!this.editingExpenseId) return;
-    this.deletingId = this.editingExpenseId;
+    this.cancellingId = this.editingExpenseId;
     this.cancelReason = '';
-    this.showConfirmDelete = true;
+    this.showConfirmCancel = true;
   }
 
-  /** Anula el gasto confirmado con el motivo ingresado. */
-  doDelete(): void {
-    if (!this.deletingId || !this.canConfirmCancel) return;
-    this.deleting = true;
+  /**
+   * Anula el gasto confirmado con el motivo ingresado. Si el back lo rechaza, el
+   * diálogo queda abierto con el motivo para reintentar o volver.
+   */
+  confirmCancel(): void {
+    if (!this.cancellingId || !this.canConfirmCancel) return;
+    this.cancelling = true;
     this.svc
-      .cancel(this.deletingId, this.cancelReason.trim())
+      .cancel(this.cancellingId, this.cancelReason.trim())
       .pipe(
         takeUntil(this.destroy$),
-        finalize(() => (this.deleting = false)),
+        finalize(() => (this.cancelling = false)),
       )
       .subscribe({
         next: () => {
-          this.showConfirmDelete = false;
-          this.deletingId = null;
+          this.showConfirmCancel = false;
+          this.cancellingId = null;
           this.cancelReason = '';
           this.resetForm();
           this.msg.add({
@@ -314,10 +326,9 @@ export class ExpenseSidePanelComponent implements OnInit, OnChanges, OnDestroy {
             summary: 'Anulado',
             detail: 'Gasto anulado.',
           });
-          this.deleted.emit();
+          this.cancelled.emit();
         },
         error: (err: AppError) => {
-          this.showConfirmDelete = false;
           this.msg.add({
             severity: 'error',
             summary: 'Error',

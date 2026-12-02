@@ -192,7 +192,7 @@
             data-cy="expense-cancel-open"
             [outlined]="true"
             styleClass="w-full py-2 !bg-transparent !border !border-[rgba(248,113,113,0.7)] !text-[var(--ff-danger)] hover:!bg-[rgba(248,113,113,0.1)]"
-            (onClick)="removeSelectedExpense()"
+            (onClick)="openCancelDialog()"
           />
         </div>
       }
@@ -266,7 +266,7 @@
 
 <!-- Dialog: anular gasto (baja lógica con motivo, back #172) -->
 <p-dialog
-  [(visible)]="showConfirmDelete"
+  [(visible)]="showConfirmCancel"
   [modal]="true"
   [style]="{ width: 'min(420px, calc(100vw - 2rem))' }"
   [draggable]="false"
@@ -281,17 +281,13 @@
     <div class="flex flex-col gap-1">
       <label class="auth-label" for="expense-cancel-reason">Motivo (obligatorio)</label>
       <textarea
+        pInputTextarea
         id="expense-cancel-reason"
         data-cy="expense-cancel-reason"
         [(ngModel)]="cancelReason"
         rows="3"
-        maxlength="255"
-        class="w-full resize-none rounded-lg px-3 py-2"
-        style="
-          border: 1px solid var(--ff-border);
-          background: var(--ff-secondary);
-          color: var(--ff-text-primary);
-        "
+        [attr.maxlength]="cancelReasonMax"
+        class="w-full resize-none"
         placeholder="Ej.: cargado dos veces"
       ></textarea>
     </div>
@@ -301,17 +297,17 @@
       label="Volver"
       severity="secondary"
       [outlined]="true"
-      (onClick)="showConfirmDelete = false"
-      [disabled]="deleting"
+      (onClick)="showConfirmCancel = false"
+      [disabled]="cancelling"
     />
     <p-button
       label="Anular"
       severity="danger"
       icon="pi pi-ban"
       data-cy="expense-cancel-confirm"
-      (onClick)="doDelete()"
+      (onClick)="confirmCancel()"
       [disabled]="!canConfirmCancel"
-      [loading]="deleting"
+      [loading]="cancelling"
     />
   </ng-template>
 </p-dialog>
