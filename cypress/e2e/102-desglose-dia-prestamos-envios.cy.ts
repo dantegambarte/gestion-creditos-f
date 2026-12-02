@@ -3,15 +3,16 @@
  * y los envíos a Caja General van en fila propia.
  *
  * El back descuenta del esperado los préstamos desembolsados y los envíos; el
- * desglose tiene que mostrarlos para que apertura + ingresos − egresos +
- * conversiones − envíos dé el "Esperado en caja del día".
+ * desglose tiene que mostrarlos para que apertura + cobros + ingresos manuales
+ * + fondeo − egresos + conversiones − envíos dé el "Esperado en caja del día".
+ * Los ingresos manuales van en fila propia, aparte de cobros y enganches (#183).
  */
 
 const SESSION_ID = 'cs-177';
 
 /**
- * Apertura 100.000 + ingresos 323.000 + fondeo 5.000 − egresos 421.200 − conversión 500
- * − envío 1.000 = 5.300 (fondeo: front #180).
+ * Apertura 100.000 + cobros 3.000 + ingresos manuales 320.000 + fondeo 5.000
+ * − egresos 421.200 − conversión 500 − envío 1.000 = 5.300 (fondeo: front #180).
  */
 const SNAPSHOT = {
   session_id: SESSION_ID,
@@ -132,10 +133,25 @@ describe('Caja — desglose del día con préstamos y envíos (front #177)', () 
       expectCell(row('drops'), 'cash', -1000);
       expectCell(row('opening'), 'cash', 100000);
       expectCell(row('fundings'), 'cash', 5000);
+      // #183: los ingresos manuales no se mezclan con los cobros.
+      cy.get(row('collections')).should('contain.text', 'Cobros y enganches');
+      expectCell(row('collections'), 'cash', 3000);
+      expectCell(row('collections'), 'transfer', 1500);
+      cy.get(row('manual-incomes')).should('contain.text', 'Ingresos manuales');
+      expectCell(row('manual-incomes'), 'cash', 320000);
+      expectCell(row('manual-incomes'), 'transfer', 0);
 
       // Las filas firmadas suman el esperado que muestra la pantalla, por medio.
       (['cash', 'transfer'] as const).forEach((cell) => {
-        const keys = ['opening', 'income', 'fundings', 'outflow', 'conversions', 'drops'];
+        const keys = [
+          'opening',
+          'collections',
+          'manual-incomes',
+          'fundings',
+          'outflow',
+          'conversions',
+          'drops',
+        ];
         let total = 0;
         keys.forEach((k) => readCell(row(k), cell).then((v) => (total += v)));
         cy.then(() => {

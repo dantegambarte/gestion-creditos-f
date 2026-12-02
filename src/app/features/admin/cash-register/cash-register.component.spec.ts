@@ -304,17 +304,58 @@ describe('CashRegisterComponent', () => {
 
     it('las filas del desglose suman el esperado del snapshot', () => {
       const opening = component.dailyOpening();
-      const income = component.dailyIncomeTotals();
+      const collections = component.dailyCollectionTotals();
+      const manual = component.dailyManualIncomes();
       const outflow = component.dailyOutflowTotals();
       const conv = component.dailyConversions();
       const drops = component.dailyDrops();
       const expected = component.dailyExpected();
-      expect(opening.cash + income.cash - outflow.cash + conv.cash - drops.cash).toBe(
-        expected.cash,
-      );
       expect(
-        opening.transfer + income.transfer - outflow.transfer + conv.transfer - drops.transfer,
+        opening.cash + collections.cash + manual.cash - outflow.cash + conv.cash - drops.cash,
+      ).toBe(expected.cash);
+      expect(
+        opening.transfer +
+          collections.transfer +
+          manual.transfer -
+          outflow.transfer +
+          conv.transfer -
+          drops.transfer,
       ).toBe(expected.transfer);
+    });
+
+    it('separa los ingresos manuales de los cobros y enganches (#183)', () => {
+      component.sessionSnapshot.set({
+        ...snapshotWith(),
+        collections: {
+          payments: { cash: 3000, transfer: 1500 },
+          down_payments: { cash: 200, transfer: 0 },
+          manual_incomes: { cash: 320000, transfer: 0 },
+        },
+      });
+      expect(component.dailyCollectionTotals()).toEqual({ cash: 3200, transfer: 1500 });
+      expect(component.dailyManualIncomes()).toEqual({ cash: 320000, transfer: 0 });
+    });
+
+    it('muestra los ingresos manuales en su propia fila del desglose (#183)', () => {
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      const cell = (row: string, method: 'cash' | 'transfer'): string =>
+        el
+          .querySelector(`[data-cy="${row}"] [data-cy="cash-breakdown-${method}"]`)
+          ?.textContent?.replace(/\s+/g, ' ')
+          .trim() ?? '';
+
+      expect(el.querySelector('[data-cy="cash-breakdown-collections"]')?.textContent).toContain(
+        'Cobros y enganches',
+      );
+      expect(cell('cash-breakdown-collections', 'cash')).toContain('3.000');
+      expect(cell('cash-breakdown-collections', 'cash')).not.toContain('323.000');
+      expect(el.querySelector('[data-cy="cash-breakdown-manual-incomes"]')?.textContent).toContain(
+        'Ingresos manuales',
+      );
+      expect(cell('cash-breakdown-manual-incomes', 'cash')).toContain('320.000');
+      expect(cell('cash-breakdown-mobile-manual-incomes', 'cash')).toContain('320.000');
+      expect(el.querySelector('[data-cy="cash-breakdown-income"]')).toBeNull();
     });
 
     it('sin snapshot, apertura y envíos quedan en 0', () => {
@@ -351,13 +392,15 @@ describe('CashRegisterComponent', () => {
 
     it('expone el fondeo aparte de los ingresos', () => {
       expect(component.dailyFundings()).toEqual({ cash: 40000, transfer: 0 });
-      expect(component.dailyIncomeTotals()).toEqual({ cash: 0, transfer: 800 });
+      expect(component.dailyManualIncomes()).toEqual({ cash: 0, transfer: 800 });
+      expect(component.dailyCollectionTotals()).toEqual({ cash: 0, transfer: 0 });
     });
 
     it('con fondeo, las filas del desglose suman el esperado', () => {
       const rows = [
         component.dailyOpening(),
-        component.dailyIncomeTotals(),
+        component.dailyCollectionTotals(),
+        component.dailyManualIncomes(),
         component.dailyFundings(),
       ];
       const minus = [component.dailyOutflowTotals(), component.dailyDrops()];

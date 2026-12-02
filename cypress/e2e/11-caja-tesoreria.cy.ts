@@ -28,14 +28,10 @@ function kpiValueText(label: string) {
 
 /**
  * Devuelve el valor en efectivo (texto) de una fila del "Desglose del Día"
- * (Ingresos del día / Egresos del día / Conversiones), columna Efectivo.
+ * (Cobros y enganches / Ingresos manuales / Egresos del día / Conversiones), columna Efectivo.
  */
 function desgloseCashText(rowLabel: string) {
-  return cy
-    .contains('tbody tr', rowLabel)
-    .find('td')
-    .eq(1)
-    .invoke('text');
+  return cy.contains('tbody tr', rowLabel).find('td').eq(1).invoke('text');
 }
 
 /** Fecha de hoy en formato YYYY-MM-DD usando hora local (evita el corrimiento UTC de toISOString). */
@@ -112,8 +108,7 @@ function seedGastoSueldo(token: string) {
     })
     .then((catsRes) => {
       const categoryId = catsRes.body?.data?.[0]?.id as string;
-      expect(categoryId, '[seed] category_id').to.be.a('string').and.not.be
-        .empty;
+      expect(categoryId, '[seed] category_id').to.be.a('string').and.not.be.empty;
 
       return cy.request({
         method: 'POST',
@@ -166,13 +161,9 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
     });
 
     // ── Setup UI ────────────────────────────────────────────────────────
-    cy.intercept('GET', '**/api/business-days/active').as(
-      'getActiveBusinessDay',
-    );
+    cy.intercept('GET', '**/api/business-days/active').as('getActiveBusinessDay');
     cy.intercept('GET', '**/api/cash-sessions/active').as('getActiveSession');
-    cy.intercept('GET', '**/api/cash-sessions/*/movements').as(
-      'getMovements',
-    );
+    cy.intercept('GET', '**/api/cash-sessions/*/movements').as('getMovements');
     cy.intercept('GET', '**/api/cash-sessions/*/snapshot').as('getSnapshot');
 
     cy.loginReal('ADMIN', '/admin/cash-register');
@@ -186,15 +177,11 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
   it('muestra la pantalla de Caja Fuerte sin estado de error', () => {
     cy.get('app-error-state').should('not.exist');
     cy.get('[data-cy="admin-cash-register-kpis"]').should('be.visible');
-    cy.get('[data-cy="admin-cash-register-history-title"]')
-      .scrollIntoView()
-      .should('be.visible');
+    cy.get('[data-cy="admin-cash-register-history-title"]').scrollIntoView().should('be.visible');
   });
 
   it('CASO 1 — Apertura de Caja: la jornada queda OPEN (sembrada por API)', () => {
-    cy.contains('span', 'OPEN', { timeout: 15000 })
-      .scrollIntoView()
-      .should('be.visible');
+    cy.contains('span', 'OPEN', { timeout: 15000 }).scrollIntoView().should('be.visible');
   });
 
   it('TEST 1 — Lectura Unificada: la Caja Fuerte muestra el gasto (EGRESO) y la venta (INGRESO) sembrados por API', () => {
@@ -209,30 +196,24 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
     ).should('contain.text', 'INGRESO');
   });
 
-  it('TEST 2 — Ingreso Manual (UI): registra un ingreso, suben los Ingresos y aparece badge INGRESO', () => {
-    cy.intercept('POST', '**/api/cash-sessions/*/manual-incomes').as(
-      'postManualIncome',
-    );
+  it('TEST 2 — Ingreso Manual (UI): registra un ingreso, suben los Ingresos manuales y aparece badge INGRESO', () => {
+    cy.intercept('POST', '**/api/cash-sessions/*/manual-incomes').as('postManualIncome');
 
-    desgloseCashText('Ingresos del día').then((before) => {
+    desgloseCashText('Ingresos manuales').then((before) => {
       const ingresosAntes = parseAmount(before);
 
       cy.contains('button', 'Ingreso Manual').click();
-      cy.contains('.p-dialog:visible h2', 'Ingreso Manual').should(
-        'be.visible',
-      );
+      cy.contains('.p-dialog:visible h2', 'Ingreso Manual').should('be.visible');
 
       cy.get('.p-dialog:visible #manual-income-amount').clear().type('5000');
-      cy.get('.p-dialog:visible #manual-income-description').type(
-        'Ingreso E2E - aporte de prueba',
-      );
+      cy.get('.p-dialog:visible #manual-income-description').type('Ingreso E2E - aporte de prueba');
       cy.contains('.p-dialog:visible button', 'Registrar ingreso').click();
 
       cy.wait('@postManualIncome').its('response.statusCode').should('eq', 201);
       cy.wait('@getMovements');
       cy.wait('@getActiveBusinessDay');
 
-      cy.contains('tbody tr', 'Ingresos del día')
+      cy.contains('tbody tr', 'Ingresos manuales')
         .find('td')
         .eq(1)
         .should(($el) => {
@@ -249,30 +230,20 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
   });
 
   it('TEST 2b — Ingreso Manual Mixto (UI): envía efectivo y transferencia al backend real', () => {
-    cy.intercept('POST', '**/api/cash-sessions/*/manual-incomes').as(
-      'postManualIncomeMixed',
-    );
+    cy.intercept('POST', '**/api/cash-sessions/*/manual-incomes').as('postManualIncomeMixed');
 
-    desgloseCashText('Ingresos del día').then((before) => {
+    desgloseCashText('Ingresos manuales').then((before) => {
       const ingresosAntes = parseAmount(before);
 
       cy.contains('button', 'Ingreso Manual').click();
-      cy.contains('.p-dialog:visible h2', 'Ingreso Manual').should(
-        'be.visible',
-      );
+      cy.contains('.p-dialog:visible h2', 'Ingreso Manual').should('be.visible');
 
       cy.get('.p-dialog:visible #manual-income-amount').clear().type('7000');
       cy.get('.p-dialog:visible #manual-income-method').click();
       cy.contains('.p-dropdown-item', 'Efectivo + transferencia').click();
-      cy.get('.p-dialog:visible #manual-income-cash-amount')
-        .clear()
-        .type('3000');
-      cy.get('.p-dialog:visible #manual-income-transfer-amount')
-        .clear()
-        .type('4000');
-      cy.get('.p-dialog:visible #manual-income-description').type(
-        'Ingreso E2E - mixto',
-      );
+      cy.get('.p-dialog:visible #manual-income-cash-amount').clear().type('3000');
+      cy.get('.p-dialog:visible #manual-income-transfer-amount').clear().type('4000');
+      cy.get('.p-dialog:visible #manual-income-description').type('Ingreso E2E - mixto');
       cy.get('.p-dialog:visible #manual-income-reference').type('MIX-E2E-001');
       cy.contains('.p-dialog:visible button', 'Registrar ingreso').click();
 
@@ -290,7 +261,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
       cy.wait('@getMovements');
       cy.wait('@getActiveBusinessDay');
 
-      cy.contains('tbody tr', 'Ingresos del día')
+      cy.contains('tbody tr', 'Ingresos manuales')
         .find('td')
         .eq(1)
         .should(($el) => {
@@ -307,9 +278,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
   });
 
   it('TEST 3 — Convertir Dinero: Efectivo → Transferencia, aparece badge CONVERSION y el Saldo Estimado se mantiene', () => {
-    cy.intercept('POST', '**/api/cash-sessions/conversions').as(
-      'postConversion',
-    );
+    cy.intercept('POST', '**/api/cash-sessions/conversions').as('postConversion');
 
     // Se compara el delta (la conversión no cambia el saldo estimado), no el
     // signo absoluto: el saldo depende de lo sembrado y del snapshot real.
@@ -326,15 +295,10 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
         const saldoAntes = parseAmount(before);
 
         cy.contains('button', 'Convertir Dinero').click();
-        cy.contains('.p-dialog:visible h2', 'Convertir Dinero').should(
-          'be.visible',
-        );
+        cy.contains('.p-dialog:visible h2', 'Convertir Dinero').should('be.visible');
 
         // Defaults: origen Efectivo (CASH) → destino Transferencia
-        cy.contains('.p-dialog:visible', 'Hacia').should(
-          'contain',
-          'Transferencia',
-        );
+        cy.contains('.p-dialog:visible', 'Hacia').should('contain', 'Transferencia');
 
         cy.get('.p-dialog:visible #conversion-amount').clear().type('100');
         cy.contains('.p-dialog:visible button', 'Convertir').click();
@@ -361,17 +325,12 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
   it('TEST 4 — Cierre de Jornada: cierra caja + jornada y deshabilita la botonera', () => {
     cy.intercept('GET', '**/api/cash-sessions/*/snapshot').as('getSnapshot');
     cy.intercept('POST', '**/api/cash-sessions/*/close').as('postCloseSession');
-    cy.intercept('POST', '**/api/business-days/*/close').as(
-      'postCloseBusinessDay',
-    );
+    cy.intercept('POST', '**/api/business-days/*/close').as('postCloseBusinessDay');
 
     cy.contains('button', 'Cierre de Jornada').click();
-    cy.contains('.p-dialog:visible h2', 'Cerrar caja operativa').should(
-      'be.visible',
-    );
+    cy.contains('.p-dialog:visible h2', 'Cerrar caja operativa').should('be.visible');
     cy.wait('@getSnapshot').then((interception) => {
-      const expectedCash =
-        interception.response?.body?.data?.expected?.cash ?? 0;
+      const expectedCash = interception.response?.body?.data?.expected?.cash ?? 0;
 
       cy.contains('.p-dialog:visible tr', 'Efectivo')
         .find('p-inputnumber input')
@@ -401,27 +360,20 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
       const gastosAntes = parseAmount(before);
 
       cy.contains('button', 'Registrar Gasto').click();
-      cy.contains('.p-dialog:visible h2', 'Registrar gasto').should(
-        'be.visible',
-      );
+      cy.contains('.p-dialog:visible h2', 'Registrar gasto').should('be.visible');
 
       // Origen del gasto: radio "Caja del día" / "Caja General", visible solo al crear
-      cy.contains('.p-dialog:visible label', 'Origen del gasto').should(
-        'be.visible',
-      );
+      cy.contains('.p-dialog:visible label', 'Origen del gasto').should('be.visible');
       cy.contains('.p-dialog:visible', 'Caja del día').should('be.visible');
       cy.contains('.p-dialog:visible', 'Caja General').should('be.visible');
 
       cy.get('.p-dialog:visible input[placeholder="0"]').clear().type('750');
 
-      cy.get(
-        '.p-dialog:visible input[placeholder="Descripción del gasto..."]',
-      ).type('Gasto E2E - insumos de oficina');
+      cy.get('.p-dialog:visible input[placeholder="Descripción del gasto..."]').type(
+        'Gasto E2E - insumos de oficina',
+      );
 
-      cy.contains('.p-dialog:visible label', 'Categoría')
-        .parent()
-        .find('.p-dropdown')
-        .click();
+      cy.contains('.p-dialog:visible label', 'Categoría').parent().find('.p-dropdown').click();
       cy.get('.p-dropdown-panel .p-dropdown-item')
         .not(':contains("Sin categoría")')
         .first()
@@ -463,9 +415,7 @@ describe('Admin — Caja Fuerte Central V4 — apertura de jornada (caja cerrada
     });
 
     // ── Setup UI ────────────────────────────────────────────────────────
-    cy.intercept('GET', '**/api/business-days/active').as(
-      'getActiveBusinessDay',
-    );
+    cy.intercept('GET', '**/api/business-days/active').as('getActiveBusinessDay');
     cy.intercept('GET', '**/api/cash-sessions/active').as('getActiveSession');
 
     cy.loginReal('ADMIN', '/admin/cash-register');
@@ -480,20 +430,13 @@ describe('Admin — Caja Fuerte Central V4 — apertura de jornada (caja cerrada
 
     cy.get('body').then(($body) => {
       if ($body.find('button:contains("Abrir Caja")').length > 0) {
-        cy.contains('button', 'Abrir Caja')
-          .scrollIntoView()
-          .should('be.visible')
-          .click();
+        cy.contains('button', 'Abrir Caja').scrollIntoView().should('be.visible').click();
 
-        cy.contains('.p-dialog:visible', 'Abrir caja operativa').should(
-          'be.visible',
-        );
+        cy.contains('.p-dialog:visible', 'Abrir caja operativa').should('be.visible');
         cy.get('.p-dialog:visible #opening-amount').clear().type('10000');
         cy.contains('.p-dialog:visible button', 'Abrir caja').click();
 
-        cy.wait('@postOpenSession')
-          .its('response.statusCode')
-          .should('eq', 201);
+        cy.wait('@postOpenSession').its('response.statusCode').should('eq', 201);
         cy.wait('@getActiveBusinessDay');
         cy.wait('@getActiveSession');
       }
@@ -504,10 +447,7 @@ describe('Admin — Caja Fuerte Central V4 — apertura de jornada (caja cerrada
   });
 
   it('los botones de Ingreso Manual, Registrar Gasto y Convertir Dinero quedan habilitados con la caja cerrada', () => {
-    cy.contains('button', 'Ingreso Manual')
-      .scrollIntoView()
-      .should('be.visible')
-      .and('be.enabled');
+    cy.contains('button', 'Ingreso Manual').scrollIntoView().should('be.visible').and('be.enabled');
     cy.contains('button', 'Registrar Gasto')
       .scrollIntoView()
       .should('be.visible')
@@ -527,9 +467,7 @@ describe('Admin — Caja Fuerte Central V4 — operaciones a Caja General con jo
     adminApiToken().then((token) => resetJornadaHoy(token));
 
     // ── Setup UI ────────────────────────────────────────────────────────
-    cy.intercept('GET', '**/api/business-days/active').as(
-      'getActiveBusinessDay',
-    );
+    cy.intercept('GET', '**/api/business-days/active').as('getActiveBusinessDay');
     cy.intercept('GET', '**/api/cash-sessions/active').as('getActiveSession');
     cy.intercept('GET', '**/api/cash-accounts').as('getCashAccounts');
     cy.intercept('GET', '**/api/cash-accounts/*/balance').as('getCashBalance');
@@ -544,33 +482,25 @@ describe('Admin — Caja Fuerte Central V4 — operaciones a Caja General con jo
   });
 
   it('Ingreso Manual a Caja General (UI): registra un ingreso sin caja abierta y crece el Saldo Total Empresa', () => {
-    cy.intercept('POST', '**/api/cash-accounts/*/movements').as(
-      'postManualIncomeCompany',
-    );
+    cy.intercept('POST', '**/api/cash-accounts/*/movements').as('postManualIncomeCompany');
 
     kpiValueText('Saldo Total Empresa').then((before) => {
       const saldoAntes = parseAmount(before);
 
       cy.contains('button', 'Ingreso Manual').click();
-      cy.contains('.p-dialog:visible h2', 'Ingreso Manual').should(
-        'be.visible',
-      );
+      cy.contains('.p-dialog:visible h2', 'Ingreso Manual').should('be.visible');
 
       // Sin caja activa: "Caja del día" no es una opción válida, queda deshabilitada.
       cy.get('.p-dialog:visible #mi_dest_DAILY').should('be.disabled');
       cy.get('.p-dialog:visible #mi_dest_COMPANY').should('not.be.disabled');
 
       cy.get('.p-dialog:visible #manual-income-amount').clear().type('1200');
-      cy.get('.p-dialog:visible #manual-income-description').type(
-        'Aporte de capital E2E',
-      );
+      cy.get('.p-dialog:visible #manual-income-description').type('Aporte de capital E2E');
       cy.contains('.p-dialog:visible button', 'Registrar ingreso').click();
 
       cy.wait('@postManualIncomeCompany').then((interception) => {
         expect(interception.response?.statusCode).to.be.oneOf([200, 201]);
-        expect(interception.request.body.movement_type).to.eq(
-          'MANUAL_INCOME',
-        );
+        expect(interception.request.body.movement_type).to.eq('MANUAL_INCOME');
         expect(interception.request.body.amount).to.eq(1200);
       });
 
@@ -591,23 +521,18 @@ describe('Admin — Caja Fuerte Central V4 — operaciones a Caja General con jo
       const saldoAntes = parseAmount(before);
 
       cy.contains('button', 'Registrar Gasto').click();
-      cy.contains('.p-dialog:visible h2', 'Registrar gasto').should(
-        'be.visible',
-      );
+      cy.contains('.p-dialog:visible h2', 'Registrar gasto').should('be.visible');
 
       // Sin caja activa: "Caja del día" no es una opción válida, queda deshabilitada.
       cy.get('.p-dialog:visible #src_DAILY').should('be.disabled');
       cy.get('.p-dialog:visible #src_COMPANY').should('not.be.disabled');
 
       cy.get('.p-dialog:visible input[placeholder="0"]').clear().type('300');
-      cy.get(
-        '.p-dialog:visible input[placeholder="Descripción del gasto..."]',
-      ).type('Gasto E2E a Caja General');
+      cy.get('.p-dialog:visible input[placeholder="Descripción del gasto..."]').type(
+        'Gasto E2E a Caja General',
+      );
 
-      cy.contains('.p-dialog:visible label', 'Categoría')
-        .parent()
-        .find('.p-dropdown')
-        .click();
+      cy.contains('.p-dialog:visible label', 'Categoría').parent().find('.p-dropdown').click();
       cy.get('.p-dropdown-panel .p-dropdown-item')
         .not(':contains("Sin categoría")')
         .first()
@@ -631,14 +556,10 @@ describe('Admin — Caja Fuerte Central V4 — operaciones a Caja General con jo
   });
 
   it('Convertir Dinero a Caja General (UI): ejecuta una conversión sin caja abierta', () => {
-    cy.intercept('POST', '**/api/cash-sessions/conversions').as(
-      'postConversionCompany',
-    );
+    cy.intercept('POST', '**/api/cash-sessions/conversions').as('postConversionCompany');
 
     cy.contains('button', 'Convertir Dinero').click();
-    cy.contains('.p-dialog:visible h2', 'Convertir Dinero').should(
-      'be.visible',
-    );
+    cy.contains('.p-dialog:visible h2', 'Convertir Dinero').should('be.visible');
 
     // Sin caja activa: "Caja del día" no es una opción válida, queda deshabilitada.
     cy.get('.p-dialog:visible #conv_src_DAILY').should('be.disabled');

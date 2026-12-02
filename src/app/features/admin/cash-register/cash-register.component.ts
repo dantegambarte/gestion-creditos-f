@@ -183,15 +183,25 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
     return snap ? snap.expected : { cash: 0, transfer: 0 };
   });
 
-  /** Total de cobros (pagos + enganches + ingresos manuales), separado por método. */
-  readonly dailyIncomeTotals = computed<{ cash: number; transfer: number }>(() => {
+  /** Cobros de cuotas + enganches de la jornada, separados por método. */
+  readonly dailyCollectionTotals = computed<{ cash: number; transfer: number }>(() => {
     const snap = this.sessionSnapshot();
     if (!snap) return { cash: 0, transfer: 0 };
     const c = snap.collections;
     return {
-      cash: c.payments.cash + c.down_payments.cash + c.manual_incomes.cash,
-      transfer: c.payments.transfer + c.down_payments.transfer + c.manual_incomes.transfer,
+      cash: c.payments.cash + c.down_payments.cash,
+      transfer: c.payments.transfer + c.down_payments.transfer,
     };
+  });
+
+  /**
+   * Ingresos manuales de la jornada, separados por método (#183). Van en fila
+   * propia: son capital que entra a la caja, no cobros a clientes (igual que
+   * "Ingresos" en Reportes > Cajas, back #182).
+   */
+  readonly dailyManualIncomes = computed<{ cash: number; transfer: number }>(() => {
+    const m = this.sessionSnapshot()?.collections.manual_incomes;
+    return { cash: m?.cash ?? 0, transfer: m?.transfer ?? 0 };
   });
 
   /**
