@@ -266,6 +266,180 @@ describe('CashRegisterComponent', () => {
     });
   });
 
+  describe('desglose del día (#177)', () => {
+    const snapshotWith = () => ({
+      session_id: 'sess-1',
+      status: 'OPEN' as const,
+      owner_user_id: 'u-1',
+      opened_at: '2026-06-15T00:00:00Z',
+      opening: { cash: 100000, transfer: 0 },
+      collections: {
+        payments: { cash: 3000, transfer: 1500 },
+        down_payments: { cash: 0, transfer: 0 },
+        manual_incomes: { cash: 320000, transfer: 0 },
+      },
+      outflows: {
+        expenses: { cash: 1200, transfer: 300 },
+        commissions: { cash: 0, transfer: 0 },
+        loans: { cash: 420000, transfer: 0 },
+      },
+      conversions: { cash_delta: -500, transfer_delta: 500 },
+      drops: { cash: 1000, transfer: 0, items: [] },
+      expected: { cash: 300, transfer: 1700 },
+    });
+
+    beforeEach(() => component.sessionSnapshot.set(snapshotWith()));
+
+    it('Egresos del día incluye los préstamos desembolsados', () => {
+      expect(component.dailyOutflowTotals()).toEqual({ cash: 421200, transfer: 300 });
+    });
+
+    it('expone los envíos a Caja General por separado', () => {
+      expect(component.dailyDrops()).toEqual({ cash: 1000, transfer: 0 });
+    });
+
+    it('expone la apertura de la caja', () => {
+      expect(component.dailyOpening()).toEqual({ cash: 100000, transfer: 0 });
+    });
+
+    /**
+     * Suma de las filas del desglose con el signo que muestra la pantalla
+     * (ingresos suman; egresos y envíos restan; conversiones van con su signo).
+     */
+    const signedRowsTotal = (m: 'cash' | 'transfer'): number =>
+      component.dailyOpening()[m] +
+      component.dailyCollectionTotals()[m] +
+      component.dailyManualIncomes()[m] +
+      component.dailyFundings()[m] -
+      component.dailyOutflowTotals()[m] +
+      component.dailyConversions()[m] -
+      component.dailyDrops()[m];
+
+    type Snap = ReturnType<typeof snapshotWith> & {
+      collections: { fundings?: { cash: number; transfer: number } };
+    };
+
+    // #187: en vez de comparar contra un `expected` calculado a mano, sube en 1
+    // cada rubro del snapshot y mira cuánto se mueve la suma de las filas. Así se
+    // prueba que ningún rubro queda fuera del desglose y que cada uno entra con el
+    // signo con que el back lo suma al esperado (cashSessions.calculations
+    // computeAvailableCash / computeExpectedTransfer; el fondeo va dentro de los
+    // ingresos manuales del back y el snapshot lo separa, #128).
+    type Method = 'cash' | 'transfer';
+    const bumps: Array<[string, (s: Snap, m: Method) => void, 1 | -1]> = [
+      ['apertura', (s, m) => (s.opening[m] += 1), 1],
+      ['cobros', (s, m) => (s.collections.payments[m] += 1), 1],
+      ['enganches', (s, m) => (s.collections.down_payments[m] += 1), 1],
+      ['ingresos manuales', (s, m) => (s.collections.manual_incomes[m] += 1), 1],
+      [
+        'fondeo desde Caja General',
+        (s, m) => (s.collections.fundings = { cash: 0, transfer: 0, [m]: 1 }),
+        1,
+      ],
+      ['gastos', (s, m) => (s.outflows.expenses[m] += 1), -1],
+      ['comisiones', (s, m) => (s.outflows.commissions[m] += 1), -1],
+      ['préstamos', (s, m) => (s.outflows.loans[m] += 1), -1],
+      [
+        'conversiones',
+        (s, m) => (s.conversions[m === 'cash' ? 'cash_delta' : 'transfer_delta'] += 1),
+        1,
+      ],
+      ['envíos a Caja General', (s, m) => (s.drops[m] += 1), -1],
+    ];
+
+    bumps.forEach(([label, bump, sign]) => {
+      (['cash', 'transfer'] as const).forEach((m) => {
+        it(`${label} (${m}): entra en el desglose y mueve la suma de las filas en ${sign > 0 ? '+' : ''}${sign}`, () => {
+          const other: Method = m === 'cash' ? 'transfer' : 'cash';
+          const before = { [m]: signedRowsTotal(m), [other]: signedRowsTotal(other) };
+          const snap: Snap = snapshotWith();
+          bump(snap, m);
+          component.sessionSnapshot.set(snap);
+          expect(signedRowsTotal(m) - before[m]).toBe(sign);
+          expect(signedRowsTotal(other)).toBe(before[other]);
+        });
+      });
+    });
+
+    it('separa los ingresos manuales de los cobros y enganches (#183)', () => {
+      component.sessionSnapshot.set({
+        ...snapshotWith(),
+        collections: {
+          payments: { cash: 3000, transfer: 1500 },
+          down_payments: { cash: 200, transfer: 0 },
+          manual_incomes: { cash: 320000, transfer: 0 },
+        },
+      });
+      expect(component.dailyCollectionTotals()).toEqual({ cash: 3200, transfer: 1500 });
+      expect(component.dailyManualIncomes()).toEqual({ cash: 320000, transfer: 0 });
+    });
+
+    it('muestra los ingresos manuales en su propia fila del desglose (#183)', () => {
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      const cell = (row: string, method: 'cash' | 'transfer'): string =>
+        el
+          .querySelector(`[data-cy="${row}"] [data-cy="cash-breakdown-${method}"]`)
+          ?.textContent?.replace(/\s+/g, ' ')
+          .trim() ?? '';
+
+      expect(el.querySelector('[data-cy="cash-breakdown-collections"]')?.textContent).toContain(
+        'Cobros y enganches',
+      );
+      expect(cell('cash-breakdown-collections', 'cash')).toContain('3.000');
+      expect(cell('cash-breakdown-collections', 'cash')).not.toContain('323.000');
+      expect(el.querySelector('[data-cy="cash-breakdown-manual-incomes"]')?.textContent).toContain(
+        'Ingresos manuales',
+      );
+      expect(cell('cash-breakdown-manual-incomes', 'cash')).toContain('320.000');
+      expect(cell('cash-breakdown-mobile-manual-incomes', 'cash')).toContain('320.000');
+      expect(el.querySelector('[data-cy="cash-breakdown-income"]')).toBeNull();
+    });
+
+    it('sin snapshot, apertura y envíos quedan en 0', () => {
+      component.sessionSnapshot.set(null);
+      expect(component.dailyOpening()).toEqual({ cash: 0, transfer: 0 });
+      expect(component.dailyDrops()).toEqual({ cash: 0, transfer: 0 });
+    });
+  });
+
+  describe('fondeo desde Caja General en el desglose (#180)', () => {
+    beforeEach(() =>
+      component.sessionSnapshot.set({
+        session_id: 'sess-1',
+        status: 'OPEN' as const,
+        owner_user_id: 'u-1',
+        opened_at: '2026-06-15T00:00:00Z',
+        opening: { cash: 0, transfer: 0 },
+        collections: {
+          payments: { cash: 0, transfer: 0 },
+          down_payments: { cash: 0, transfer: 0 },
+          manual_incomes: { cash: 0, transfer: 800 },
+          fundings: { cash: 40000, transfer: 0 },
+        },
+        outflows: {
+          expenses: { cash: 0, transfer: 0 },
+          commissions: { cash: 0, transfer: 0 },
+          loans: { cash: 30000, transfer: 0 },
+        },
+        conversions: { cash_delta: 0, transfer_delta: 0 },
+        drops: { cash: 0, transfer: 0, items: [] },
+        expected: { cash: 10000, transfer: 800 },
+      }),
+    );
+
+    it('expone el fondeo aparte de los ingresos', () => {
+      expect(component.dailyFundings()).toEqual({ cash: 40000, transfer: 0 });
+      expect(component.dailyManualIncomes()).toEqual({ cash: 0, transfer: 800 });
+      expect(component.dailyCollectionTotals()).toEqual({ cash: 0, transfer: 0 });
+    });
+
+    it('sin fondeo en el snapshot, la fila queda en 0', () => {
+      component.sessionSnapshot.set(null);
+      expect(component.dailyFundings()).toEqual({ cash: 0, transfer: 0 });
+    });
+  });
+
   describe('badge de jornada post-medianoche', () => {
     afterEach(() => jasmine.clock().uninstall());
 

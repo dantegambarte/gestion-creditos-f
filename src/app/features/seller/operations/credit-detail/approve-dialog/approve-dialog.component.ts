@@ -18,10 +18,18 @@ import { AuthServiceBase } from '../../../../../core/auth/auth-service.base';
 import { CreditDetail } from '../../../models/credit.model';
 import { CreditsService } from '../../credits.service';
 import { UsersService } from '../../../../admin/users/users.service';
+import { CashSessionFundingDialogComponent } from '../../../../admin/cash-register/cash-session-funding-dialog/cash-session-funding-dialog.component';
 
 @Component({
   selector: 'app-approve-dialog',
-  imports: [FormsModule, ButtonModule, DialogModule, DropdownModule, TooltipModule],
+  imports: [
+    FormsModule,
+    ButtonModule,
+    DialogModule,
+    DropdownModule,
+    TooltipModule,
+    CashSessionFundingDialogComponent,
+  ],
   templateUrl: './approve-dialog.component.html',
 })
 export class ApproveDialogComponent implements OnChanges {
@@ -43,6 +51,10 @@ export class ApproveDialogComponent implements OnChanges {
   selectedSellerId: string | null = null;
   processingSeller = false;
 
+  /** Mensaje del 409 INSUFFICIENT_CASH al aprobar un préstamo (back #128). */
+  insufficientCashMessage: string | null = null;
+  showFundingDialog = false;
+
   private readonly creditsSvc = inject(CreditsService);
   private readonly usersSvc = inject(UsersService);
   private readonly auth = inject(AuthServiceBase);
@@ -53,6 +65,7 @@ export class ApproveDialogComponent implements OnChanges {
     if (changes['visible']) {
       this.showChangeSeller = false;
       this.selectedSellerId = null;
+      this.insufficientCashMessage = null;
     }
   }
 
@@ -171,6 +184,12 @@ export class ApproveDialogComponent implements OnChanges {
       },
       error: (err: AppError) => {
         this.processing = false;
+        // Préstamo sin efectivo en la caja: se ofrece traer fondos de Caja
+        // General sin cerrar el diálogo, para confirmar de nuevo (back #128).
+        if (err.code === 'INSUFFICIENT_CASH') {
+          this.insufficientCashMessage = err.message ?? 'No alcanza el efectivo de la caja.';
+          return;
+        }
         this.msg.add({
           severity: err.status === 409 ? 'warn' : 'error',
           summary: err.status === 409 ? 'Advertencia' : 'Error',

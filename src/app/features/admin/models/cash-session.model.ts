@@ -58,7 +58,14 @@ export interface CashSession {
  * del snapshot (v2, métodos nuevos, etc.).
  */
 export interface CashSessionSummary {
+  /** Cobros de cuotas, sin enganches (back #190) ni ingresos manuales (back #182). */
   collections: number;
+  /** Enganches y cuotas adelantadas históricas, como "Enganches" en Movimientos de caja (back #190). */
+  down_payments?: number;
+  /** Ingresos manuales, sin el fondeo desde Caja General (back #182). */
+  manual_incomes?: number;
+  /** Fondeos desde Caja General: no son cobranzas ni capital nuevo (back #128, front #180). */
+  fundings?: number;
   expenses: number;
   /** Préstamos desembolsados y reintegros por cambio de plan desde la caja. */
   loans?: number;
@@ -109,6 +116,8 @@ export interface CashSessionSnapshot {
     payments: CashByMethod;
     down_payments: CashByMethod;
     manual_incomes: CashByMethod;
+    /** Fondeos desde Caja General (back #128). Snapshots viejos no lo traen. */
+    fundings?: CashByMethod;
   };
   outflows: {
     expenses: CashByMethod;
@@ -232,12 +241,17 @@ export interface CashSessionClosureSnapshot {
     payments: CashByMethod;
     down_payments: CashByMethod;
     manual_incomes: CashByMethod;
+    /** Fondeos desde Caja General (back #128). Snapshots viejos no lo traen. */
+    fundings?: CashByMethod;
   };
   outflows: {
     expenses: CashByMethod;
     commissions: CashByMethod;
-    /** Desembolso de préstamos (LOAN) entregados en efectivo desde esta caja (rama DAILY). */
-    loans: CashByMethod;
+    /**
+     * Desembolso de préstamos (LOAN) entregados en efectivo desde esta caja (rama DAILY).
+     * Los cierres migrados de la caja vieja (024/060) y los anteriores a back #135 no lo traen.
+     */
+    loans?: CashByMethod;
   };
   conversions: {
     cash_delta: number;

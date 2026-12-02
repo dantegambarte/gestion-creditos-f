@@ -272,9 +272,9 @@ export class ExpensesComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Recarga la lista tras eliminar un gasto.
+   * Recarga la lista tras anular un gasto.
    */
-  onExpenseDeleted(): void {
+  onExpenseCancelled(): void {
     this.load();
   }
 

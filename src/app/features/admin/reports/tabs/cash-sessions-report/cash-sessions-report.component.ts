@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FfBackTopFabComponent } from './../../../../../shared/components/back-top-fab/ff-back-top-fab.component';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -60,6 +60,12 @@ export class CashSessionsReportComponent implements OnInit, OnDestroy {
 
   readonly showSessionDialog = signal(false);
   readonly sessionDetail = signal<CashSessionDetail | null>(null);
+
+  /** Totales del cierre de la caja en detalle; null si la caja no tiene snapshot de cierre. */
+  readonly detailSummary = computed<CashSessionSummary | null>(() => {
+    const snapshot = this.sessionDetail()?.closure_snapshot;
+    return snapshot ? this.closureSummary(snapshot) : null;
+  });
   readonly loadingSession = signal(false);
   readonly sessionError = signal<AppError | null>(null);
 
@@ -276,23 +282,28 @@ export class CashSessionsReportComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Calcula los totales de cobros/gastos/drops/diferencia a partir del
-   * snapshot de cierre persistido, con el mismo shape que `CashSessionSummary`
-   * para reutilizar el bloque de tarjetas ya existente.
+   * Calcula los totales de cobros/ingresos/gastos/drops/diferencia a partir
+   * del snapshot de cierre persistido, con el mismo shape que `CashSessionSummary`
+   * para reutilizar el bloque de tarjetas ya existente. Los enganches (back #190),
+   * los ingresos manuales (back #182) y el fondeo desde Caja General van aparte
+   * de los cobros.
    */
   closureSummary(snapshot: CashSessionClosureSnapshot): CashSessionSummary {
-    const collections =
-      snapshot.collections.payments.cash +
-      snapshot.collections.payments.transfer +
-      snapshot.collections.down_payments.cash +
-      snapshot.collections.down_payments.transfer +
-      snapshot.collections.manual_incomes.cash +
-      snapshot.collections.manual_incomes.transfer;
+    const collections = snapshot.collections.payments.cash + snapshot.collections.payments.transfer;
+    const downPayments =
+      snapshot.collections.down_payments.cash + snapshot.collections.down_payments.transfer;
+    const manualIncomes =
+      snapshot.collections.manual_incomes.cash + snapshot.collections.manual_incomes.transfer;
+    const fundings =
+      (snapshot.collections.fundings?.cash ?? 0) + (snapshot.collections.fundings?.transfer ?? 0);
     const expenses = snapshot.outflows.expenses.cash + snapshot.outflows.expenses.transfer;
     const loans = (snapshot.outflows.loans?.cash ?? 0) + (snapshot.outflows.loans?.transfer ?? 0);
     const drops = snapshot.drops.cash + snapshot.drops.transfer;
     return {
       collections,
+      down_payments: downPayments,
+      manual_incomes: manualIncomes,
+      fundings,
       expenses,
       loans,
       drops,

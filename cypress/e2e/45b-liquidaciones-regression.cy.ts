@@ -106,11 +106,6 @@ const MOCK_COMMISSIONS_PENDING = {
   ],
 };
 
-const MOCK_CASH_OPEN = {
-  ok: true,
-  data: { isClosed: false, isOpen: true },
-};
-
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 /**
@@ -137,11 +132,6 @@ function setupBaseIntercepts(summarySecondCall = MOCK_SUMMARY_INITIAL): void {
     statusCode: 200,
     body: { ok: true, data: [MOCK_COLLECTOR_USER] },
   }).as('getUsers');
-
-  cy.intercept('GET', '**/api/cash-register/**', {
-    statusCode: 200,
-    body: MOCK_CASH_OPEN,
-  }).as('getCashRegister');
 }
 
 // ── LI-01 + LI-02: Sueldo Fijo ───────────────────────────────────────────────

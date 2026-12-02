@@ -32,6 +32,7 @@ import { CashStatus, CashStatusService } from '../cash-register/cash-status.serv
 import { ErrorStateComponent } from '../../../shared/states/error-state/error-state.component';
 import { FfBackTopFabComponent } from '../../../shared/components/back-top-fab/ff-back-top-fab.component';
 import { UsersService } from '../users/users.service';
+import { CashSessionFundingDialogComponent } from '../cash-register/cash-session-funding-dialog/cash-session-funding-dialog.component';
 
 @Component({
   selector: 'approvals',
@@ -56,6 +57,7 @@ import { UsersService } from '../users/users.service';
     MessageModule,
     FfBackTopFabComponent,
     ErrorStateComponent,
+    CashSessionFundingDialogComponent,
   ],
   providers: [{ provide: MessageService, useClass: DedupMessageService }],
   templateUrl: './approvals.component.html',
@@ -188,6 +190,15 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
     this.auth.patchCurrentUser({ pending_approvals_count: count });
   }
 
+  /** Mensaje del 409 INSUFFICIENT_CASH al aprobar un préstamo (back #128). */
+  insufficientCashMessage: string | null = null;
+  showFundingDialog = false;
+
+  /** Tras traer fondos, el admin puede volver a confirmar la aprobación. */
+  onFunded(): void {
+    this.insufficientCashMessage = null;
+  }
+
   /**
    * Abre el diálogo de aprobación para la fila seleccionada.
    * @param row
@@ -197,6 +208,7 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
     if (this.processingId) return;
     this.approvingRow = row;
     this.approvingDetail = null;
+    this.insufficientCashMessage = null;
     this.showChangeSeller = false;
     this.selectedSellerId = null;
     this.showApproveDialog = true;
@@ -281,9 +293,15 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
             life: 4000,
           });
         },
-        error: (err: { status?: number; message?: string }) => {
+        error: (err: { status?: number; message?: string; code?: string }) => {
           this.processingApprove = false;
           this.processingId = null;
+          // Préstamo sin efectivo en la caja: se ofrece traer fondos de Caja
+          // General sin cerrar el diálogo, para confirmar de nuevo (back #128).
+          if (err.code === 'INSUFFICIENT_CASH') {
+            this.insufficientCashMessage = err.message ?? 'No alcanza el efectivo de la caja.';
+            return;
+          }
           this.showRequestError(err, 'No se pudo aprobar. Intentá nuevamente.');
         },
       });

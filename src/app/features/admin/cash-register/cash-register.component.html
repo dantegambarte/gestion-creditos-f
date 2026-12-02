@@ -284,6 +284,7 @@
             <div class="grid grid-cols-1 gap-3 md:grid-cols-3" data-cy="admin-cash-register-kpis">
               @for (card of summaryCards(); track card.label) {
                 <div
+                  [attr.data-cy]="'admin-cash-register-kpi-' + card.kind"
                   class="relative overflow-hidden rounded-2xl border px-5 py-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition hover:-translate-y-0.5 hover:border-white/10"
                   [class]="
                     card.tone === 'danger'
@@ -344,7 +345,9 @@
                             : 'text-sky-200'
                     "
                   >
-                    {{ formatCurrency(card.value) }}
+                    <span data-cy="admin-cash-register-kpi-value">{{
+                      formatCurrency(card.value)
+                    }}</span>
                   </p>
                   <p class="mt-2 text-xs text-[var(--ff-text-muted)]">
                     {{ card.hint }}
@@ -463,46 +466,129 @@
               <tbody
                 class="divide-y divide-[var(--ff-border-subtle)] text-[var(--ff-text-secondary)]"
               >
-                <tr>
-                  <td class="px-5 py-3 font-semibold text-emerald-300">Ingresos del día</td>
-                  <td class="px-5 py-3 text-right font-mono text-emerald-300">
-                    {{ formatCurrency(dailyIncomeTotals().cash) }}
+                <tr data-cy="cash-breakdown-opening">
+                  <td class="px-5 py-3 font-semibold text-[var(--ff-text-primary)]">Apertura</td>
+                  <td
+                    class="px-5 py-3 text-right font-mono text-[var(--ff-text-primary)]"
+                    data-cy="cash-breakdown-cash"
+                  >
+                    {{ formatCurrency(dailyOpening().cash) }}
                   </td>
-                  <td class="px-5 py-3 text-right font-mono text-emerald-300">
-                    {{ formatCurrency(dailyIncomeTotals().transfer) }}
+                  <td
+                    class="px-5 py-3 text-right font-mono text-[var(--ff-text-primary)]"
+                    data-cy="cash-breakdown-transfer"
+                  >
+                    {{ formatCurrency(dailyOpening().transfer) }}
                   </td>
                 </tr>
-                <tr>
+                <tr data-cy="cash-breakdown-collections">
+                  <td class="px-5 py-3 font-semibold text-emerald-300">Cobros y enganches</td>
+                  <td
+                    class="px-5 py-3 text-right font-mono text-emerald-300"
+                    data-cy="cash-breakdown-cash"
+                  >
+                    {{ formatCurrency(dailyCollectionTotals().cash) }}
+                  </td>
+                  <td
+                    class="px-5 py-3 text-right font-mono text-emerald-300"
+                    data-cy="cash-breakdown-transfer"
+                  >
+                    {{ formatCurrency(dailyCollectionTotals().transfer) }}
+                  </td>
+                </tr>
+                <tr data-cy="cash-breakdown-manual-incomes">
+                  <td class="px-5 py-3 font-semibold text-emerald-300">Ingresos manuales</td>
+                  <td
+                    class="px-5 py-3 text-right font-mono text-emerald-300"
+                    data-cy="cash-breakdown-cash"
+                  >
+                    {{ formatCurrency(dailyManualIncomes().cash) }}
+                  </td>
+                  <td
+                    class="px-5 py-3 text-right font-mono text-emerald-300"
+                    data-cy="cash-breakdown-transfer"
+                  >
+                    {{ formatCurrency(dailyManualIncomes().transfer) }}
+                  </td>
+                </tr>
+                <tr data-cy="cash-breakdown-fundings">
+                  <td class="px-5 py-3 font-semibold text-sky-300">Fondeo desde Caja General</td>
+                  <td
+                    class="px-5 py-3 text-right font-mono text-sky-300"
+                    data-cy="cash-breakdown-cash"
+                  >
+                    {{ formatCurrency(dailyFundings().cash) }}
+                  </td>
+                  <td
+                    class="px-5 py-3 text-right font-mono text-sky-300"
+                    data-cy="cash-breakdown-transfer"
+                  >
+                    {{ formatCurrency(dailyFundings().transfer) }}
+                  </td>
+                </tr>
+                <tr data-cy="cash-breakdown-outflow">
                   <td class="px-5 py-3 font-semibold text-red-300">Egresos del día</td>
-                  <td class="px-5 py-3 text-right font-mono text-red-300">
-                    -{{ formatCurrency(dailyOutflowTotals().cash) }}
+                  <td
+                    class="px-5 py-3 text-right font-mono text-red-300"
+                    data-cy="cash-breakdown-cash"
+                  >
+                    {{ dailyOutflowTotals().cash > 0 ? '-' : ''
+                    }}{{ formatCurrency(dailyOutflowTotals().cash) }}
                   </td>
-                  <td class="px-5 py-3 text-right font-mono text-red-300">
-                    -{{ formatCurrency(dailyOutflowTotals().transfer) }}
+                  <td
+                    class="px-5 py-3 text-right font-mono text-red-300"
+                    data-cy="cash-breakdown-transfer"
+                  >
+                    {{ dailyOutflowTotals().transfer > 0 ? '-' : ''
+                    }}{{ formatCurrency(dailyOutflowTotals().transfer) }}
                   </td>
                 </tr>
-                <tr>
+                <tr data-cy="cash-breakdown-conversions">
                   <td class="px-5 py-3 font-semibold text-blue-300">Conversiones (delta)</td>
-                  <td class="px-5 py-3 text-right font-mono text-blue-300">
+                  <td
+                    class="px-5 py-3 text-right font-mono text-blue-300"
+                    data-cy="cash-breakdown-cash"
+                  >
                     {{ formatCurrency(dailyConversions().cash) }}
                   </td>
-                  <td class="px-5 py-3 text-right font-mono text-blue-300">
+                  <td
+                    class="px-5 py-3 text-right font-mono text-blue-300"
+                    data-cy="cash-breakdown-transfer"
+                  >
                     {{ formatCurrency(dailyConversions().transfer) }}
+                  </td>
+                </tr>
+                <tr data-cy="cash-breakdown-drops">
+                  <td class="px-5 py-3 font-semibold text-amber-300">Envíos a Caja General</td>
+                  <td
+                    class="px-5 py-3 text-right font-mono text-amber-300"
+                    data-cy="cash-breakdown-cash"
+                  >
+                    {{ dailyDrops().cash > 0 ? '-' : '' }}{{ formatCurrency(dailyDrops().cash) }}
+                  </td>
+                  <td
+                    class="px-5 py-3 text-right font-mono text-amber-300"
+                    data-cy="cash-breakdown-transfer"
+                  >
+                    {{ dailyDrops().transfer > 0 ? '-' : ''
+                    }}{{ formatCurrency(dailyDrops().transfer) }}
                   </td>
                 </tr>
               </tbody>
               <tfoot class="bg-[var(--ff-panel-raised)]">
-                <tr>
+                <tr data-cy="cash-breakdown-expected">
                   <td class="px-5 py-3 font-semibold text-[var(--ff-text-primary)]">
                     Esperado en caja del día
                   </td>
                   <td
                     class="px-5 py-3 text-right font-mono text-lg font-bold text-[var(--ff-text-primary)]"
+                    data-cy="cash-breakdown-cash"
                   >
                     {{ formatCurrency(dailyExpected().cash) }}
                   </td>
                   <td
                     class="px-5 py-3 text-right font-mono text-lg font-bold text-[var(--ff-text-primary)]"
+                    data-cy="cash-breakdown-transfer"
                   >
                     {{ formatCurrency(dailyExpected().transfer) }}
                   </td>
@@ -511,27 +597,118 @@
             </table>
           </div>
           <div class="space-y-3 px-4 py-4 md:hidden" data-cy="admin-cash-register-breakdown-mobile">
-            <article class="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4">
+            <article
+              class="rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel-raised)] p-4"
+              data-cy="cash-breakdown-mobile-opening"
+            >
               <div class="flex items-center justify-between gap-3">
-                <span class="text-sm font-semibold text-emerald-200">Ingresos del día</span>
+                <span class="text-sm font-semibold text-[var(--ff-text-primary)]">Apertura</span>
+                <i class="pi pi-lock-open text-[var(--ff-text-muted)]"></i>
+              </div>
+              <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div class="rounded-xl bg-[var(--ff-panel)] p-3">
+                  <span class="block text-xs text-[var(--ff-text-muted)]">Efectivo</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-[var(--ff-text-primary)]"
+                    data-cy="cash-breakdown-cash"
+                    >{{ formatCurrency(dailyOpening().cash) }}</span
+                  >
+                </div>
+                <div class="rounded-xl bg-[var(--ff-panel)] p-3">
+                  <span class="block text-xs text-[var(--ff-text-muted)]">Transferencia</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-[var(--ff-text-primary)]"
+                    data-cy="cash-breakdown-transfer"
+                    >{{ formatCurrency(dailyOpening().transfer) }}</span
+                  >
+                </div>
+              </div>
+            </article>
+            <article
+              class="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4"
+              data-cy="cash-breakdown-mobile-collections"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-sm font-semibold text-emerald-200">Cobros y enganches</span>
                 <i class="pi pi-arrow-down-left text-emerald-300"></i>
               </div>
               <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
                 <div class="rounded-xl bg-[var(--ff-panel)] p-3">
                   <span class="block text-xs text-[var(--ff-text-muted)]">Efectivo</span>
-                  <span class="mt-1 block font-mono font-bold text-emerald-300">{{
-                    formatCurrency(dailyIncomeTotals().cash)
-                  }}</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-emerald-300"
+                    data-cy="cash-breakdown-cash"
+                    >{{ formatCurrency(dailyCollectionTotals().cash) }}</span
+                  >
                 </div>
                 <div class="rounded-xl bg-[var(--ff-panel)] p-3">
                   <span class="block text-xs text-[var(--ff-text-muted)]">Transferencia</span>
-                  <span class="mt-1 block font-mono font-bold text-emerald-300">{{
-                    formatCurrency(dailyIncomeTotals().transfer)
-                  }}</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-emerald-300"
+                    data-cy="cash-breakdown-transfer"
+                    >{{ formatCurrency(dailyCollectionTotals().transfer) }}</span
+                  >
                 </div>
               </div>
             </article>
-            <article class="rounded-2xl border border-red-400/20 bg-red-500/10 p-4">
+            <article
+              class="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4"
+              data-cy="cash-breakdown-mobile-manual-incomes"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-sm font-semibold text-emerald-200">Ingresos manuales</span>
+                <i class="pi pi-plus-circle text-emerald-300"></i>
+              </div>
+              <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div class="rounded-xl bg-[var(--ff-panel)] p-3">
+                  <span class="block text-xs text-[var(--ff-text-muted)]">Efectivo</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-emerald-300"
+                    data-cy="cash-breakdown-cash"
+                    >{{ formatCurrency(dailyManualIncomes().cash) }}</span
+                  >
+                </div>
+                <div class="rounded-xl bg-[var(--ff-panel)] p-3">
+                  <span class="block text-xs text-[var(--ff-text-muted)]">Transferencia</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-emerald-300"
+                    data-cy="cash-breakdown-transfer"
+                    >{{ formatCurrency(dailyManualIncomes().transfer) }}</span
+                  >
+                </div>
+              </div>
+            </article>
+            <article
+              class="rounded-2xl border border-sky-400/20 bg-sky-500/10 p-4"
+              data-cy="cash-breakdown-mobile-fundings"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-sm font-semibold text-sky-200">Fondeo desde Caja General</span>
+                <i class="pi pi-building-columns text-sky-300"></i>
+              </div>
+              <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div class="rounded-xl bg-[var(--ff-panel)] p-3">
+                  <span class="block text-xs text-[var(--ff-text-muted)]">Efectivo</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-sky-300"
+                    data-cy="cash-breakdown-cash"
+                    >{{ formatCurrency(dailyFundings().cash) }}</span
+                  >
+                </div>
+                <div class="rounded-xl bg-[var(--ff-panel)] p-3">
+                  <span class="block text-xs text-[var(--ff-text-muted)]">Transferencia</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-sky-300"
+                    data-cy="cash-breakdown-transfer"
+                    >{{ formatCurrency(dailyFundings().transfer) }}</span
+                  >
+                </div>
+              </div>
+            </article>
+            <article
+              class="rounded-2xl border border-red-400/20 bg-red-500/10 p-4"
+              data-cy="cash-breakdown-mobile-outflow"
+            >
               <div class="flex items-center justify-between gap-3">
                 <span class="text-sm font-semibold text-red-200">Egresos del día</span>
                 <i class="pi pi-arrow-up-right text-red-300"></i>
@@ -539,19 +716,84 @@
               <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
                 <div class="rounded-xl bg-[var(--ff-panel)] p-3">
                   <span class="block text-xs text-[var(--ff-text-muted)]">Efectivo</span>
-                  <span class="mt-1 block font-mono font-bold text-red-300"
-                    >-{{ formatCurrency(dailyOutflowTotals().cash) }}</span
+                  <span
+                    class="mt-1 block font-mono font-bold text-red-300"
+                    data-cy="cash-breakdown-cash"
+                    >{{ dailyOutflowTotals().cash > 0 ? '-' : ''
+                    }}{{ formatCurrency(dailyOutflowTotals().cash) }}</span
                   >
                 </div>
                 <div class="rounded-xl bg-[var(--ff-panel)] p-3">
                   <span class="block text-xs text-[var(--ff-text-muted)]">Transferencia</span>
-                  <span class="mt-1 block font-mono font-bold text-red-300"
-                    >-{{ formatCurrency(dailyOutflowTotals().transfer) }}</span
+                  <span
+                    class="mt-1 block font-mono font-bold text-red-300"
+                    data-cy="cash-breakdown-transfer"
+                    >{{ dailyOutflowTotals().transfer > 0 ? '-' : ''
+                    }}{{ formatCurrency(dailyOutflowTotals().transfer) }}</span
                   >
                 </div>
               </div>
             </article>
-            <article class="rounded-2xl border border-blue-400/20 bg-blue-500/10 p-4">
+            <article
+              class="rounded-2xl border border-blue-400/20 bg-blue-500/5 p-4"
+              data-cy="cash-breakdown-mobile-conversions"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-sm font-semibold text-blue-200">Conversiones (delta)</span>
+                <i class="pi pi-arrow-right-arrow-left text-blue-300"></i>
+              </div>
+              <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div class="rounded-xl bg-[var(--ff-panel)] p-3">
+                  <span class="block text-xs text-[var(--ff-text-muted)]">Efectivo</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-blue-300"
+                    data-cy="cash-breakdown-cash"
+                    >{{ formatCurrency(dailyConversions().cash) }}</span
+                  >
+                </div>
+                <div class="rounded-xl bg-[var(--ff-panel)] p-3">
+                  <span class="block text-xs text-[var(--ff-text-muted)]">Transferencia</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-blue-300"
+                    data-cy="cash-breakdown-transfer"
+                    >{{ formatCurrency(dailyConversions().transfer) }}</span
+                  >
+                </div>
+              </div>
+            </article>
+            <article
+              class="rounded-2xl border border-amber-400/20 bg-amber-500/10 p-4"
+              data-cy="cash-breakdown-mobile-drops"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-sm font-semibold text-amber-200">Envíos a Caja General</span>
+                <i class="pi pi-send text-amber-300"></i>
+              </div>
+              <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div class="rounded-xl bg-[var(--ff-panel)] p-3">
+                  <span class="block text-xs text-[var(--ff-text-muted)]">Efectivo</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-amber-300"
+                    data-cy="cash-breakdown-cash"
+                    >{{ dailyDrops().cash > 0 ? '-' : ''
+                    }}{{ formatCurrency(dailyDrops().cash) }}</span
+                  >
+                </div>
+                <div class="rounded-xl bg-[var(--ff-panel)] p-3">
+                  <span class="block text-xs text-[var(--ff-text-muted)]">Transferencia</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-amber-300"
+                    data-cy="cash-breakdown-transfer"
+                    >{{ dailyDrops().transfer > 0 ? '-' : ''
+                    }}{{ formatCurrency(dailyDrops().transfer) }}</span
+                  >
+                </div>
+              </div>
+            </article>
+            <article
+              class="rounded-2xl border border-blue-400/20 bg-blue-500/10 p-4"
+              data-cy="cash-breakdown-mobile-expected"
+            >
               <div class="flex items-center justify-between gap-3">
                 <span class="text-sm font-semibold text-blue-200">Esperado en caja del día</span>
                 <i class="pi pi-wallet text-blue-300"></i>
@@ -559,15 +801,19 @@
               <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
                 <div class="rounded-xl bg-[var(--ff-panel)] p-3">
                   <span class="block text-xs text-[var(--ff-text-muted)]">Efectivo</span>
-                  <span class="mt-1 block font-mono font-bold text-[var(--ff-text-primary)]">{{
-                    formatCurrency(dailyExpected().cash)
-                  }}</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-[var(--ff-text-primary)]"
+                    data-cy="cash-breakdown-cash"
+                    >{{ formatCurrency(dailyExpected().cash) }}</span
+                  >
                 </div>
                 <div class="rounded-xl bg-[var(--ff-panel)] p-3">
                   <span class="block text-xs text-[var(--ff-text-muted)]">Transferencia</span>
-                  <span class="mt-1 block font-mono font-bold text-[var(--ff-text-primary)]">{{
-                    formatCurrency(dailyExpected().transfer)
-                  }}</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-[var(--ff-text-primary)]"
+                    data-cy="cash-breakdown-transfer"
+                    >{{ formatCurrency(dailyExpected().transfer) }}</span
+                  >
                 </div>
               </div>
             </article>
@@ -651,6 +897,18 @@
                 <i class="pi pi-sync text-xs text-sky-300"></i>
                 Convertir Dinero
               </button>
+              @if (activeSession(); as session) {
+                <button
+                  type="button"
+                  data-cy="admin-cash-register-funding-cta"
+                  class="col-span-2 inline-flex h-full min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-indigo-400/35 bg-indigo-500/10 px-3 text-center text-sm font-semibold text-indigo-100 transition hover:border-indigo-300/50 hover:bg-indigo-500/18 disabled:cursor-not-allowed disabled:opacity-45"
+                  [disabled]="operationsDisabled() || session.status !== 'OPEN'"
+                  (click)="showFundingDialog.set(true)"
+                >
+                  <i class="pi pi-download text-xs text-indigo-300"></i>
+                  Traer fondos de Caja General
+                </button>
+              }
             </div>
           </article>
 
@@ -1655,6 +1913,13 @@
   (visibleChange)="showOpenSessionDialog.set($event)"
   (openedSuccessfully)="onJornadaStateChanged()"
 ></app-cash-session-open-dialog>
+
+<app-cash-session-funding-dialog
+  [visible]="showFundingDialog()"
+  (visibleChange)="showFundingDialog.set($event)"
+  [sessionId]="activeSession()?.id ?? null"
+  (funded)="onJornadaStateChanged()"
+></app-cash-session-funding-dialog>
 
 <app-cash-session-close-dialog
   [visible]="showCloseSessionDialog()"
