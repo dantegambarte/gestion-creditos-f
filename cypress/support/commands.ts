@@ -867,6 +867,30 @@ Cypress.Commands.add('apiEnsureCashSessionOpen', (): Cypress.Chainable<unknown> 
 );
 
 /**
+ * Resetea la jornada de hoy con el endpoint de test y abre una caja nueva con
+ * la apertura indicada, con el token ADMIN. Para suites reales que necesitan
+ * una caja limpia: el snapshot arranca solo con la apertura.
+ * @param openingAmount - apertura en efectivo de la caja
+ * @returns id de la caja abierta
+ */
+Cypress.Commands.add(
+  'apiResetAndOpenCashSession',
+  (openingAmount: number): Cypress.Chainable<string> =>
+    cy.getAuthToken('ADMIN').then((token) =>
+      cy
+        .apiRequest('DELETE', '/test/business-days/today', null, token)
+        .then((resetRes) => {
+          expect(resetRes.status, 'reset jornada').to.eq(200);
+          return cy.apiRequest('POST', '/cash-sessions', { opening_amount: openingAmount }, token);
+        })
+        .then((openRes) => {
+          expect(openRes.status, `abrir caja — ${JSON.stringify(openRes.body)}`).to.eq(201);
+          return (openRes.body as { data: { id: string } }).data.id;
+        }),
+    ),
+);
+
+/**
  * Aprueba un crédito por id usando el token Admin. Abre caja operativa si no
  * hay una ya (LOAN y ventas con enganche/cuotas adelantadas la requieren).
  * Devuelve el crédito actualizado.
@@ -1230,6 +1254,8 @@ declare global {
       }): Chainable<Record<string, unknown>>;
       apiUnlockUser(userId: string): Chainable<unknown>;
       apiEnsureCashSessionOpen(): Chainable<unknown>;
+      /** Resetea la jornada de hoy y abre una caja con esa apertura; devuelve su id. */
+      apiResetAndOpenCashSession(openingAmount: number): Chainable<string>;
       apiSetSystemConfig(key: string, value: string): Chainable<string | null>;
       apiApproveCredit(creditId: string): Chainable<Record<string, unknown>>;
       apiRejectCreditIfPending(creditId: string): Chainable<number>;

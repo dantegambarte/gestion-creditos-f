@@ -9,13 +9,15 @@
  * Fix: columna register_date DATE seteada vía getActiveJornadaDate() al momento de
  *   crear el registro. Todas las queries de caja filtran por register_date en lugar
  *   de created_at::date. Desde back #150 el gasto se imputa a la caja activa de la
- *   jornada y se lee del snapshot V4 (`/cash-sessions/:id/snapshot`); el pre-cierre
- *   y el dashboard legacy (`/cash-register/*`) ya no existen.
+ *   jornada y se lee del snapshot V4 (`/cash-sessions/:id/snapshot`).
  *
  * Cobertura:
- *   - CA-05 real backend: gasto creado aparece en el snapshot de la caja de la jornada activa
- *   - CA-04 mock: dashboard muestra enganches de jornada anterior (post-medianoche simulado)
- *   - CA-04 + CA-05 mock: pre-cierre muestra enganches y gastos de jornada anterior
+ *   - CA-05 real backend: el gasto creado entra una sola vez en la caja de la jornada
+ *     activa (snapshot y movimientos), y el snapshot desagrega gastos y enganches por medio.
+ *   - CA-04 mock: la pantalla Caja carga con enganches de una jornada anterior
+ *     (post-medianoche simulado).
+ *   - CA-04 + CA-05 mock: el cierre de caja de una jornada anterior muestra el esperado
+ *     con enganches y gastos.
  */
 
 // ── Helpers de fecha ──────────────────────────────────────────────────────────
@@ -100,7 +102,14 @@ interface SessionSnapshotApi {
   collections: { down_payments: { cash: number; transfer: number } };
 }
 
-/** Snapshot V4 de la caja: lo que antes devolvía el pre-cierre legacy. */
+/** Fila de GET /cash-sessions/:id/movements (campos que usa esta suite). */
+interface SessionMovementApi {
+  id: string;
+  tipo: string;
+  monto: number;
+}
+
+/** Snapshot V4 de la caja de la jornada. */
 function getSnapshot(sessionId: string, token: string): Cypress.Chainable<SessionSnapshotApi> {
   return cy.apiRequest('GET', `/cash-sessions/${sessionId}/snapshot`, null, token).then((res) => {
     expect(res.status, 'snapshot de la caja').to.eq(200);
@@ -108,21 +117,21 @@ function getSnapshot(sessionId: string, token: string): Cypress.Chainable<Sessio
   });
 }
 
-/** Resetea la jornada de hoy y abre la caja; devuelve su id. */
-function resetAndOpenSession(token: string, openingAmount: number): Cypress.Chainable<string> {
-  return cy
-    .apiRequest('DELETE', '/test/business-days/today', null, token)
-    .then((resetRes) => {
-      expect(resetRes.status, 'reset jornada').to.eq(200);
-      return cy.apiRequest('POST', '/cash-sessions', { opening_amount: openingAmount }, token);
-    })
-    .then((openRes) => {
-      expect(openRes.status, 'abrir caja').to.eq(201);
-      return (openRes.body as ApiData<{ id: string }>).data.id;
-    });
+/** Movimientos de la caja (cobros, gastos, ingresos, conversiones). */
+function getMovements(sessionId: string, token: string): Cypress.Chainable<SessionMovementApi[]> {
+  return cy.apiRequest('GET', `/cash-sessions/${sessionId}/movements`, null, token).then((res) => {
+    expect(res.status, 'movimientos de la caja').to.eq(200);
+    return (res.body as ApiData<SessionMovementApi[]>).data;
+  });
 }
 
-describe('CA-05 real — gasto creado hoy queda en la jornada activa (register_date)', () => {
+/** Verifica que un bloque del snapshot traiga efectivo y transferencia numéricos. */
+function expectByMethod(block: { cash: number; transfer: number }, label: string): void {
+  expect(block, label).to.have.property('cash').that.is.a('number');
+  expect(block, label).to.have.property('transfer').that.is.a('number');
+}
+
+describe('CA-05 real — gasto creado hoy queda en la caja de la jornada activa (register_date)', () => {
   const GASTO_AMOUNT = 1337;
   let createdExpenseId: string | null = null;
 
@@ -130,11 +139,11 @@ describe('CA-05 real — gasto creado hoy queda en la jornada activa (register_d
     if (!Cypress.env('realAuthEnabled')) this.skip();
   });
 
-  it('CA-05 — gasto POST retorna 201 y el snapshot de la caja refleja el egreso', function () {
+  it('CA-05 — gasto POST retorna 201 y entra una sola vez en el snapshot y en los movimientos de la caja', function () {
     cy.getAuthToken('ADMIN').then((token) => {
       // opening_amount > GASTO_AMOUNT para que el gasto en efectivo nunca
       // dispare el chequeo de efectivo disponible (409 INSUFFICIENT_CASH).
-      resetAndOpenSession(token, GASTO_AMOUNT * 10).then((sessionId) => {
+      cy.apiResetAndOpenCashSession(GASTO_AMOUNT * 10).then((sessionId) => {
         // category_id es requerido en el validador.
         cy.apiRequest('GET', '/expense-categories', null, token).then((catRes) => {
           expect(catRes.status).to.eq(200);
@@ -145,6 +154,14 @@ describe('CA-05 real — gasto creado hoy queda en la jornada activa (register_d
           }
 
           getSnapshot(sessionId, token).then((before) => {
+            // Estructura del snapshot: gastos y enganches por medio, como números.
+            // Va acá y no en un test aparte para no resetear otra jornada.
+            expectByMethod(before.outflows.expenses, 'outflows.expenses');
+            expectByMethod(before.collections.down_payments, 'collections.down_payments');
+            // Caja recién abierta: sin gastos ni enganches todavía.
+            expect(before.outflows.expenses).to.deep.equal({ cash: 0, transfer: 0 });
+            expect(before.collections.down_payments).to.deep.equal({ cash: 0, transfer: 0 });
+
             cy.apiRequest(
               'POST',
               '/expenses',
@@ -168,6 +185,14 @@ describe('CA-05 real — gasto creado hoy queda en la jornada activa (register_d
                   'gastos en efectivo de la caja deben incluir el nuevo gasto',
                 ).to.be.closeTo(before.outflows.expenses.cash + GASTO_AMOUNT, 0.005);
               });
+
+              // Cantidad: el gasto aparece una sola vez en los movimientos de la caja,
+              // y es el único egreso de una caja recién abierta.
+              getMovements(sessionId, token).then((movements) => {
+                const egresos = movements.filter((m) => m.tipo === 'EGRESO');
+                expect(egresos, 'egresos de la caja').to.have.length(1);
+                expect(egresos[0]).to.include({ id: createdExpenseId, monto: GASTO_AMOUNT });
+              });
             });
           });
         });
@@ -176,51 +201,27 @@ describe('CA-05 real — gasto creado hoy queda en la jornada activa (register_d
   });
 
   afterEach(() => {
-    // Limpieza: anular el gasto (back #172) o, si ese endpoint todavía no
-    // existe en este back, borrarlo. 409 = la caja ya cerró; también válido.
+    // Limpieza: anular el gasto (baja lógica, back #172). 409 = la caja ya
+    // cerró o el arqueo está declarado; el gasto queda, pero no es un error del
+    // test. Un 404 sí falla: el gasto que se acaba de crear tiene que existir.
     if (!createdExpenseId) return;
     const id = createdExpenseId;
     createdExpenseId = null;
     cy.getAuthToken('ADMIN').then((token) => {
       cy.apiRequest('POST', `/expenses/${id}/cancel`, { reason: 'Limpieza E2E CA-05' }, token).then(
         (res) => {
-          if (res.status !== 404) {
-            expect([200, 409], `cleanup expense ${id}`).to.include(res.status);
-            return;
-          }
-          cy.apiRequest('DELETE', `/expenses/${id}`, null, token).then((del) => {
-            expect([200, 409], `cleanup expense ${id}`).to.include(del.status);
-          });
+          expect([200, 409], `cleanup expense ${id} — ${JSON.stringify(res.body)}`).to.include(
+            res.status,
+          );
         },
       );
     });
   });
 });
 
-// ── CA-05 real — estructura del snapshot ──────────────────────────────────────
+// ── CA-04 mock — pantalla Caja con enganches de jornada anterior ──────────────
 
-describe('CA-05 real — el snapshot de la caja desagrega gastos y enganches por medio', () => {
-  beforeEach(function () {
-    if (!Cypress.env('realAuthEnabled')) this.skip();
-  });
-
-  it('CA-05 — snapshot retorna gastos y enganches en efectivo y transferencia como números', () => {
-    cy.getAuthToken('ADMIN').then((token) => {
-      resetAndOpenSession(token, 0).then((sessionId) => {
-        getSnapshot(sessionId, token).then((snapshot) => {
-          for (const block of [snapshot.outflows.expenses, snapshot.collections.down_payments]) {
-            expect(block).to.have.property('cash').that.is.a('number');
-            expect(block).to.have.property('transfer').that.is.a('number');
-          }
-        });
-      });
-    });
-  });
-});
-
-// ── CA-04 mock — dashboard con enganches de jornada anterior ──────────────────
-
-describe('CA-04 mock — dashboard muestra enganches de jornada anterior a hoy', () => {
+describe('CA-04 mock — la pantalla Caja muestra la jornada anterior con enganches', () => {
   beforeEach(() => {
     cy.intercept('GET', '**/api/business-days/active', {
       statusCode: 200,
@@ -248,23 +249,23 @@ describe('CA-04 mock — dashboard muestra enganches de jornada anterior a hoy',
     cy.wait('@getActiveSession');
   });
 
-  it('CA-04 — el dashboard carga sin error cuando down_payments_total > 0 para jornada anterior', () => {
+  it('CA-04 — la pantalla Caja carga sin error con enganches en una jornada anterior', () => {
     cy.get('app-error-state').should('not.exist');
     cy.get('[data-cy="admin-cash-register-kpis"]').should('be.visible');
   });
 
-  it('CA-04 — el badge de jornada anterior está visible junto con los enganches en el dashboard', () => {
+  it('CA-04 — el badge de jornada anterior está visible junto con los KPIs de la caja', () => {
     // La jornada activa es AYER → debe mostrarse el badge
     const [y, m, d] = YESTERDAY.split('-');
     cy.contains(`${d}/${m}/${y}`).should('be.visible');
-    // Los KPIs del dashboard se renderizan (no 0 ni error)
+    // Los KPIs de la caja se renderizan (no 0 ni error)
     cy.get('[data-cy="admin-cash-register-kpis"]').should('be.visible');
   });
 });
 
-// ── CA-04 + CA-05 mock — pre-cierre muestra enganches y gastos de jornada anterior ─
+// ── CA-04 + CA-05 mock — cierre de caja de jornada anterior con enganches y gastos ─
 
-describe('CA-04 + CA-05 mock — pre-cierre de jornada anterior muestra enganches y gastos', () => {
+describe('CA-04 + CA-05 mock — el cierre de caja de una jornada anterior muestra enganches y gastos', () => {
   beforeEach(() => {
     cy.intercept('GET', '**/api/business-days/active', {
       statusCode: 200,
@@ -291,7 +292,7 @@ describe('CA-04 + CA-05 mock — pre-cierre de jornada anterior muestra enganche
     cy.wait('@getActiveBusinessDay');
     cy.wait('@getActiveSession');
 
-    // Abrir el cierre V4 de caja operativa, reemplazo del pre-cierre legacy.
+    // Abrir el cierre de la caja operativa.
     cy.get('[data-cy="admin-cash-register-close-day-cta"]').scrollIntoView().click();
     cy.wait('@getSessionSnapshot');
     cy.contains('Cerrar caja operativa', { timeout: 10000 }).should('be.visible');
@@ -324,7 +325,7 @@ describe('CA-04 + CA-05 mock — pre-cierre de jornada anterior muestra enganche
     cy.get('.p-dialog:visible').contains('Diferencia').should('be.visible');
   });
 
-  it('CA-04 + CA-05 — la jornada del pre-cierre corresponde al día anterior (no hoy)', () => {
+  it('CA-04 + CA-05 — la jornada del cierre corresponde al día anterior (no hoy)', () => {
     const [y, m, d] = YESTERDAY.split('-');
     const formatted = `${d}/${m}/${y}`;
     // La fecha de jornada aparece en el badge fuera del close-section
