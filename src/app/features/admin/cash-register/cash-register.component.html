@@ -481,19 +481,34 @@
                     {{ formatCurrency(dailyOpening().transfer) }}
                   </td>
                 </tr>
-                <tr data-cy="cash-breakdown-income">
-                  <td class="px-5 py-3 font-semibold text-emerald-300">Ingresos del día</td>
+                <tr data-cy="cash-breakdown-collections">
+                  <td class="px-5 py-3 font-semibold text-emerald-300">Cobros y enganches</td>
                   <td
                     class="px-5 py-3 text-right font-mono text-emerald-300"
                     data-cy="cash-breakdown-cash"
                   >
-                    {{ formatCurrency(dailyIncomeTotals().cash) }}
+                    {{ formatCurrency(dailyCollectionTotals().cash) }}
                   </td>
                   <td
                     class="px-5 py-3 text-right font-mono text-emerald-300"
                     data-cy="cash-breakdown-transfer"
                   >
-                    {{ formatCurrency(dailyIncomeTotals().transfer) }}
+                    {{ formatCurrency(dailyCollectionTotals().transfer) }}
+                  </td>
+                </tr>
+                <tr data-cy="cash-breakdown-manual-incomes">
+                  <td class="px-5 py-3 font-semibold text-emerald-300">Ingresos manuales</td>
+                  <td
+                    class="px-5 py-3 text-right font-mono text-emerald-300"
+                    data-cy="cash-breakdown-cash"
+                  >
+                    {{ formatCurrency(dailyManualIncomes().cash) }}
+                  </td>
+                  <td
+                    class="px-5 py-3 text-right font-mono text-emerald-300"
+                    data-cy="cash-breakdown-transfer"
+                  >
+                    {{ formatCurrency(dailyManualIncomes().transfer) }}
                   </td>
                 </tr>
                 <tr data-cy="cash-breakdown-fundings">
@@ -611,10 +626,10 @@
             </article>
             <article
               class="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4"
-              data-cy="cash-breakdown-mobile-income"
+              data-cy="cash-breakdown-mobile-collections"
             >
               <div class="flex items-center justify-between gap-3">
-                <span class="text-sm font-semibold text-emerald-200">Ingresos del día</span>
+                <span class="text-sm font-semibold text-emerald-200">Cobros y enganches</span>
                 <i class="pi pi-arrow-down-left text-emerald-300"></i>
               </div>
               <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
@@ -623,7 +638,7 @@
                   <span
                     class="mt-1 block font-mono font-bold text-emerald-300"
                     data-cy="cash-breakdown-cash"
-                    >{{ formatCurrency(dailyIncomeTotals().cash) }}</span
+                    >{{ formatCurrency(dailyCollectionTotals().cash) }}</span
                   >
                 </div>
                 <div class="rounded-xl bg-[var(--ff-panel)] p-3">
@@ -631,7 +646,34 @@
                   <span
                     class="mt-1 block font-mono font-bold text-emerald-300"
                     data-cy="cash-breakdown-transfer"
-                    >{{ formatCurrency(dailyIncomeTotals().transfer) }}</span
+                    >{{ formatCurrency(dailyCollectionTotals().transfer) }}</span
+                  >
+                </div>
+              </div>
+            </article>
+            <article
+              class="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4"
+              data-cy="cash-breakdown-mobile-manual-incomes"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-sm font-semibold text-emerald-200">Ingresos manuales</span>
+                <i class="pi pi-plus-circle text-emerald-300"></i>
+              </div>
+              <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div class="rounded-xl bg-[var(--ff-panel)] p-3">
+                  <span class="block text-xs text-[var(--ff-text-muted)]">Efectivo</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-emerald-300"
+                    data-cy="cash-breakdown-cash"
+                    >{{ formatCurrency(dailyManualIncomes().cash) }}</span
+                  >
+                </div>
+                <div class="rounded-xl bg-[var(--ff-panel)] p-3">
+                  <span class="block text-xs text-[var(--ff-text-muted)]">Transferencia</span>
+                  <span
+                    class="mt-1 block font-mono font-bold text-emerald-300"
+                    data-cy="cash-breakdown-transfer"
+                    >{{ formatCurrency(dailyManualIncomes().transfer) }}</span
                   >
                 </div>
               </div>
