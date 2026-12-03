@@ -290,3 +290,13 @@ export const environment = {
   portalTokenKey: 'sgcf_portal_token',
 };
 ```
+
+### Build de producción (VPS productcred)
+
+`environment.ts` está versionado y apunta a `localhost`. El VPS de productcred compila con su propia configuración, que reemplaza ese archivo por `environment.productcred.ts` (`https://api.productcred.com.ar/api`):
+
+```bash
+pnpm run build:productcred
+```
+
+No editar `environment.ts` en el servidor: el próximo `git checkout` lo pisa sin avisar y el login apunta a `localhost`.
