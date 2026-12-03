@@ -6,6 +6,7 @@
     "start": "ng serve",
     "start:e2e": "ng serve --host 0.0.0.0",
     "build": "ng build",
+    "build:productcred": "ng build --configuration production,productcred",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "serve:ssr:gestion-creditos-f": "node dist/gestion-creditos-f/server/server.mjs",

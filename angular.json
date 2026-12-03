@@ -77,6 +77,14 @@
                   "with": "src/environments/environment.development.ts"
                 }
               ]
+            },
+            "productcred": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.productcred.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
