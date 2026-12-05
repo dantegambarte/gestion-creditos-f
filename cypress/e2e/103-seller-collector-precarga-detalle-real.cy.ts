@@ -132,6 +132,28 @@ function openDetail(creditId: string): void {
   cy.get('app-error-state').should('not.exist');
 }
 
+/**
+ * Schedule items (table rows on desktop, cards on mobile) for the current layout.
+ * @returns {string} selector of the schedule items
+ */
+function scheduleItem(): string {
+  return currentWidth < 768
+    ? '[data-cy="credit-schedule-mobile-card"]'
+    : '[data-cy="credit-schedule-table"] tbody tr';
+}
+
+/**
+ * Approves a pre-load as the admin through the real API.
+ * @param {string} paymentId - pre-load to approve
+ */
+function approvePayment(paymentId: string): void {
+  cy.getAuthToken('ADMIN').then((token) => {
+    cy.apiRequest('PATCH', `/payments/${paymentId}/approve`, {}, token)
+      .its('status')
+      .should('eq', 200);
+  });
+}
+
 /** Opens the pre-load dialog on the first collectable installment. */
 function openPreloadDialog(): void {
   cy.get(preloadBtn(), { timeout: 15000 }).first().scrollIntoView().click();
@@ -310,6 +332,39 @@ VIEWPORTS.forEach(([label, width, height]) => {
         confirm();
         cy.wait('@createPayment').its('response.statusCode').should('be.oneOf', [200, 201]);
         creditPayments(installments).then((p) => expect(p).to.have.length(2));
+      });
+    });
+
+    it('marks the pre-loaded installment until the admin approves it', () => {
+      createActiveCredit().then(({ creditId, installments }) => {
+        openDetail(creditId);
+        cy.intercept('POST', '**/api/payments').as('createPayment');
+
+        openPreloadDialog();
+        typeCash(installments[0].amount_due);
+        confirm();
+        cy.wait('@createPayment').its('response.statusCode').should('be.oneOf', [200, 201]);
+        cy.wait('@creditDetail');
+
+        cy.get(scheduleItem())
+          .first()
+          .should('have.class', 'inst-precarga')
+          .find('[data-cy="installment-pending-precarga"]')
+          .should('contain.text', 'Precarga');
+        // Fully covered by the pre-load: it can no longer be collected.
+        cy.get(scheduleItem())
+          .first()
+          .find('[data-cy="installment-preload-payment"]')
+          .should('not.exist');
+        cy.get(scheduleItem()).eq(1).should('not.have.class', 'inst-precarga');
+
+        creditPayments(installments).then((payments) => {
+          approvePayment(String(payments[0]['id']));
+        });
+        cy.reload();
+        cy.wait('@creditDetail');
+        cy.get(scheduleItem()).first().should('not.have.class', 'inst-precarga');
+        cy.get('[data-cy="installment-pending-precarga"]').should('not.exist');
       });
     });
 

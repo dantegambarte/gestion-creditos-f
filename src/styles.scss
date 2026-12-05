@@ -2253,6 +2253,12 @@ table.ff-table {
     color: var(--ff-text-muted);
     background: rgba(74, 82, 120, 0.2);
   }
+
+  // Cuota con un cobro precargado que espera aprobación (#195).
+  &--precarga {
+    color: var(--ff-accent);
+    background: var(--ff-accent-soft);
+  }
 }
 
 // ─── Role chips (users-list) ─────────────────────────────────────────────────
@@ -2601,6 +2607,22 @@ table.ff-table {
 
 .inst-paid > td {
   opacity: 0.55;
+}
+
+// Cuota con precarga de cobro pendiente de aprobación (#195): se distingue hasta
+// que el admin la aprueba (queda pagada) o la rechaza. Va después de
+// .inst-overdue para que su borde prevalezca.
+.inst-precarga > td {
+  background: var(--ff-accent-soft) !important;
+}
+
+.inst-precarga > td:first-child {
+  border-left: 2px solid var(--ff-accent) !important;
+}
+
+article.inst-precarga {
+  border-color: var(--ff-accent) !important;
+  background: var(--ff-accent-soft);
 }
 
 // ─── delinquency — fila crítica (>30 días) ───────────────────────────────────

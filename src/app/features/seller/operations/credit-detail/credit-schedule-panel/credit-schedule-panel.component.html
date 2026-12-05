@@ -228,6 +228,7 @@
               class="cursor-pointer"
               [class.inst-overdue]="inst.status === 'OVERDUE'"
               [class.inst-paid]="inst.status === 'PAID'"
+              [class.inst-precarga]="hasPendingPrecarga(inst)"
               [style.background]="selectedInstallment?.id === inst.id ? 'rgba(79,110,247,0.1)' : ''"
               (click)="selectInstallment(inst)"
             >
@@ -289,6 +290,15 @@
                       ></i>
                     }
                   </div>
+                  @if (hasPendingPrecarga(inst)) {
+                    <span
+                      class="ff-badge ff-badge--precarga"
+                      data-cy="installment-pending-precarga"
+                      pTooltip="Cobro precargado: espera la aprobación del admin."
+                      tooltipPosition="top"
+                      >Precarga {{ inst.pendingPrecargaAmount | currencyArs: 0 }}</span
+                    >
+                  }
                   @if (inst.status === 'PAID' && inst.paidAt) {
                     <span class="ff-mono text-[11px] text-[var(--ff-text-muted)]">
                       {{ inst.paidAt | date: 'dd/MM/yyyy' }}
@@ -390,6 +400,7 @@
             <article
               class="rounded-2xl border p-4"
               style="border-color: var(--ff-border)"
+              [class.inst-precarga]="hasPendingPrecarga(inst)"
               [style.background]="selectedInstallment?.id === inst.id ? 'rgba(79,110,247,0.1)' : ''"
               data-cy="credit-schedule-mobile-card"
               (click)="selectInstallment(inst)"
@@ -418,6 +429,17 @@
                   >{{ installmentLabel(inst.status) }}</span
                 >
               </div>
+              @if (hasPendingPrecarga(inst)) {
+                <div class="mt-2">
+                  <span
+                    class="ff-badge ff-badge--precarga"
+                    data-cy="installment-pending-precarga"
+                    pTooltip="Cobro precargado: espera la aprobación del admin."
+                    tooltipPosition="top"
+                    >Precarga {{ inst.pendingPrecargaAmount | currencyArs: 0 }}</span
+                  >
+                </div>
+              }
 
               <div class="mt-3 grid grid-cols-2 gap-2 text-center text-sm">
                 <div class="min-w-0 rounded-xl border p-2" style="border-color: var(--ff-border)">
@@ -584,6 +606,13 @@
                 >{{ selectedInstallment.status === 'PAID' ? '✓ ' : ''
                 }}{{ installmentLabel(selectedInstallment.status) }}</span
               >
+              @if (hasPendingPrecarga(selectedInstallment)) {
+                <div class="mt-1">
+                  <span class="ff-badge ff-badge--precarga" style="font-size: 10px"
+                    >Precarga {{ selectedInstallment.pendingPrecargaAmount | currencyArs: 0 }}</span
+                  >
+                </div>
+              }
             </div>
           </div>
 

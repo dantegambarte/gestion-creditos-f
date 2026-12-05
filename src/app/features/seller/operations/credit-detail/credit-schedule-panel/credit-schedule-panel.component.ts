@@ -96,6 +96,12 @@ export class CreditSchedulePanelComponent implements OnChanges, OnDestroy {
   /** Estados de cuota sobre los que el admin puede programar una visita. */
   private readonly SCHEDULABLE_STATUSES = ['PENDING', 'PARTIAL', 'OVERDUE'];
 
+  /**
+   * Estados de cuota sobre los que se puede registrar un cobro. Constante propia:
+   * no depende de los estados programables aunque hoy coincidan.
+   */
+  private readonly PRELOADABLE_STATUSES = ['PENDING', 'PARTIAL', 'OVERDUE'];
+
   /** True si la cuota admite programar una visita (no pagada / no terminal). */
   canScheduleVisit(inst: CreditDetail['installments'][number]): boolean {
     return this.SCHEDULABLE_STATUSES.includes(inst.status);
@@ -210,15 +216,29 @@ export class CreditSchedulePanelComponent implements OnChanges, OnDestroy {
     this.showScheduleVisitDialog = true;
   }
 
-  /** True si la cuota admite un cobro (no pagada / no terminal). */
+  /**
+   * True si la cuota admite un cobro: no está pagada ni terminal y las precargas
+   * pendientes no cubren ya su saldo (misma cuenta que el backend al crearla).
+   */
   canPreload(inst: CreditDetail['installments'][number]): boolean {
-    return this.SCHEDULABLE_STATUSES.includes(inst.status);
+    const free = inst.amountDue - inst.amountPaid - inst.pendingPrecargaAmount;
+    return this.PRELOADABLE_STATUSES.includes(inst.status) && free > 0;
+  }
+
+  /** True si la cuota tiene precargas de cobro esperando aprobación. */
+  hasPendingPrecarga(inst: CreditDetail['installments'][number]): boolean {
+    return inst.pendingPrecargaAmount > 0;
+  }
+
+  /** Suma de las precargas pendientes de todas las cuotas del crédito. */
+  get pendingPrecargaTotal(): number {
+    return (this.credit?.installments ?? []).reduce((sum, i) => sum + i.pendingPrecargaAmount, 0);
   }
 
   /**
    * Abre el diálogo de precarga del cobrador con la cuota del detalle. El tope
-   * del excedente es lo adeudado del crédito (owedAmount); el backend descuenta
-   * además las precargas pendientes y rechaza con 422 si no alcanza.
+   * del excedente es lo adeudado del crédito menos las precargas pendientes, así
+   * el diálogo avisa antes de guardar en vez de esperar el 422 del backend.
    * @param inst Cuota a cobrar
    */
   openPreloadDialog(inst: CreditDetail['installments'][number]): void {
@@ -231,11 +251,14 @@ export class CreditSchedulePanelComponent implements OnChanges, OnDestroy {
       amountDue: inst.amountDue,
       amountPaid: inst.amountPaid,
       penaltyAmount: inst.penaltyAmount,
+      // El diálogo toma el tope del excedente de live.creditPendingBalance. El
+      // detalle no tiene una capa viva aparte (como la planilla): los importes
+      // repiten los de la cuota recién cargada y live solo agrega el tope.
       live: {
         amountDue: inst.amountDue,
         amountPaid: inst.amountPaid,
         penaltyAmount: inst.penaltyAmount,
-        creditPendingBalance: this.owedAmount,
+        creditPendingBalance: Math.max(this.owedAmount - this.pendingPrecargaTotal, 0),
       },
     };
     this.showPreloadDialog = true;
