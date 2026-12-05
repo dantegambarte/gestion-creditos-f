@@ -283,6 +283,15 @@ export class CreditDetailComponent implements OnInit, OnDestroy {
     );
   }
 
+  /**
+   * Cobrar una cuota como precarga desde el detalle (#195): el vendedor-cobrador
+   * registra cobros que no están en su planilla (clientes que pagan antes) y el
+   * admin los aprueba. El admin no lo usa: tiene su cobro directo.
+   */
+  get canPreloadPayments(): boolean {
+    return this.auth.hasRole('SELLER_COLLECTOR') && this.credit?.status === 'ACTIVE';
+  }
+
   /** ID del crédito predecesor (el que fue refinanciado para crear este). */
   get predecessorCreditId(): string | null {
     return this.credit?.refinancingChain?.predecessorId ?? null;

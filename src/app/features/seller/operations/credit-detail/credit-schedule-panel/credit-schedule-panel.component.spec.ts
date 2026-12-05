@@ -51,6 +51,7 @@ describe('CreditSchedulePanelComponent', () => {
         paidByName: null,
         nextVisitDate: null,
         nextVisitScheduledByName: null,
+        pendingPrecargaAmount: 0,
       },
     ],
     downPayment: 0,
@@ -140,6 +141,146 @@ describe('CreditSchedulePanelComponent', () => {
     expect(text).toContain('Visita');
     expect(text).not.toContain('Cobrar');
     expect(mobileCard.querySelector('[data-cy="installment-direct-payment"]')).toBeNull();
+  });
+
+  describe('cobro como precarga (vendedor-cobrador, #195)', () => {
+    beforeEach(() => {
+      component.canActOnInstallments = false;
+      component.canScheduleVisits = true;
+      component.canPreloadPayments = true;
+      component.owedAmount = 57000;
+      fixture.detectChanges();
+    });
+
+    it('muestra "Cobrar" como precarga y no el cobro directo del admin', () => {
+      const mobileCard: HTMLElement = fixture.nativeElement.querySelector(
+        '[data-cy="credit-schedule-mobile-card"]',
+      );
+
+      expect(mobileCard.querySelector('[data-cy="installment-preload-payment"]')).toBeTruthy();
+      expect(mobileCard.querySelector('[data-cy="installment-direct-payment"]')).toBeNull();
+      expect(mobileCard.textContent ?? '').toContain('Cobrar');
+    });
+
+    it('abre el diálogo de precarga con la cuota y el saldo del crédito como tope', () => {
+      const button: HTMLElement = fixture.nativeElement.querySelector(
+        '[data-cy="credit-schedule-mobile-card"] [data-cy="installment-preload-payment"]',
+      );
+
+      button.click();
+      fixture.detectChanges();
+
+      expect(component.showPreloadDialog).toBeTrue();
+      expect(component.preloadItem?.installmentId).toBe('installment-1');
+      expect(component.preloadItem?.customerName).toBe('Cliente Demo');
+      expect(component.preloadItem?.collectionReference).toBe('Cuota 1 de 1');
+      expect(component.preloadItem?.live?.creditPendingBalance).toBe(57000);
+    });
+
+    it('no ofrece cobrar una cuota pagada', () => {
+      component.credit = {
+        ...credit,
+        installments: [{ ...credit.installments[0], status: 'PAID', amountPaid: 57000 }],
+      };
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-cy="installment-preload-payment"]'),
+      ).toBeNull();
+    });
+
+    it('sin el permiso no aparece el botón', () => {
+      component.canPreloadPayments = false;
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-cy="installment-preload-payment"]'),
+      ).toBeNull();
+    });
+
+    it('al registrar la precarga avisa con el toast y pide recargar el crédito', () => {
+      const msg = TestBed.inject(MessageService);
+      spyOn(msg, 'add');
+      const reload = spyOn(component.reloadNeeded, 'emit');
+      const toast = { severity: 'success' as const, summary: 'Pre-carga', detail: 'ok' };
+
+      component.onPreloaded({ itemId: 'installment-1', toast });
+
+      expect(msg.add).toHaveBeenCalledWith(toast);
+      expect(reload).toHaveBeenCalled();
+    });
+
+    it('el tope del excedente descuenta las precargas pendientes del crédito', () => {
+      const base = credit.installments[0];
+      component.credit = {
+        ...credit,
+        installmentsCount: 2,
+        installments: [
+          { ...base, amountDue: 28500, pendingPrecargaAmount: 10000 },
+          { ...base, id: 'installment-2', installmentNumber: 2, amountDue: 28500 },
+        ],
+      };
+
+      component.openPreloadDialog(component.credit.installments[1]);
+
+      expect(component.preloadItem?.live?.creditPendingBalance).toBe(47000);
+    });
+  });
+
+  describe('cuota con precarga pendiente de aprobación', () => {
+    const withPending = (amount: number) => ({
+      ...credit,
+      installments: [{ ...credit.installments[0], pendingPrecargaAmount: amount }],
+    });
+
+    beforeEach(() => {
+      component.canActOnInstallments = false;
+      component.canPreloadPayments = true;
+    });
+
+    it('distingue la fila, la card y muestra el monto precargado', () => {
+      component.credit = withPending(20000);
+      fixture.detectChanges();
+
+      const card: HTMLElement = fixture.nativeElement.querySelector(
+        '[data-cy="credit-schedule-mobile-card"]',
+      );
+      const row: HTMLElement = fixture.nativeElement.querySelector(
+        '[data-cy="credit-schedule-table"] tbody tr',
+      );
+      expect(card.classList).toContain('inst-precarga');
+      expect(row.classList).toContain('inst-precarga');
+      expect(
+        card.querySelector('[data-cy="installment-pending-precarga"]')?.textContent ?? '',
+      ).toContain('20.000');
+    });
+
+    it('sin precarga pendiente la fila queda como siempre', () => {
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-cy="installment-pending-precarga"]'),
+      ).toBeNull();
+      expect(fixture.nativeElement.querySelector('.inst-precarga')).toBeNull();
+    });
+
+    it('si la precarga ya cubre la cuota no ofrece volver a cobrarla', () => {
+      component.credit = withPending(57000);
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-cy="installment-preload-payment"]'),
+      ).toBeNull();
+    });
+
+    it('con una precarga parcial se puede seguir cobrando la cuota', () => {
+      component.credit = withPending(20000);
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-cy="installment-preload-payment"]'),
+      ).toBeTruthy();
+    });
   });
 
   it('las pestañas filtran las cuotas por estado y un segundo click vuelve a todas', () => {

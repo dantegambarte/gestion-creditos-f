@@ -22,11 +22,23 @@ import { CurrencyArsPipe } from '../../../../core/pipes/currency-ars.pipe';
 import { CurrencyAmountInputDirective } from '../../../../shared/directives/currency-amount-input.directive';
 import * as overpayment from '../../../../shared/utils/overpayment.util';
 import { PaymentAttemptKeys } from '../../../../shared/utils/payment-attempt-key.util';
-import { CollectionSheetItem } from '../../models/collection.model';
-import { itemAvailableBalance } from '../../models/collection-sheet-item-amounts';
+import { CollectionSheetItem, CollectionSheetItemLive } from '../../models/collection.model';
+import { ItemAmounts, itemAvailableBalance } from '../../models/collection-sheet-item-amounts';
 import { PaymentCreatePayload, PaymentMethod } from '../../models/payment.model';
 import { PaymentsService } from '../../payments.service';
 import { CollectionDialogSuccess } from '../sheet-dialog.model';
+
+/**
+ * Cuota a cobrar: lo que el diálogo usa de un item de planilla. Desde el detalle
+ * del crédito se arma con estos campos (#195).
+ */
+export type PaymentDialogItem = Pick<
+  CollectionSheetItem,
+  'installmentId' | 'installmentNumber' | 'customerName' | 'collectionReference'
+> &
+  ItemAmounts & {
+    live: (ItemAmounts['live'] & Pick<CollectionSheetItemLive, 'creditPendingBalance'>) | null;
+  };
 
 @Component({
   selector: 'app-collection-payment-dialog',
@@ -47,7 +59,7 @@ import { CollectionDialogSuccess } from '../sheet-dialog.model';
 export class PaymentDialogComponent implements OnChanges {
   @Input() visible = false;
   @Output() visibleChange = new EventEmitter<boolean>();
-  @Input() item: CollectionSheetItem | null = null;
+  @Input() item: PaymentDialogItem | null = null;
   /** Emite cuando el cobro fue enviado; el padre ejecuta el refresh silencioso. */
   @Output() paid = new EventEmitter<CollectionDialogSuccess>();
 
@@ -102,7 +114,7 @@ export class PaymentDialogComponent implements OnChanges {
    * capa viva (planilla read-only), campo por campo.
    * @param item Cuota a evaluar.
    */
-  availableBalance(item: CollectionSheetItem): number {
+  availableBalance(item: PaymentDialogItem): number {
     return itemAvailableBalance(item);
   }
 
@@ -113,7 +125,7 @@ export class PaymentDialogComponent implements OnChanges {
    * saldo de la cuota — el mismo tope que antes.
    * @param item Cuota a evaluar.
    */
-  maxAllowed(item: CollectionSheetItem): number {
+  maxAllowed(item: PaymentDialogItem): number {
     return item.live?.creditPendingBalance ?? this.availableBalance(item);
   }
 

@@ -73,6 +73,8 @@ export interface CreditInstallment {
   nextVisitDate: string | null;
   /** Nombre de quien programó esa visita (admin o cobrador). */
   nextVisitScheduledByName: string | null;
+  /** Suma de las precargas de cobro que esperan aprobación (0 si no hay). */
+  pendingPrecargaAmount: number;
 }
 
 export interface CreditProduct {
@@ -281,6 +283,7 @@ export interface CreditInstallmentRaw {
   paid_by_name?: string | null;
   next_visit_date?: string | null;
   next_visit_scheduled_by_name?: string | null;
+  pending_precarga_amount?: number;
 }
 
 export interface CreditProductRaw {

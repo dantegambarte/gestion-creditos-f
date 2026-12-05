@@ -85,6 +85,7 @@ function toInstallment(raw: CreditInstallmentRaw): CreditInstallment {
     paidByName: raw.paid_by_name ?? null,
     nextVisitDate: raw.next_visit_date ?? null,
     nextVisitScheduledByName: raw.next_visit_scheduled_by_name ?? null,
+    pendingPrecargaAmount: raw.pending_precarga_amount ?? 0,
   };
 }
 
@@ -533,7 +534,8 @@ export class CreditsService {
         creditWillBeSettled: raw['creditWillBeSettled'] as boolean,
         excessAmount: (raw['excessAmount'] as number) ?? 0,
         requiresExcessDisposition: (raw['requiresExcessDisposition'] as boolean) ?? false,
-        excessDisposition: (raw['excessDisposition'] as PlanChangeResult['excessDisposition']) ?? null,
+        excessDisposition:
+          (raw['excessDisposition'] as PlanChangeResult['excessDisposition']) ?? null,
         planChangeId: raw['plan_change_id'] as string,
         executedAt: raw['executed_at'] as string,
         message: raw['message'] as string,
