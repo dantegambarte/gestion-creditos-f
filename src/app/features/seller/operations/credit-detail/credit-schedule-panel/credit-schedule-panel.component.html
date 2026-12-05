@@ -218,7 +218,7 @@
               <th class="text-right">Pagado</th>
               <th class="text-right">Mora</th>
               <th>Estado</th>
-              @if (canActOnInstallments || canScheduleVisits) {
+              @if (canActOnInstallments || canScheduleVisits || canPreloadPayments) {
                 <th class="text-center">Acciones</th>
               }
             </tr>
@@ -296,7 +296,7 @@
                   }
                 </div>
               </td>
-              @if (canActOnInstallments || canScheduleVisits) {
+              @if (canActOnInstallments || canScheduleVisits || canPreloadPayments) {
                 <td class="text-center">
                   <div class="flex justify-center gap-1">
                     @if (canActOnInstallments && inst.status === 'OVERDUE') {
@@ -350,6 +350,19 @@
                         tooltipStyleClass="ff-action-tooltip"
                         tooltipPosition="top"
                         (onClick)="$event.stopPropagation(); openDirectDialog(inst)"
+                      />
+                    }
+                    @if (canPreloadPayments && canPreload(inst)) {
+                      <p-button
+                        data-cy="installment-preload-payment"
+                        icon="pi pi-credit-card"
+                        severity="info"
+                        [text]="true"
+                        size="small"
+                        pTooltip="Cobrar cuota (queda pendiente de aprobación)"
+                        tooltipStyleClass="ff-action-tooltip"
+                        tooltipPosition="top"
+                        (onClick)="$event.stopPropagation(); openPreloadDialog(inst)"
                       />
                     }
                     @if (canScheduleVisits && canScheduleVisit(inst)) {
@@ -436,7 +449,7 @@
                 </div>
               </div>
 
-              @if (canActOnInstallments || canScheduleVisits) {
+              @if (canActOnInstallments || canScheduleVisits || canPreloadPayments) {
                 <div class="mt-3 grid grid-cols-2 gap-2">
                   @if (canActOnInstallments && inst.status === 'OVERDUE') {
                     <p-button
@@ -466,6 +479,17 @@
                       type="button"
                       data-cy="installment-direct-payment"
                       (click)="$event.stopPropagation(); openDirectDialog(inst)"
+                      class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-400/30 bg-blue-500/10 text-sm font-semibold text-blue-100"
+                    >
+                      <i class="pi pi-credit-card text-xs"></i>
+                      Cobrar
+                    </button>
+                  }
+                  @if (canPreloadPayments && canPreload(inst)) {
+                    <button
+                      type="button"
+                      data-cy="installment-preload-payment"
+                      (click)="$event.stopPropagation(); openPreloadDialog(inst)"
                       class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-400/30 bg-blue-500/10 text-sm font-semibold text-blue-100"
                     >
                       <i class="pi pi-credit-card text-xs"></i>
@@ -626,7 +650,7 @@
             </div>
           }
 
-          @if (canActOnInstallments || canScheduleVisits) {
+          @if (canActOnInstallments || canScheduleVisits || canPreloadPayments) {
             <div class="flex flex-col gap-2 px-4 py-3">
               @if (canActOnInstallments && selectedInstallment.status === 'OVERDUE') {
                 <p-button
@@ -647,6 +671,17 @@
                     (onClick)="openWaiveDialog(selectedInstallment)"
                   />
                 }
+              }
+              @if (canPreloadPayments && canPreload(selectedInstallment)) {
+                <p-button
+                  data-cy="installment-preload-payment"
+                  label="Cobrar cuota"
+                  icon="pi pi-credit-card"
+                  severity="info"
+                  styleClass="w-full"
+                  size="small"
+                  (onClick)="openPreloadDialog(selectedInstallment)"
+                />
               }
               @if (canScheduleVisits && canScheduleVisit(selectedInstallment)) {
                 <p-button
@@ -684,6 +719,12 @@
   [installment]="directInstallment"
   [creditPendingBalance]="owedAmount"
   (paid)="onDirectPaid()"
+/>
+
+<app-collection-payment-dialog
+  [(visible)]="showPreloadDialog"
+  [item]="preloadItem"
+  (paid)="onPreloaded($event)"
 />
 
 <app-schedule-visit-dialog
