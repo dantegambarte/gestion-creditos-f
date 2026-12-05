@@ -142,6 +142,62 @@ describe('CreditSchedulePanelComponent', () => {
     expect(mobileCard.querySelector('[data-cy="installment-direct-payment"]')).toBeNull();
   });
 
+  describe('cobro como precarga (vendedor-cobrador, #195)', () => {
+    beforeEach(() => {
+      component.canActOnInstallments = false;
+      component.canScheduleVisits = true;
+      component.canPreloadPayments = true;
+      component.owedAmount = 57000;
+      fixture.detectChanges();
+    });
+
+    it('muestra "Cobrar" como precarga y no el cobro directo del admin', () => {
+      const mobileCard: HTMLElement = fixture.nativeElement.querySelector(
+        '[data-cy="credit-schedule-mobile-card"]',
+      );
+
+      expect(mobileCard.querySelector('[data-cy="installment-preload-payment"]')).toBeTruthy();
+      expect(mobileCard.querySelector('[data-cy="installment-direct-payment"]')).toBeNull();
+      expect(mobileCard.textContent ?? '').toContain('Cobrar');
+    });
+
+    it('abre el diálogo de precarga con la cuota y el saldo del crédito como tope', () => {
+      const button: HTMLElement = fixture.nativeElement.querySelector(
+        '[data-cy="credit-schedule-mobile-card"] [data-cy="installment-preload-payment"]',
+      );
+
+      button.click();
+      fixture.detectChanges();
+
+      expect(component.showPreloadDialog).toBeTrue();
+      expect(component.preloadItem?.installmentId).toBe('installment-1');
+      expect(component.preloadItem?.customerName).toBe('Cliente Demo');
+      expect(component.preloadItem?.collectionReference).toBe('Cuota 1 de 1');
+      expect(component.preloadItem?.live?.creditPendingBalance).toBe(57000);
+    });
+
+    it('no ofrece cobrar una cuota pagada', () => {
+      component.credit = {
+        ...credit,
+        installments: [{ ...credit.installments[0], status: 'PAID', amountPaid: 57000 }],
+      };
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-cy="installment-preload-payment"]'),
+      ).toBeNull();
+    });
+
+    it('sin el permiso no aparece el botón', () => {
+      component.canPreloadPayments = false;
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-cy="installment-preload-payment"]'),
+      ).toBeNull();
+    });
+  });
+
   it('las pestañas filtran las cuotas por estado y un segundo click vuelve a todas', () => {
     const base = credit.installments[0];
     component.credit = {
