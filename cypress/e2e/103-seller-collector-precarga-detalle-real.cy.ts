@@ -109,11 +109,11 @@ function creditPayments(installments: Inst[]): Cypress.Chainable<Array<Record<st
     installments.forEach((inst) => {
       cy.apiRequest('GET', `/payments?installment_id=${inst.id}&limit=50`, null, token).then(
         (res) => {
+          expect(res.status, `GET /payments?installment_id=${inst.id}`).to.eq(200);
           const data = res.body?.data;
-          const rows = (Array.isArray(data) ? data : (data?.items ?? data?.rows ?? [])) as Array<
-            Record<string, unknown>
-          >;
-          all.push(...rows);
+          const rows = Array.isArray(data) ? data : (data?.items ?? data?.rows);
+          expect(rows, 'payments payload is a list').to.be.an('array');
+          all.push(...(rows as Array<Record<string, unknown>>));
         },
       );
     });
@@ -216,7 +216,7 @@ VIEWPORTS.forEach(([label, width, height]) => {
         typeCash(installments[0].amount_due);
         confirm();
         cy.wait('@createPayment').its('response.statusCode').should('be.oneOf', [200, 201]);
-        creditPayments(installments).should('have.length', 1);
+        creditPayments(installments).then((p) => expect(p).to.have.length(1));
       });
     });
 
@@ -232,6 +232,7 @@ VIEWPORTS.forEach(([label, width, height]) => {
           cy.location('pathname').should('eq', '/seller/operations');
           cy.go('forward');
           cy.location('pathname').should('eq', `/seller/operations/${creditId}`);
+          cy.wait('@creditDetail');
           cy.get(preloadBtn(), { timeout: 15000 }).should('have.length.greaterThan', 0);
         }
 
@@ -245,7 +246,7 @@ VIEWPORTS.forEach(([label, width, height]) => {
         typeCash(installments[0].amount_due);
         confirm();
         cy.wait('@createPayment').its('response.statusCode').should('be.oneOf', [200, 201]);
-        creditPayments(installments).should('have.length', 1);
+        creditPayments(installments).then((p) => expect(p).to.have.length(1));
       });
     });
 
@@ -262,7 +263,7 @@ VIEWPORTS.forEach(([label, width, height]) => {
         cy.get('body').type('{esc}');
         cy.get('.p-dialog:visible').should('not.exist');
 
-        creditPayments(installments).should('have.length', 0);
+        creditPayments(installments).then((p) => expect(p).to.have.length(0));
       });
     });
 
@@ -275,7 +276,10 @@ VIEWPORTS.forEach(([label, width, height]) => {
         cy.get('.p-dialog:visible').contains('button', 'Confirmar').dblclick();
         cy.wait('@createPayment');
         cy.get('.p-dialog:visible').should('not.exist');
-        creditPayments(installments).should('have.length', 1);
+        // Give a hypothetical second POST time to leave before counting.
+        cy.wait(1500);
+        cy.get('@createPayment.all').should('have.length', 1);
+        creditPayments(installments).then((p) => expect(p).to.have.length(1));
       });
     });
 
@@ -301,11 +305,11 @@ VIEWPORTS.forEach(([label, width, height]) => {
         cy.get('.p-dialog:visible').should('not.exist');
 
         cy.get(preloadBtn(), { timeout: 15000 }).last().scrollIntoView().click();
-        cy.get('.p-dialog:visible').should('contain.text', 'Registrar Cobro');
+        cy.get('.p-dialog:visible').should('contain.text', 'Cuota 4 de 4');
         typeCash(installments[3].amount_due);
         confirm();
         cy.wait('@createPayment').its('response.statusCode').should('be.oneOf', [200, 201]);
-        creditPayments(installments).should('have.length', 2);
+        creditPayments(installments).then((p) => expect(p).to.have.length(2));
       });
     });
 
@@ -314,6 +318,16 @@ VIEWPORTS.forEach(([label, width, height]) => {
         cy.intercept('GET', `**/api/credits/${creditId}`).as('creditDetail');
         cy.loginReal('SELLER', `/seller/operations/${creditId}`);
         cy.wait('@creditDetail');
+        cy.get('app-error-state').should('not.exist');
+        cy.get(
+          currentWidth < 768
+            ? '[data-cy="credit-schedule-mobile-card"]'
+            : '[data-cy="credit-schedule-table"]',
+        )
+          .should('have.length.greaterThan', 0)
+          .first()
+          .scrollIntoView()
+          .should('be.visible');
         cy.get('[data-cy="installment-preload-payment"]').should('not.exist');
       });
     });
