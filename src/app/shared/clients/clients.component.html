@@ -57,10 +57,7 @@
         </div>
       </div>
 
-      <div
-        class="clients-mobile-skeleton block md:hidden"
-        data-cy="clients-mobile-skeleton"
-      >
+      <div class="clients-mobile-skeleton block md:hidden" data-cy="clients-mobile-skeleton">
         @for (_ of [1, 2, 3]; track _) {
           <article class="clients-mobile-skeleton-card">
             <div class="clients-mobile-skeleton-card__head">
@@ -129,15 +126,9 @@
               <td>
                 <span
                   class="ff-badge"
-                  [class.ff-badge--activo]="
-                    getRiskSeverity(client.risk) === 'success'
-                  "
-                  [class.ff-badge--pendiente]="
-                    getRiskSeverity(client.risk) === 'warning'
-                  "
-                  [class.ff-badge--vencido]="
-                    getRiskSeverity(client.risk) === 'danger'
-                  "
+                  [class.ff-badge--activo]="getRiskSeverity(client.risk) === 'success'"
+                  [class.ff-badge--pendiente]="getRiskSeverity(client.risk) === 'warning'"
+                  [class.ff-badge--vencido]="getRiskSeverity(client.risk) === 'danger'"
                   >{{ getRiskLabel(client.risk) }}</span
                 >
               </td>
@@ -218,7 +209,7 @@
             <div class="clients-mobile-card__meta">
               <div>
                 <span>Teléfono</span>
-                <strong>{{ client.phone || "—" }}</strong>
+                <strong>{{ client.phone || '—' }}</strong>
               </div>
               <div>
                 <span>Créditos</span>
@@ -296,9 +287,7 @@
           <p class="font-semibold ff-text-primary">
             {{ selectedClient.name }}
           </p>
-          <p class="text-sm ff-mono ff-text-muted">
-            DNI: {{ selectedClient.dni }}
-          </p>
+          <p class="text-sm ff-mono ff-text-muted">DNI: {{ selectedClient.dni }}</p>
         </div>
       </div>
       <div class="grid grid-cols-2 gap-3">
@@ -314,15 +303,9 @@
           <p class="ud-label">Riesgo</p>
           <span
             class="ff-badge mt-1"
-            [class.ff-badge--activo]="
-              getRiskSeverity(selectedClient.risk) === 'success'
-            "
-            [class.ff-badge--pendiente]="
-              getRiskSeverity(selectedClient.risk) === 'warning'
-            "
-            [class.ff-badge--vencido]="
-              getRiskSeverity(selectedClient.risk) === 'danger'
-            "
+            [class.ff-badge--activo]="getRiskSeverity(selectedClient.risk) === 'success'"
+            [class.ff-badge--pendiente]="getRiskSeverity(selectedClient.risk) === 'warning'"
+            [class.ff-badge--vencido]="getRiskSeverity(selectedClient.risk) === 'danger'"
             >{{ getRiskLabel(selectedClient.risk) }}</span
           >
         </div>
