@@ -19,6 +19,46 @@ export interface PdfCustomerGroup {
   notice: string | null;
 }
 
+/** Bloque mínimo que necesita la paginación del PDF. */
+export interface PdfPageBlock {
+  kind: 'header' | 'row';
+  height: number;
+  /** Solo en encabezados: alto de la primera fila del cliente. */
+  pairedRowHeight?: number;
+  /** Solo en encabezados: alto del encabezado más todas las filas del cliente. */
+  groupHeight?: number;
+}
+
+/**
+ * Reparte los bloques del PDF en páginas sin partir un cliente (#197): si el
+ * bloque completo del cliente entra en una página, no se corta. Si es más alto
+ * que una página, solo se garantiza que el encabezado vaya con su primera fila.
+ * @param blocks encabezados de cliente y filas, en orden
+ * @param budget alto disponible para filas en cada página
+ * @returns los bloques agrupados por página
+ */
+export function paginatePlanillaBlocks<T extends PdfPageBlock>(blocks: T[], budget: number): T[][] {
+  const pages: T[][] = [];
+  let bucket: T[] = [];
+  let used = 0;
+  for (const b of blocks) {
+    let required = b.height;
+    if (b.kind === 'header') {
+      const whole = b.groupHeight ?? b.height;
+      required = whole <= budget ? whole : b.height + (b.pairedRowHeight ?? 0);
+    }
+    if (used + required > budget && bucket.length > 0) {
+      pages.push(bucket);
+      bucket = [];
+      used = 0;
+    }
+    bucket.push(b);
+    used += b.height;
+  }
+  if (bucket.length > 0) pages.push(bucket);
+  return pages;
+}
+
 /**
  * Agrupa las filas del PDF por cliente igual que la pantalla (#197): sin depender del
  * orden, cada grupo toma la posición de la primera aparición. Sin customerId (back
@@ -316,6 +356,7 @@ export class CollectionPdfService {
           customerName: string;
           cuotasCount: number;
           pairedRowHeight: number;
+          groupHeight: number;
           phone: string;
           address: string;
           notice: string | null;
@@ -340,6 +381,7 @@ export class CollectionPdfService {
         customerName: first.clientName,
         cuotasCount: group.entries.length,
         pairedRowHeight: measures[0].height,
+        groupHeight: calcHeaderH() + measures.reduce((sum, m) => sum + m.height, 0),
         phone: first.clientPhone ?? '',
         address: first.clientAddress ?? '',
         notice: group.notice,
@@ -358,21 +400,7 @@ export class CollectionPdfService {
     const TABLE_HEADER_GAP = 2;
     const pageRowsBudget =
       PAGE_H - MARGIN_TOP - HEADER_H - TABLE_HEADER_H - TABLE_HEADER_GAP - MARGIN_BOTTOM - FOOTER_H;
-    const pageBuckets: Block[][] = [];
-    let bucket: Block[] = [];
-    let used = 0;
-    for (let i = 0; i < blocks.length; i++) {
-      const b = blocks[i];
-      const requiredSpace = b.kind === 'header' ? b.height + b.pairedRowHeight : b.height;
-      if (used + requiredSpace > pageRowsBudget && bucket.length > 0) {
-        pageBuckets.push(bucket);
-        bucket = [];
-        used = 0;
-      }
-      bucket.push(b);
-      used += b.height;
-    }
-    if (bucket.length > 0) pageBuckets.push(bucket);
+    const pageBuckets = paginatePlanillaBlocks(blocks, pageRowsBudget);
     const totalPages = Math.max(pageBuckets.length, 1);
 
     // ── Render por página ────────────────────────────────────────────────────

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   CollectionPdfService,
   groupPlanillaEntries,
+  paginatePlanillaBlocks,
   planillaRowFallbackText,
 } from './collection-pdf.service';
 import { PlanillaEntry } from '../models/interface/sheet';
@@ -122,5 +123,33 @@ describe('PDF agrupado por cliente (#197)', () => {
     } as any);
     expect(result.entries[0].customerId).toBe('c-ana');
     expect(result.entries[0].customerOverdueInstallmentsCount).toBe(4);
+  });
+});
+
+describe('paginatePlanillaBlocks', () => {
+  const header = (rows: number[]) => ({
+    kind: 'header' as const,
+    height: 7,
+    pairedRowHeight: rows[0],
+    groupHeight: 7 + rows.reduce((a, b) => a + b, 0),
+  });
+  const row = (height: number) => ({ kind: 'row' as const, height });
+
+  it('pasa el cliente entero a la página siguiente si no entra completo', () => {
+    // Página de 50: el primer cliente usa 21; el segundo (7 + 14 + 14 = 35) no entra en los 29 restantes.
+    const blocks = [header([14]), row(14), header([14, 14]), row(14), row(14)];
+    const pages = paginatePlanillaBlocks(blocks, 50);
+    expect(pages.length).toBe(2);
+    expect(pages[0].length).toBe(2);
+    expect(pages[1][0].kind).toBe('header');
+    expect(pages[1].length).toBe(3);
+  });
+
+  it('un cliente más alto que una página solo garantiza encabezado + primera fila', () => {
+    const blocks = [header([14, 14, 14, 14]), row(14), row(14), row(14), row(14)];
+    const pages = paginatePlanillaBlocks(blocks, 40);
+    expect(pages[0][0].kind).toBe('header');
+    expect(pages[0][1].kind).toBe('row');
+    expect(pages.flat().length).toBe(blocks.length);
   });
 });
