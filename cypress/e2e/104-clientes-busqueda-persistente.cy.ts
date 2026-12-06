@@ -42,6 +42,11 @@ function stubApi(): void {
   }).as('customerDetail');
   cy.intercept('GET', /\/api\/credits/, { statusCode: 200, body: { ok: true, data: [] } });
   cy.intercept('GET', '**/api/users*', { statusCode: 200, body: { ok: true, data: [] } });
+  // Against a live backend the mock token gets a 401 here and the session ends.
+  cy.intercept('GET', '**/api/notifications/unread-count', {
+    statusCode: 200,
+    body: { ok: true, data: { count: 0 } },
+  });
 }
 
 VIEWPORTS.forEach(([label, width, height]) => {
