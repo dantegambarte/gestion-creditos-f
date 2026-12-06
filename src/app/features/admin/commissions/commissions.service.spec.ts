@@ -136,5 +136,23 @@ describe('CommissionsService', () => {
         done();
       });
     });
+
+    it('mapea el total de la venta sobre el que se calculó la comisión (#206)', (done) => {
+      apiSpy.get.and.returnValue(of([{ ...raw, sale_amount: 150000 }]));
+
+      service.getCommissions().subscribe((items) => {
+        expect(items[0].saleAmount).toBe(150000);
+        done();
+      });
+    });
+
+    it('sin total de la venta (back viejo) usa el precio del crédito', (done) => {
+      apiSpy.get.and.returnValue(of([raw]));
+
+      service.getCommissions().subscribe((items) => {
+        expect(items[0].saleAmount).toBe(100000);
+        done();
+      });
+    });
   });
 });
