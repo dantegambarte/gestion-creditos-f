@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Table } from 'primeng/table';
@@ -175,6 +175,32 @@ describe('OperationsComponent', () => {
       expect(component.selectedPaymentCondition).toBe('CASH');
       expect(component.selectedSeller).toBe('Vendedor Demo');
     });
+
+    it('descarta un vendedor de la URL que no está en el listado y lo saca de la URL', () => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigate');
+
+      createWith({ q: 'juan', seller: 'Vendedor Renombrado' });
+
+      expect(component.selectedSeller).toBeNull();
+      expect(navigate.calls.mostRecent().args[1]?.queryParams).toEqual(
+        jasmine.objectContaining({ q: 'juan', seller: null }),
+      );
+    });
+
+    it('al escribir actualiza la URL una sola vez, después del debounce', fakeAsync(() => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigate');
+      for (const term of ['j', 'ju', 'jua', 'juan']) {
+        component.searchTerm = term;
+        component.onSearchChange();
+      }
+      tick(299);
+      expect(navigate).not.toHaveBeenCalled();
+
+      tick(1);
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate.calls.mostRecent().args[1]?.queryParams?.['q']).toBe('juan');
+    }));
 
     it('ignora valores desconocidos y la condición de pago si el tipo no es venta', () => {
       createWith({ status: 'BORRADO', type: 'LOAN', condition: 'CASH' });

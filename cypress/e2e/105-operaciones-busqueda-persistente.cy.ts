@@ -28,8 +28,18 @@ const CREDIT = {
   collector_name: null,
 };
 
-/** Search box of both operations lists (same placeholder). */
-const SEARCH = 'input[placeholder="Buscar por cliente o DNI"]';
+// Another customer: it must hide while the search "ana" is applied.
+const OTHER = {
+  ...CREDIT,
+  id: 'cred-002',
+  customer_id: 'cust-002',
+  customer_name: 'Bruno Díaz',
+  customer_dni: '33444555',
+};
+
+/** Search boxes of the admin and the seller operations lists. */
+const ADMIN_SEARCH = '[data-cy="operations-search-input"]';
+const SELLER_SEARCH = '[data-cy="credits-list-search-input"]';
 
 const VIEWPORTS: Array<[string, number, number]> = [
   ['desktop', 1280, 720],
@@ -40,7 +50,7 @@ const VIEWPORTS: Array<[string, number, number]> = [
 function stubApi(): void {
   cy.intercept('GET', /\/api\/credits(\?.*)?$/, {
     statusCode: 200,
-    body: { ok: true, data: [CREDIT] },
+    body: { ok: true, data: [CREDIT, OTHER] },
   }).as('creditsList');
   // Against a live backend the mock token gets a 401 here and the session ends.
   cy.intercept('GET', '**/api/notifications/unread-count', {
@@ -62,8 +72,9 @@ VIEWPORTS.forEach(([label, width, height]) => {
       cy.loginAs('ADMIN', '/admin/operations?status=ACTIVE');
       cy.wait('@creditsList');
 
-      cy.get(SEARCH).type('ana');
+      cy.get(ADMIN_SEARCH).type('ana');
       cy.location('search').should('contain', 'q=ana').and('contain', 'status=ACTIVE');
+      cy.contains(':visible', 'Bruno Díaz').should('not.exist');
 
       if (mobile) {
         cy.get('[data-cy="operations-mobile-detail-action"]').first().scrollIntoView().click();
@@ -74,8 +85,18 @@ VIEWPORTS.forEach(([label, width, height]) => {
       cy.go('back');
 
       cy.location('pathname').should('eq', '/admin/operations');
-      cy.get(SEARCH).should('have.value', 'ana');
+      cy.get(ADMIN_SEARCH).should('have.value', 'ana');
       cy.location('search').should('contain', 'status=ACTIVE');
+      // The restored search really filters the rows.
+      cy.contains(':visible', 'Ana García').should('exist');
+      cy.contains(':visible', 'Bruno Díaz').should('not.exist');
+
+      // Forward to the credit and back again: the search is still applied.
+      cy.go('forward');
+      cy.location('pathname').should('eq', '/admin/operations/cred-001');
+      cy.go('back');
+      cy.location('search').should('contain', 'q=ana');
+      cy.contains(':visible', 'Bruno Díaz').should('not.exist');
     });
 
     it('admin: clearing the search with the cross removes it from the URL', () => {
@@ -85,15 +106,17 @@ VIEWPORTS.forEach(([label, width, height]) => {
       cy.get('[data-cy="operations-search-clear"]').click();
 
       cy.location('search').should('not.contain', 'q=');
-      cy.get(SEARCH).should('have.value', '');
+      cy.get(ADMIN_SEARCH).should('have.value', '');
+      cy.contains(':visible', 'Bruno Díaz').should('exist');
     });
 
     it('seller: search, open a credit and come back → the search and type stay', () => {
       cy.loginAs('SELLER', '/seller/operations?type=LOAN');
       cy.wait('@creditsList').its('request.url').should('contain', 'type=LOAN');
 
-      cy.get(SEARCH).type('ana');
+      cy.get(SELLER_SEARCH).type('ana');
       cy.location('search').should('contain', 'q=ana').and('contain', 'type=LOAN');
+      cy.contains(':visible', 'Bruno Díaz').should('not.exist');
 
       if (mobile) {
         cy.get('[data-cy="credits-list-mobile-detail-action"]').first().scrollIntoView().click();
@@ -105,8 +128,10 @@ VIEWPORTS.forEach(([label, width, height]) => {
 
       cy.location('pathname').should('eq', '/seller/operations');
       cy.location('search').should('contain', 'q=ana').and('contain', 'type=LOAN');
-      cy.get(SEARCH).should('have.value', 'ana');
+      cy.get(SELLER_SEARCH).should('have.value', 'ana');
       cy.wait('@creditsList').its('request.url').should('contain', 'type=LOAN');
+      cy.contains(':visible', 'Ana García').should('exist');
+      cy.contains(':visible', 'Bruno Díaz').should('not.exist');
     });
   });
 });

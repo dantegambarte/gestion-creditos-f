@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
 
@@ -70,16 +70,22 @@ describe('CreditsListComponent — búsqueda y filtros en la URL (#200)', () => 
     });
   });
 
-  it('al escribir la búsqueda actualiza la URL', () => {
+  it('al escribir actualiza la URL una sola vez, después del debounce', fakeAsync(() => {
     createWith();
-    component.searchTerm = 'perez';
+    for (const term of ['p', 'pe', 'per', 'perez']) {
+      component.searchTerm = term;
+      component.onSearchChange();
+    }
+    tick(299);
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
 
-    component.onSearchChange();
+    tick(1);
 
+    expect(routerSpy.navigate).toHaveBeenCalledTimes(1);
     expect(routerSpy.navigate.calls.mostRecent().args[1]?.queryParams).toEqual({
       q: 'perez',
       status: null,
       type: null,
     });
-  });
+  }));
 });
