@@ -4,6 +4,8 @@
  * Mocked API, on desktop and mobile (375x667): in "Mis cobros" a pending
  * pre-load has an "Anular" button; confirming sends PATCH /payments/:id/cancel
  * with the optional reason and the reloaded list shows it as "Anulado".
+ * If the admin approved it first, the back answers 409: the collector sees the
+ * reason and the reloaded list shows it approved, with no "Anular" button.
  */
 
 const COLLECTOR_ID = 'usr-003';
@@ -46,6 +48,13 @@ const CANCELLED = {
   approved_at: '2026-12-06T10:05:00Z',
 };
 
+const APPROVED = {
+  ...PENDING,
+  status: 'APPROVED',
+  approved_by: 'usr-001',
+  approved_at: '2026-12-06T10:03:00Z',
+};
+
 const VIEWPORTS: Array<[string, number, number]> = [
   ['desktop', 1280, 720],
   ['mobile', 375, 667],
@@ -81,6 +90,33 @@ VIEWPORTS.forEach(([label, width, height]) => {
       cy.wait('@cancel').its('request.body').should('deep.equal', { reason: 'Puse un cero de más' });
       cy.wait('@payments');
       cy.contains(':visible', 'Anulado').should('exist');
+      cy.get('[data-cy="collector-payment-cancel"]:visible').should('not.exist');
+    });
+
+    it('if the admin approved it first, shows the 409 reason and the approved payment', () => {
+      // Later intercepts win: this test answers the cancel with 409.
+      let approved = false;
+      cy.intercept('GET', /\/api\/payments(\?.*)?$/, (req) => {
+        req.reply({ statusCode: 200, body: { ok: true, data: [approved ? APPROVED : PENDING] } });
+      }).as('payments409');
+      cy.intercept('PATCH', '**/api/payments/pay-1/cancel', (req) => {
+        approved = true;
+        req.reply({
+          statusCode: 409,
+          body: { ok: false, message: 'Solo se pueden anular cobros pendientes.' },
+        });
+      }).as('cancel409');
+
+      cy.loginAs('COLLECTOR', '/collector/payments');
+      cy.wait('@payments409');
+
+      cy.get('[data-cy="collector-payment-cancel"]:visible').first().scrollIntoView().click();
+      cy.get('[data-cy="collector-payment-cancel-confirm"]').click();
+
+      cy.wait('@cancel409');
+      cy.contains('Solo se pueden anular cobros pendientes.').should('be.visible');
+      cy.wait('@payments409');
+      cy.contains(':visible', 'Aprobado').should('exist');
       cy.get('[data-cy="collector-payment-cancel"]:visible').should('not.exist');
     });
   });

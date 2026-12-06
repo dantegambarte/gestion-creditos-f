@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../environments/environment';
 import { jwtInterceptor } from '../../core/interceptors/jwt.interceptor';
-import { PaymentRaw } from './models/payment.model';
+import { isCancelledByCollector, Payment, PaymentRaw } from './models/payment.model';
 import { PaymentsService } from './payments.service';
 
 const BASE = environment.apiBaseUrl;
@@ -332,6 +332,17 @@ describe('PaymentsService', () => {
       const req = httpMock.expectOne((r) => r.url === `${BASE}/payments`);
       req.flush({ ok: true, data: [{ ...mockPaymentRaw, collector_id: 'u-col' }], message: '' });
       expect(collectorId).toBe('u-col');
+    });
+
+    it('si el back no manda collector_id, queda null y la anulación se ve como rechazo', () => {
+      let item: Payment | undefined;
+      service.list().subscribe((items) => (item = items[0]));
+      const req = httpMock.expectOne((r) => r.url === `${BASE}/payments`);
+      const raw: PaymentRaw = { ...mockPaymentRaw, status: 'REJECTED', approved_by: 'u-col' };
+      delete raw.collector_id;
+      req.flush({ ok: true, data: [raw], message: '' });
+      expect(item?.collectorId).toBeNull();
+      expect(isCancelledByCollector(item!)).toBeFalse();
     });
   });
 });
