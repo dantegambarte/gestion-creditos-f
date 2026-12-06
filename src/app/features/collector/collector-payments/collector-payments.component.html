@@ -1,12 +1,8 @@
 <div class="ff-page py-4">
   <div class="flex items-center justify-between mb-6">
     <div>
-      <h1 class="text-2xl font-bold text-[var(--ff-text-primary)]">
-        Mis Cobros
-      </h1>
-      <p class="text-sm text-[var(--ff-text-secondary)]">
-        Historial de pre-cargas registradas.
-      </p>
+      <h1 class="text-2xl font-bold text-[var(--ff-text-primary)]">Mis Cobros</h1>
+      <p class="text-sm text-[var(--ff-text-secondary)]">Historial de pre-cargas registradas.</p>
     </div>
     <p-button
       icon="pi pi-refresh"
@@ -91,7 +87,9 @@
 
       @if (filteredPayments.length === 0) {
         <p class="py-8 text-center text-sm text-[var(--ff-text-muted)]">
-          {{ hasActiveFilters ? "No encontramos cobros con esos filtros." : "Sin cobros registrados." }}
+          {{
+            hasActiveFilters ? 'No encontramos cobros con esos filtros.' : 'Sin cobros registrados.'
+          }}
         </p>
       } @else {
         <p-table
@@ -116,9 +114,7 @@
             <tr>
               <td class="font-medium">
                 {{ p.customerName }}
-                <span class="ml-1 text-xs text-[var(--ff-text-muted)]">{{
-                  p.customerDni
-                }}</span>
+                <span class="ml-1 text-xs text-[var(--ff-text-muted)]">{{ p.customerDni }}</span>
               </td>
               <td>Cuota {{ p.installmentNumber }}</td>
               <td class="text-right font-semibold text-blue-600">
@@ -128,7 +124,7 @@
                 {{ paymentMethodLabel(p.paymentMethod) }}
               </td>
               <td class="text-center">
-                @if (p.status === "REJECTED" && p.rejectionReason) {
+                @if (p.status === 'REJECTED' && p.rejectionReason) {
                   <p-tag
                     [value]="statusLabel(p.status)"
                     [severity]="statusSeverity(p.status)"
@@ -137,14 +133,11 @@
                     styleClass="cursor-help"
                   />
                 } @else {
-                  <p-tag
-                    [value]="statusLabel(p.status)"
-                    [severity]="statusSeverity(p.status)"
-                  />
+                  <p-tag [value]="statusLabel(p.status)" [severity]="statusSeverity(p.status)" />
                 }
               </td>
               <td class="text-sm text-[var(--ff-text-secondary)]">
-                {{ p.createdAt | date: "dd/MM/yyyy HH:mm" }}
+                {{ p.createdAt | date: 'dd/MM/yyyy HH:mm' }}
               </td>
             </tr>
           </ng-template>
@@ -162,7 +155,7 @@
                   <p class="truncate font-medium">{{ p.customerName }}</p>
                   <p class="text-xs text-[var(--ff-text-muted)]">{{ p.customerDni }}</p>
                 </div>
-                @if (p.status === "REJECTED" && p.rejectionReason) {
+                @if (p.status === 'REJECTED' && p.rejectionReason) {
                   <p-tag
                     class="shrink-0"
                     [value]="statusLabel(p.status)"
@@ -181,17 +174,22 @@
               </div>
               <div class="mt-2 flex items-center justify-between text-sm">
                 <span class="text-[var(--ff-text-secondary)]">Cuota {{ p.installmentNumber }}</span>
-                <span class="font-semibold text-blue-600">{{ p.amountReceived | currencyArs: 2 }}</span>
+                <span class="font-semibold text-blue-600">{{
+                  p.amountReceived | currencyArs: 2
+                }}</span>
               </div>
               <p class="mt-1 text-xs text-[var(--ff-text-secondary)]">
                 {{ paymentMethodLabel(p.paymentMethod) }}
-                · {{ p.createdAt | date: "dd/MM/yyyy HH:mm" }}
+                · {{ p.createdAt | date: 'dd/MM/yyyy HH:mm' }}
               </p>
             </article>
           }
         </div>
       }
     </p-card>
-    <ff-back-top-fab [itemCount]="filteredPayments.length" dataCy="collector-payments-back-top-action" />
+    <ff-back-top-fab
+      [itemCount]="filteredPayments.length"
+      dataCy="collector-payments-back-top-action"
+    />
   }
 </div>
