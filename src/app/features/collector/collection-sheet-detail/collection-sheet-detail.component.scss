@@ -527,3 +527,124 @@
     right: 1.2rem;
   }
 }
+
+// ── Tarjeta por cliente (#197) ────────────────────────────────────────────────
+// Desktop: cada cliente es un <tbody> con cabecera; las filas son sus créditos.
+.sheet-table tbody.sheet-customer-group {
+  border-top: 0.6rem solid transparent;
+}
+
+.sheet-table tbody tr.sheet-customer-head {
+  cursor: default;
+  background: rgba(36, 45, 66, 0.55);
+}
+
+.sheet-table tbody tr.sheet-customer-head:hover {
+  background: rgba(36, 45, 66, 0.55);
+}
+
+.sheet-customer-head__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+}
+
+.sheet-customer-head__name {
+  color: #eef2f9;
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+// Aviso "Tiene N cuotas vencidas": pill roja en la cabecera del cliente.
+.sheet-customer-notice {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #6b3848;
+  background: rgba(255, 111, 140, 0.12);
+  color: #ff8fa3;
+  border-radius: 999px;
+  padding: 0.12rem 0.6rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  width: fit-content;
+}
+
+.sheet-row-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.status-reason {
+  border-color: #3f5a86;
+  color: #9fc0f5;
+}
+
+// Crédito ya gestionado dentro de una tarjeta que sigue por gestionar.
+.status-managed {
+  border-color: #2f6b52;
+  color: #7fe0b1;
+}
+
+.sheet-table tbody tr.row-managed td {
+  opacity: 0.6;
+}
+
+// Mobile: misma tarjeta, filas de crédito apiladas.
+.sheet-customer-card {
+  border: 1px solid var(--ff-border);
+  border-left: 3px solid var(--ff-accent);
+  border-radius: 0.875rem;
+  background: var(--ff-panel);
+  overflow: hidden;
+}
+
+.sheet-customer-card + .sheet-customer-card {
+  margin-top: 1rem;
+}
+
+.sheet-customer-card__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.95rem 1rem 0.8rem;
+  border-bottom: 1px solid var(--ff-border);
+}
+
+.sheet-customer-card__head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ff-text-primary, #eef2f9);
+}
+
+.sheet-customer-card__head p {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--ff-text-secondary);
+}
+
+.sheet-credit-row + .sheet-credit-row {
+  border-top: 1px solid var(--ff-border);
+}
+
+.sheet-credit-row .sheet-mobile-card {
+  border: 0;
+  border-radius: 0;
+}
+
+.sheet-credit-row .sheet-mobile-inline-panel {
+  margin: 0 0.75rem 0.75rem;
+}
+
+.sheet-mobile-card__reference {
+  margin: 0.15rem 0 0;
+}
+
+.sheet-mobile-card--managed {
+  opacity: 0.65;
+}

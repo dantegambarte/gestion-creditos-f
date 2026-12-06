@@ -22,12 +22,14 @@ import { CreditsService } from '../../seller/operations/credits.service';
 import { RenewDialogComponent } from '../../seller/operations/credit-detail/renew-dialog/renew-dialog.component';
 import { CollectionsService } from '../collections.service';
 import {
-  additionalDebtText,
   ANTECEDENT_TYPE_LABELS,
   AntecedentType,
   COLLECTION_FILTER_LABELS,
   CollectionSheetDetail,
   CollectionSheetItem,
+  CustomerItemGroup,
+  customerDebtText,
+  groupItemsByCustomer,
 } from '../models/collection.model';
 import { CollectionAttemptType } from '../models/collection-attempt.model';
 import { ManagementLogEntry } from '../models/management-log.model';
@@ -266,11 +268,29 @@ export class CollectionSheetDetailComponent implements OnInit {
   }
 
   /**
-   * Texto "Además adeuda N cuotas más" cuando el mismo crédito aporta más cuotas
-   * a la planilla (la lectura muestra solo la más antigua). null si no hay más.
+   * Aviso de la tarjeta del cliente (#197): "Tiene N cuotas vencidas" con el total
+   * que manda el back; null con N = 0. Sin total cae al "adeuda N más" viejo.
+   * @param group - tarjeta del cliente; el total viene repetido en cada item
    */
-  additionalDebtLabel(item: CollectionSheetItem): string | null {
-    return additionalDebtText(item.additionalInstallmentsCount);
+  customerNotice(group: CustomerItemGroup<CollectionSheetItem>): string | null {
+    const withTotal = group.items.find((i) => i.customerOverdueInstallmentsCount != null);
+    return customerDebtText(withTotal ?? group.items[0]);
+  }
+
+  /**
+   * Badge del motivo de inclusión por fila de crédito: visita programada o vencida.
+   * @returns la etiqueta, o null si la cuota entró por vencer hoy u otro motivo
+   */
+  reasonLabel(item: CollectionSheetItem): string | null {
+    switch (item.inclusionReason) {
+      case 'SCHEDULED_VISIT':
+        return 'Visita programada';
+      case 'OVERDUE':
+      case 'OVERDUE_UNSCHEDULED':
+        return 'Vencida';
+      default:
+        return null;
+    }
   }
 
   /**
@@ -378,22 +398,6 @@ export class CollectionSheetDetailComponent implements OnInit {
 
   isLogExpanded(item: CollectionSheetItem): boolean {
     return this.expandedLogItemId === item.installmentId;
-  }
-
-  /**
-   * True si el item en `index` es la primera cuota de su cliente.
-   */
-  isFirstOfCustomer(items: CollectionSheetItem[], index: number): boolean {
-    if (index === 0) return true;
-    const current = items[index];
-    const prev = items[index - 1];
-    if (!current?.customerName || !prev?.customerName) return true;
-    return prev.customerName !== current.customerName;
-  }
-
-  /** Cantidad de cuotas del cliente dado dentro de la planilla actual. */
-  customerCuotasCount(customerName: string): number {
-    return this.items.filter((i) => i.customerName === customerName).length;
   }
 
   /** Selecciona una cuota y guarda el scroll real para volver ahí al cerrar el panel. */
@@ -524,12 +528,20 @@ export class CollectionSheetDetailComponent implements OnInit {
     return item.live?.hasPendingPayment ?? item.hasPendingPayment;
   }
 
-  /** Items visibles según la tab activa. */
-  get filteredItems(): CollectionSheetItem[] {
-    const items = this.itemsByActiveTab();
+  /**
+   * Tarjetas de cliente visibles según la tab y la búsqueda (#197). La tarjeta
+   * nunca se parte: si un crédito coincide con la búsqueda, se ve la tarjeta entera.
+   */
+  get filteredGroups(): CustomerItemGroup<CollectionSheetItem>[] {
+    const groups = this.groupsByActiveTab();
     const term = this.normalizeSearch(this.searchTerm);
-    if (!term) return items;
-    return items.filter((item) => this.itemMatchesSearch(item, term));
+    if (!term) return groups;
+    return groups.filter((g) => g.items.some((item) => this.itemMatchesSearch(item, term)));
+  }
+
+  /** Cuotas visibles (aplanadas en el orden de las tarjetas). */
+  get filteredItems(): CollectionSheetItem[] {
+    return this.filteredGroups.flatMap((g) => g.items);
   }
 
   /** Limpia la búsqueda actual sin cambiar la tab activa. */
@@ -537,15 +549,34 @@ export class CollectionSheetDetailComponent implements OnInit {
     this.searchTerm = '';
   }
 
-  /** Items visibles antes de aplicar texto de búsqueda. */
-  private itemsByActiveTab(): CollectionSheetItem[] {
+  /** Tarjetas de todos los clientes de la planilla, en orden de primera aparición. */
+  private get customerGroups(): CustomerItemGroup<CollectionSheetItem>[] {
+    return groupItemsByCustomer(this.items);
+  }
+
+  /**
+   * True si la tarjeta del cliente está completamente gestionada (todos sus
+   * créditos tuvieron gestión hoy). Decide si va a Gestionadas o a Por gestionar.
+   */
+  isGroupManaged(group: CustomerItemGroup<CollectionSheetItem>): boolean {
+    return group.items.every((i) => this.alreadyManagedToday(i));
+  }
+
+  /** True si algún crédito de la tarjeta tiene una pre-carga pendiente. */
+  private groupHasPendingPayment(group: CustomerItemGroup<CollectionSheetItem>): boolean {
+    return group.items.some((i) => this.hasPendingPaymentLive(i));
+  }
+
+  /** Tarjetas visibles antes de aplicar texto de búsqueda. */
+  private groupsByActiveTab(): CustomerItemGroup<CollectionSheetItem>[] {
+    const groups = this.customerGroups;
     switch (this.activeTab) {
-      case 'MANAGED': // Gestionadas: la cuota ya tuvo alguna gestión hoy.
-        return this.items.filter((i) => this.alreadyManagedToday(i));
-      case 'PENDING_PAYMENT':
-        return this.items.filter((i) => this.hasPendingPaymentLive(i));
-      default: // 'PENDING' → Por Gestionar: sin gestión del día.
-        return this.items.filter((i) => !this.alreadyManagedToday(i));
+      case 'MANAGED': // Gestionadas: todos los créditos del cliente gestionados hoy.
+        return groups.filter((g) => this.isGroupManaged(g));
+      case 'PENDING_PAYMENT': // Tarjeta entera si algún crédito tiene pre-carga.
+        return groups.filter((g) => this.groupHasPendingPayment(g));
+      default: // 'PENDING' → Por gestionar: algún crédito sin gestión del día.
+        return groups.filter((g) => !this.isGroupManaged(g));
     }
   }
 
@@ -591,21 +622,19 @@ export class CollectionSheetDetailComponent implements OnInit {
     }
   }
 
-  /** Cuotas por gestionar (sin ninguna gestión del día). */
+  /** Clientes por gestionar: tarjetas con algún crédito sin gestión del día. */
   pendingCount(): number {
-    return this.items.filter((item) => !this.alreadyManagedToday(item)).length;
+    return this.customerGroups.filter((g) => !this.isGroupManaged(g)).length;
   }
 
-  /** Cuotas ya gestionadas hoy (cobro, parcial, no pagó, no encontrado, …). */
+  /** Clientes ya gestionados: tarjetas con todos sus créditos gestionados hoy. */
   managedCount(): number {
-    return this.items.filter((item) => this.alreadyManagedToday(item)).length;
+    return this.customerGroups.filter((g) => this.isGroupManaged(g)).length;
   }
 
-  /**
-   * Cuenta cuántas cuotas tienen una pre-carga pendiente de aprobación.
-   */
+  /** Clientes con al menos un crédito con pre-carga pendiente de aprobación. */
   pendingPaymentCount(): number {
-    return this.items.filter((item) => this.hasPendingPaymentLive(item)).length;
+    return this.customerGroups.filter((g) => this.groupHasPendingPayment(g)).length;
   }
 
   private loadLog(installmentId: string): void {
