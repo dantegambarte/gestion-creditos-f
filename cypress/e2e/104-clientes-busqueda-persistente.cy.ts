@@ -23,7 +23,19 @@ const CUSTOMER = {
   portal_locked_at: null,
   created_at: '2024-01-15T00:00:00Z',
   updated_at: '2024-01-15T00:00:00Z',
+  delinquency: 'sin mora',
 };
+
+// The admin list filters on the client: these two must hide when the search
+// ("ana") and the risk filter ("sin mora") are restored.
+const OVERDUE_ANA = {
+  ...CUSTOMER,
+  id: 'cust-002',
+  full_name: 'Ana Torres',
+  dni: '22333444',
+  delinquency: 'con mora',
+};
+const OTHER = { ...CUSTOMER, id: 'cust-003', full_name: 'Bruno Díaz', dni: '33444555' };
 
 const VIEWPORTS: Array<[string, number, number]> = [
   ['desktop', 1280, 720],
@@ -34,7 +46,7 @@ const VIEWPORTS: Array<[string, number, number]> = [
 function stubApi(): void {
   cy.intercept('GET', /\/api\/customers(\?.*)?$/, {
     statusCode: 200,
-    body: { ok: true, data: [CUSTOMER] },
+    body: { ok: true, data: [CUSTOMER, OVERDUE_ANA, OTHER] },
   }).as('customersList');
   cy.intercept('GET', /\/api\/customers\/cust-001$/, {
     statusCode: 200,
@@ -51,6 +63,9 @@ function stubApi(): void {
 
 VIEWPORTS.forEach(([label, width, height]) => {
   const mobile = width < 768;
+  /** The admin row of a client, by DNI, on the current layout. */
+  const adminRow = (dni: string) =>
+    cy.get(`[data-cy="${mobile ? 'btn-ver-mobile-' : 'btn-ver-'}${dni}"]:visible`);
 
   describe(`Clients list keeps search and filters (${label})`, () => {
     beforeEach(() => {
@@ -64,16 +79,24 @@ VIEWPORTS.forEach(([label, width, height]) => {
 
       cy.get('[data-cy="input-buscar-cliente"]').type('ana');
       cy.location('search').should('contain', 'q=ana');
+      adminRow('33444555').should('not.exist');
 
-      cy.get(`[data-cy="${mobile ? 'btn-ver-mobile-' : 'btn-ver-'}12345678"]:visible`)
-        .first()
-        .click();
+      adminRow('12345678').first().click();
       cy.wait('@customerDetail');
       cy.get('[data-cy="seller-client-detail-back-action"]').click();
 
       cy.location('pathname').should('eq', '/admin/clients');
       cy.location('search').should('contain', 'q=ana');
       cy.get('[data-cy="input-buscar-cliente"]').should('have.value', 'ana');
+      adminRow('12345678').should('exist');
+      adminRow('33444555').should('not.exist');
+
+      // Forward to the detail and back again: the search is still applied.
+      cy.go('forward');
+      cy.location('pathname').should('eq', '/admin/clients/cust-001');
+      cy.go('back');
+      cy.location('search').should('contain', 'q=ana');
+      adminRow('33444555').should('not.exist');
     });
 
     it('admin: the risk filter in the URL is restored', () => {
@@ -82,6 +105,10 @@ VIEWPORTS.forEach(([label, width, height]) => {
 
       cy.get('[data-cy="input-buscar-cliente"]').should('have.value', 'ana');
       cy.get('[data-cy="dropdown-filtro-clientes"]').should('contain.text', 'Sin mora');
+      // Restored search and risk really filter: only the Ana without overdue stays.
+      adminRow('12345678').should('exist');
+      adminRow('22333444').should('not.exist');
+      adminRow('33444555').should('not.exist');
     });
 
     it('seller: search, open a client and come back with the browser → search and status stay', () => {

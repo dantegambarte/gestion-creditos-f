@@ -13,6 +13,7 @@ describe('ClientsListComponent — búsqueda y filtros en la URL (#198)', () => 
   let component: ClientsListComponent;
   let routerSpy: jasmine.SpyObj<Router>;
   let customersSpy: jasmine.SpyObj<CustomersService>;
+  let authSpy: jasmine.SpyObj<AuthServiceBase>;
   const routeStub = { snapshot: { queryParamMap: convertToParamMap({}) } };
 
   /** Crea el componente con los query params dados en la URL. */
@@ -29,7 +30,7 @@ describe('ClientsListComponent — búsqueda y filtros en la URL (#198)', () => 
     customersSpy.list.and.returnValue(of([]));
     const usersSpy = jasmine.createSpyObj('UsersService', ['listCollectors']);
     usersSpy.listCollectors.and.returnValue(of([]));
-    const authSpy = jasmine.createSpyObj('AuthServiceBase', ['hasAnyRole']);
+    authSpy = jasmine.createSpyObj('AuthServiceBase', ['hasAnyRole']);
     authSpy.hasAnyRole.and.returnValue(true);
 
     await TestBed.configureTestingModule({
@@ -56,6 +57,15 @@ describe('ClientsListComponent — búsqueda y filtros en la URL (#198)', () => 
       search: 'gomez',
       collectorId: 'col-1',
     });
+  });
+
+  it('sin permiso para filtrar por cobrador ignora el cobrador de la URL', () => {
+    authSpy.hasAnyRole.and.returnValue(false);
+
+    createWith({ q: 'gomez', collector: 'col-1' });
+
+    expect(component.selectedCollectorId).toBeNull();
+    expect(customersSpy.list).toHaveBeenCalledWith({ search: 'gomez' });
   });
 
   it('ignora un estado desconocido', () => {

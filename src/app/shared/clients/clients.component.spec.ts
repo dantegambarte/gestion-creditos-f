@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { MessageService } from 'primeng/api';
@@ -243,6 +243,24 @@ describe('ClientsComponent', () => {
         replaceUrl: true,
       });
     });
+
+    it('al escribir actualiza la URL una sola vez, después del debounce', fakeAsync(() => {
+      routerSpy.navigate.calls.reset();
+      for (const term of ['j', 'ju', 'jua', 'juan']) {
+        component.searchTerm = term;
+        component.onSearchChange();
+      }
+      tick(299);
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+
+      tick(1);
+
+      expect(routerSpy.navigate).toHaveBeenCalledTimes(1);
+      expect(routerSpy.navigate.calls.mostRecent().args[1]?.queryParams).toEqual({
+        q: 'juan',
+        risk: null,
+      });
+    }));
 
     it('sin búsqueda ni filtro limpia los parámetros', () => {
       component.searchTerm = '  ';
