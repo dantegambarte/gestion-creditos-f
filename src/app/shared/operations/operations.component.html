@@ -22,6 +22,8 @@
           type="text"
           placeholder="Buscar por cliente o DNI"
           [(ngModel)]="searchTerm"
+          (ngModelChange)="onSearchChange()"
+          data-cy="operations-search-input"
           class="h-11 w-full rounded-xl py-0 pl-3 pr-10 text-sm"
         />
         @if (searchTerm) {
@@ -30,7 +32,7 @@
             class="operations-search__clear"
             aria-label="Limpiar búsqueda"
             data-cy="operations-search-clear"
-            (click)="searchTerm = ''"
+            (click)="searchTerm = ''; onFiltersChange()"
           >
             <i class="pi pi-times"></i>
           </button>
@@ -40,6 +42,7 @@
       <p-dropdown
         [options]="statusOptions"
         [(ngModel)]="selectedStatus"
+        (ngModelChange)="onFiltersChange()"
         placeholder="Estado"
         [filter]="statusOptions.length > 10"
         filterBy="label"
@@ -66,6 +69,7 @@
         <p-dropdown
           [options]="paymentConditionOptions"
           [(ngModel)]="selectedPaymentCondition"
+          (ngModelChange)="onFiltersChange()"
           placeholder="Contado / Financiada"
           optionLabel="label"
           optionValue="value"
@@ -78,6 +82,7 @@
       <p-dropdown
         [options]="sellerOptions"
         [(ngModel)]="selectedSeller"
+        (ngModelChange)="onFiltersChange()"
         placeholder="Vendedor"
         [filter]="sellerOptions.length > 10"
         filterBy="label"

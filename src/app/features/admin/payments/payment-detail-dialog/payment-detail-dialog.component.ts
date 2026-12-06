@@ -17,7 +17,12 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { AppError } from '../../../../core/models/app-error';
 import { CurrencyArsPipe } from '../../../../core/pipes/currency-ars.pipe';
-import { PaymentDetail, PaymentStatus } from '../../../collector/models/payment.model';
+import {
+  CANCELLED_BY_COLLECTOR_LABEL,
+  isCancelledByCollector,
+  PaymentDetail,
+  PaymentStatus,
+} from '../../../collector/models/payment.model';
 import { PaymentsService } from '../../../collector/payments.service';
 import { CashStatusService } from '../../cash-register/cash-status.service';
 
@@ -105,6 +110,26 @@ export class PaymentDetailDialogComponent implements OnChanges {
       APPROVED: 'Aprobado',
       REJECTED: 'Rechazado',
     }[status];
+  }
+
+  /** Etiqueta del estado de un cobro; distingue la anulación del cobrador (#204). */
+  paymentStatusLabel(p: PaymentDetail): string {
+    return isCancelledByCollector(p) ? CANCELLED_BY_COLLECTOR_LABEL : this.statusLabel(p.status);
+  }
+
+  /** Severidad del tag de estado; una anulación no es un rechazo (#204). */
+  paymentStatusSeverity(p: PaymentDetail): 'success' | 'warning' | 'danger' | 'secondary' {
+    return isCancelledByCollector(p) ? 'secondary' : this.statusSeverity(p.status);
+  }
+
+  /** ¿La pre-carga la anuló su propio cobrador? (#204) */
+  isCancelled(p: PaymentDetail): boolean {
+    return isCancelledByCollector(p);
+  }
+
+  /** Título del recuadro del motivo: no contradice al tag en una anulación (#204). */
+  reasonTitle(p: PaymentDetail): string {
+    return isCancelledByCollector(p) ? 'Motivo de anulación' : 'Motivo de rechazo';
   }
 
   /**

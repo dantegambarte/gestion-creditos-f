@@ -16,6 +16,7 @@ import { FormatService } from '../../../core/services/format.service';
 import { HeaderService } from '../../../core/services/header.service';
 import { ErrorStateComponent } from '../../../shared/states/error-state/error-state.component';
 import { CommissionsService } from '../../admin/commissions/commissions.service';
+import { CommissionProductsPipe } from '../../admin/commissions/commission-products.pipe';
 import { FfBackTopFabComponent } from '../../../shared/components/back-top-fab/ff-back-top-fab.component';
 import {
   COMMISSION_STATUS_FILTER_OPTIONS,
@@ -41,6 +42,7 @@ import { paymentMethodLabel } from '../../../shared/models/payment-method-labels
     ToastModule,
     ErrorStateComponent,
     FfBackTopFabComponent,
+    CommissionProductsPipe,
   ],
   providers: [{ provide: MessageService, useClass: DedupMessageService }],
   templateUrl: './seller-commissions.component.html',

@@ -15,6 +15,8 @@ export interface Payment {
   createdAt: string;
   approvedAt: string | null;
   approvedBy: string | null;
+  /** Cobrador que cargó el cobro (null en cobros directos del admin). */
+  collectorId: string | null;
   installmentNumber: number;
   amountDue: number;
   dueDate: string;
@@ -35,11 +37,23 @@ export interface Payment {
   concepto: string;
 }
 
+/** Etiqueta de una pre-carga anulada por el cobrador, vista por el admin (#204). */
+export const CANCELLED_BY_COLLECTOR_LABEL = 'Anulado por el cobrador';
+
+/**
+ * Una pre-carga rechazada por el mismo cobrador que la cargó es una anulación
+ * (#204): el back reutiliza el rechazo y deja approved_by = collector_id.
+ */
+export function isCancelledByCollector(
+  p: Pick<Payment, 'status' | 'approvedBy' | 'collectorId'>,
+): boolean {
+  return p.status === 'REJECTED' && !!p.collectorId && p.approvedBy === p.collectorId;
+}
+
 export interface PaymentDetail extends Payment {
   amountPaid: number;
   penaltyAmount: number;
   customerId: string;
-  collectorId: string | null;
   isReversal: boolean;
   adminDirect: boolean;
   reversalReason: string | null;
@@ -152,6 +166,7 @@ export interface PaymentRaw {
   created_at: string;
   approved_at: string | null;
   approved_by: string | null;
+  collector_id?: string | null;
   installment_number: number;
   amount_due: number;
   due_date: string;

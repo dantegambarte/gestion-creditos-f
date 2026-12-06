@@ -9,6 +9,7 @@ import {
   SimpleChanges,
   inject,
 } from '@angular/core';
+import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
 import { TooltipModule } from 'primeng/tooltip';
@@ -29,6 +30,11 @@ import { WaiveDialogComponent } from '../waive-dialog/waive-dialog.component';
 import { FfBackTopFabComponent } from '../../../../../shared/components/back-top-fab/ff-back-top-fab.component';
 import { ScheduleVisitDialogComponent } from '../schedule-visit-dialog/schedule-visit-dialog.component';
 import { paymentMethodLabel } from '../../../../../shared/models/payment-method-labels';
+import {
+  PaymentDialogComponent,
+  PaymentDialogItem,
+} from '../../../../collector/collection-sheet-detail/payment-dialog/payment-dialog.component';
+import { CollectionDialogSuccess } from '../../../../collector/collection-sheet-detail/sheet-dialog.model';
 
 @Component({
   selector: 'app-credit-schedule-panel',
@@ -43,6 +49,7 @@ import { paymentMethodLabel } from '../../../../../shared/models/payment-method-
     DirectPaymentDialogComponent,
     FfBackTopFabComponent,
     ScheduleVisitDialogComponent,
+    PaymentDialogComponent,
   ],
   templateUrl: './credit-schedule-panel.component.html',
 })
@@ -51,6 +58,8 @@ export class CreditSchedulePanelComponent implements OnChanges, OnDestroy {
   @Input() canActOnInstallments = false;
   /** Habilita SOLO el botón "Programar visita" (admin, vendedor y mixto). */
   @Input() canScheduleVisits = false;
+  /** Habilita "Cobrar" como precarga (vendedor-cobrador, #195). */
+  @Input() canPreloadPayments = false;
   /**
    * Saldo total pendiente del crédito (lo adeudado). Lo calcula el padre
    * (settlementTotalAmount) y se recibe por Input para no duplicar la fórmula.
@@ -62,6 +71,7 @@ export class CreditSchedulePanelComponent implements OnChanges, OnDestroy {
   @Output() reloadNeeded = new EventEmitter<void>();
 
   private readonly paymentsService = inject(PaymentsService);
+  private readonly msg = inject(MessageService);
   private destroy$ = new Subject<void>();
 
   selectedInstallment: CreditDetail['installments'][number] | null = null;
@@ -80,9 +90,17 @@ export class CreditSchedulePanelComponent implements OnChanges, OnDestroy {
   directInstallment: CreditDetail['installments'][number] | null = null;
   showScheduleVisitDialog = false;
   scheduleVisitInstallment: CreditDetail['installments'][number] | null = null;
+  showPreloadDialog = false;
+  preloadItem: PaymentDialogItem | null = null;
 
   /** Estados de cuota sobre los que el admin puede programar una visita. */
   private readonly SCHEDULABLE_STATUSES = ['PENDING', 'PARTIAL', 'OVERDUE'];
+
+  /**
+   * Estados de cuota sobre los que se puede registrar un cobro. Constante propia:
+   * no depende de los estados programables aunque hoy coincidan.
+   */
+  private readonly PRELOADABLE_STATUSES = ['PENDING', 'PARTIAL', 'OVERDUE'];
 
   /** True si la cuota admite programar una visita (no pagada / no terminal). */
   canScheduleVisit(inst: CreditDetail['installments'][number]): boolean {
@@ -196,6 +214,65 @@ export class CreditSchedulePanelComponent implements OnChanges, OnDestroy {
   openScheduleVisitDialog(inst: CreditDetail['installments'][number]): void {
     this.scheduleVisitInstallment = inst;
     this.showScheduleVisitDialog = true;
+  }
+
+  /**
+   * True si la cuota admite un cobro: no está pagada ni terminal y las precargas
+   * pendientes no cubren ya su saldo (misma cuenta que el backend al crearla).
+   */
+  canPreload(inst: CreditDetail['installments'][number]): boolean {
+    const free = inst.amountDue - inst.amountPaid - inst.pendingPrecargaAmount;
+    return this.PRELOADABLE_STATUSES.includes(inst.status) && free > 0;
+  }
+
+  /** True si la cuota tiene precargas de cobro esperando aprobación. */
+  hasPendingPrecarga(inst: CreditDetail['installments'][number]): boolean {
+    return inst.pendingPrecargaAmount > 0;
+  }
+
+  /** Suma de las precargas pendientes de todas las cuotas del crédito. */
+  get pendingPrecargaTotal(): number {
+    return (this.credit?.installments ?? []).reduce((sum, i) => sum + i.pendingPrecargaAmount, 0);
+  }
+
+  /**
+   * Abre el diálogo de precarga del cobrador con la cuota del detalle. El tope
+   * del excedente es lo adeudado del crédito menos las precargas pendientes, así
+   * el diálogo avisa antes de guardar en vez de esperar el 422 del backend.
+   * @param inst Cuota a cobrar
+   */
+  openPreloadDialog(inst: CreditDetail['installments'][number]): void {
+    if (!this.credit) return;
+    this.preloadItem = {
+      installmentId: inst.id,
+      installmentNumber: inst.installmentNumber,
+      customerName: this.credit.customerName,
+      collectionReference: `Cuota ${inst.installmentNumber} de ${this.credit.installmentsCount}`,
+      amountDue: inst.amountDue,
+      amountPaid: inst.amountPaid,
+      penaltyAmount: inst.penaltyAmount,
+      // El diálogo toma el tope del excedente de live.creditPendingBalance. El
+      // detalle no tiene una capa viva aparte (como la planilla): los importes
+      // repiten los de la cuota recién cargada y live solo agrega el tope.
+      live: {
+        amountDue: inst.amountDue,
+        amountPaid: inst.amountPaid,
+        penaltyAmount: inst.penaltyAmount,
+        creditPendingBalance: Math.max(this.owedAmount - this.pendingPrecargaTotal, 0),
+      },
+    };
+    this.showPreloadDialog = true;
+  }
+
+  /**
+   * La precarga quedó registrada (pendiente de aprobación): avisa y recarga el
+   * crédito para que el detalle muestre el cobro pendiente.
+   * @param result Toast armado por el diálogo
+   */
+  onPreloaded(result: CollectionDialogSuccess): void {
+    this.msg.add(result.toast);
+    this.paymentsLoaded = false;
+    this.reloadNeeded.emit();
   }
 
   /**

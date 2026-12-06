@@ -145,6 +145,57 @@ describe('CreditDetailComponent — etiquetas y totales', () => {
   });
 });
 
+describe('CreditDetailComponent — cobrar como precarga (#195)', () => {
+  /** Crea el componente (sin template) con el rol indicado. */
+  function create(role: string): CreditDetailComponent {
+    const creditsSpy = jasmine.createSpyObj('CreditsService', ['getById']);
+    creditsSpy.getById.and.returnValue(NEVER);
+    TestBed.configureTestingModule({
+      imports: [CreditDetailComponent],
+      providers: [
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({})) } },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
+        { provide: CreditsService, useValue: creditsSpy },
+        { provide: PaymentsService, useValue: {} },
+        {
+          provide: HeaderService,
+          useValue: jasmine.createSpyObj('HeaderService', ['set', 'reset']),
+        },
+        {
+          provide: AuthServiceBase,
+          useValue: {
+            hasRole: (r: string) => r === role,
+            hasAnyRole: (rs: string[]) => rs.includes(role),
+          },
+        },
+        { provide: CashStatusService, useValue: { resolve: () => of('OPEN') } },
+      ],
+    }).overrideComponent(CreditDetailComponent, { set: { template: '' } });
+    return TestBed.createComponent(CreditDetailComponent).componentInstance;
+  }
+
+  it('el vendedor-cobrador puede cobrar en un crédito activo', () => {
+    const c = create('SELLER_COLLECTOR');
+    c.credit = { status: 'ACTIVE', installments: [] } as never;
+    expect(c.canPreloadPayments).toBeTrue();
+  });
+
+  it('no en un crédito que no está activo', () => {
+    const c = create('SELLER_COLLECTOR');
+    c.credit = { status: 'SETTLED', installments: [] } as never;
+    expect(c.canPreloadPayments).toBeFalse();
+  });
+
+  it('ni el vendedor, ni el cobrador puro, ni el admin (que tiene su cobro directo)', () => {
+    for (const role of ['SELLER', 'COLLECTOR', 'ADMIN']) {
+      TestBed.resetTestingModule();
+      const c = create(role);
+      c.credit = { status: 'ACTIVE', installments: [] } as never;
+      expect(c.canPreloadPayments).withContext(role).toBeFalse();
+    }
+  });
+});
+
 describe('CreditDetailComponent — cancelación anticipada', () => {
   /** Crea el componente con la lista de pagos respondiendo según `list$`. */
   function create(list$: Observable<unknown>): CreditDetailComponent {
