@@ -1,12 +1,8 @@
 <div class="ff-page py-4">
   <div class="flex items-center justify-between mb-6">
     <div>
-      <h1 class="text-2xl font-bold text-[var(--ff-text-primary)]">
-        Mis Cobros
-      </h1>
-      <p class="text-sm text-[var(--ff-text-secondary)]">
-        Historial de pre-cargas registradas.
-      </p>
+      <h1 class="text-2xl font-bold text-[var(--ff-text-primary)]">Mis Cobros</h1>
+      <p class="text-sm text-[var(--ff-text-secondary)]">Historial de pre-cargas registradas.</p>
     </div>
     <p-button
       icon="pi pi-refresh"
@@ -91,7 +87,9 @@
 
       @if (filteredPayments.length === 0) {
         <p class="py-8 text-center text-sm text-[var(--ff-text-muted)]">
-          {{ hasActiveFilters ? "No encontramos cobros con esos filtros." : "Sin cobros registrados." }}
+          {{
+            hasActiveFilters ? 'No encontramos cobros con esos filtros.' : 'Sin cobros registrados.'
+          }}
         </p>
       } @else {
         <p-table
@@ -110,15 +108,14 @@
               <th>Método</th>
               <th class="text-center">Estado</th>
               <th>Fecha</th>
+              <th></th>
             </tr>
           </ng-template>
           <ng-template pTemplate="body" let-p>
             <tr>
               <td class="font-medium">
                 {{ p.customerName }}
-                <span class="ml-1 text-xs text-[var(--ff-text-muted)]">{{
-                  p.customerDni
-                }}</span>
+                <span class="ml-1 text-xs text-[var(--ff-text-muted)]">{{ p.customerDni }}</span>
               </td>
               <td>Cuota {{ p.installmentNumber }}</td>
               <td class="text-right font-semibold text-blue-600">
@@ -128,23 +125,33 @@
                 {{ paymentMethodLabel(p.paymentMethod) }}
               </td>
               <td class="text-center">
-                @if (p.status === "REJECTED" && p.rejectionReason) {
+                @if (p.status === 'REJECTED' && p.rejectionReason) {
                   <p-tag
-                    [value]="statusLabel(p.status)"
-                    [severity]="statusSeverity(p.status)"
+                    [value]="paymentStatusLabel(p)"
+                    [severity]="paymentStatusSeverity(p)"
                     [pTooltip]="p.rejectionReason"
                     tooltipPosition="top"
                     styleClass="cursor-help"
                   />
                 } @else {
-                  <p-tag
-                    [value]="statusLabel(p.status)"
-                    [severity]="statusSeverity(p.status)"
-                  />
+                  <p-tag [value]="paymentStatusLabel(p)" [severity]="paymentStatusSeverity(p)" />
                 }
               </td>
               <td class="text-sm text-[var(--ff-text-secondary)]">
-                {{ p.createdAt | date: "dd/MM/yyyy HH:mm" }}
+                {{ p.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+              </td>
+              <td class="text-right">
+                @if (p.status === 'PENDING') {
+                  <p-button
+                    label="Anular"
+                    icon="pi pi-times"
+                    severity="danger"
+                    [text]="true"
+                    size="small"
+                    data-cy="collector-payment-cancel"
+                    (onClick)="openCancel(p)"
+                  />
+                }
               </td>
             </tr>
           </ng-template>
@@ -162,11 +169,11 @@
                   <p class="truncate font-medium">{{ p.customerName }}</p>
                   <p class="text-xs text-[var(--ff-text-muted)]">{{ p.customerDni }}</p>
                 </div>
-                @if (p.status === "REJECTED" && p.rejectionReason) {
+                @if (p.status === 'REJECTED' && p.rejectionReason) {
                   <p-tag
                     class="shrink-0"
-                    [value]="statusLabel(p.status)"
-                    [severity]="statusSeverity(p.status)"
+                    [value]="paymentStatusLabel(p)"
+                    [severity]="paymentStatusSeverity(p)"
                     [pTooltip]="p.rejectionReason"
                     tooltipPosition="top"
                     styleClass="cursor-help"
@@ -174,24 +181,83 @@
                 } @else {
                   <p-tag
                     class="shrink-0"
-                    [value]="statusLabel(p.status)"
-                    [severity]="statusSeverity(p.status)"
+                    [value]="paymentStatusLabel(p)"
+                    [severity]="paymentStatusSeverity(p)"
                   />
                 }
               </div>
               <div class="mt-2 flex items-center justify-between text-sm">
                 <span class="text-[var(--ff-text-secondary)]">Cuota {{ p.installmentNumber }}</span>
-                <span class="font-semibold text-blue-600">{{ p.amountReceived | currencyArs: 2 }}</span>
+                <span class="font-semibold text-blue-600">{{
+                  p.amountReceived | currencyArs: 2
+                }}</span>
               </div>
               <p class="mt-1 text-xs text-[var(--ff-text-secondary)]">
                 {{ paymentMethodLabel(p.paymentMethod) }}
-                · {{ p.createdAt | date: "dd/MM/yyyy HH:mm" }}
+                · {{ p.createdAt | date: 'dd/MM/yyyy HH:mm' }}
               </p>
+              @if (p.status === 'PENDING') {
+                <div class="mt-2 flex justify-end">
+                  <p-button
+                    label="Anular"
+                    icon="pi pi-times"
+                    severity="danger"
+                    [outlined]="true"
+                    size="small"
+                    data-cy="collector-payment-cancel"
+                    (onClick)="openCancel(p)"
+                  />
+                </div>
+              }
             </article>
           }
         </div>
       }
     </p-card>
-    <ff-back-top-fab [itemCount]="filteredPayments.length" dataCy="collector-payments-back-top-action" />
+    <ff-back-top-fab
+      [itemCount]="filteredPayments.length"
+      dataCy="collector-payments-back-top-action"
+    />
   }
+
+  <!-- #204: el cobrador anula su pre-carga pendiente y la vuelve a cargar. -->
+  <p-dialog
+    header="Anular cobro"
+    [visible]="!!cancelTarget"
+    (visibleChange)="$event || closeCancel()"
+    [modal]="true"
+    [draggable]="false"
+    [style]="{ width: '28rem', maxWidth: 'calc(100vw - 2rem)' }"
+    data-cy="collector-payment-cancel-dialog"
+  >
+    @if (cancelTarget) {
+      <p class="text-sm">
+        Vas a anular el cobro de
+        <strong>{{ cancelTarget.amountReceived | currencyArs: 2 }}</strong>
+        de {{ cancelTarget.customerName }} (cuota {{ cancelTarget.installmentNumber }}). Después
+        podés volver a cargarlo con el monto correcto.
+      </p>
+      <label class="mt-3 block text-sm font-medium" for="cancel-reason">Motivo (opcional)</label>
+      <textarea
+        id="cancel-reason"
+        pInputTextarea
+        class="mt-1 w-full"
+        rows="2"
+        maxlength="500"
+        placeholder="Anulada por el cobrador"
+        [(ngModel)]="cancelReason"
+        data-cy="collector-payment-cancel-reason"
+      ></textarea>
+    }
+    <ng-template pTemplate="footer">
+      <p-button label="Volver" [text]="true" [disabled]="cancelling" (onClick)="closeCancel()" />
+      <p-button
+        label="Anular cobro"
+        severity="danger"
+        [loading]="cancelling"
+        data-cy="collector-payment-cancel-confirm"
+        (onClick)="confirmCancel()"
+      />
+    </ng-template>
+  </p-dialog>
 </div>

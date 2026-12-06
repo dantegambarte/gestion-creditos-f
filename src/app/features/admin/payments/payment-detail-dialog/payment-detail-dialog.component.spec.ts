@@ -42,6 +42,25 @@ describe('PaymentDetailDialogComponent', () => {
     return c;
   }
 
+  describe('anulación del cobrador (#204)', () => {
+    const cancelled = { status: 'REJECTED', approvedBy: 'u-col', collectorId: 'u-col' } as never;
+    const rejected = { status: 'REJECTED', approvedBy: 'u-admin', collectorId: 'u-col' } as never;
+
+    it('el tag dice "Anulado por el cobrador" en gris; un rechazo del admin sigue en rojo', () => {
+      const c = create();
+      expect(c.paymentStatusLabel(cancelled)).toBe('Anulado por el cobrador');
+      expect(c.paymentStatusSeverity(cancelled)).toBe('secondary');
+      expect(c.paymentStatusLabel(rejected)).toBe('Rechazado');
+      expect(c.paymentStatusSeverity(rejected)).toBe('danger');
+    });
+
+    it('el recuadro del motivo dice "Motivo de anulación" y no "de rechazo"', () => {
+      const c = create();
+      expect(c.reasonTitle(cancelled)).toBe('Motivo de anulación');
+      expect(c.reasonTitle(rejected)).toBe('Motivo de rechazo');
+    });
+  });
+
   it('bloquea aprobar cobro y avisa si falla la consulta de caja', () => {
     const addSpy = spyOn(msg, 'add');
     cashStatusSpy.checkAction.and.returnValue(of(unknown));
