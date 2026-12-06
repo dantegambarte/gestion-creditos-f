@@ -309,4 +309,29 @@ describe('PaymentsService', () => {
       req.flush({ ok: true, data: null, message: '' });
     });
   });
+
+  describe('cancel (#204)', () => {
+    it('anula la pre-carga propia con el motivo escrito', () => {
+      service.cancel('pay-1', 'Puse un cero de más').subscribe();
+      const req = httpMock.expectOne(`${BASE}/payments/pay-1/cancel`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ reason: 'Puse un cero de más' });
+      req.flush({ ok: true, data: null, message: '' });
+    });
+
+    it('sin motivo manda el body vacío (el back pone el de por defecto)', () => {
+      service.cancel('pay-1', '   ').subscribe();
+      const req = httpMock.expectOne(`${BASE}/payments/pay-1/cancel`);
+      expect(req.request.body).toEqual({});
+      req.flush({ ok: true, data: null, message: '' });
+    });
+
+    it('el listado mapea collector_id', () => {
+      let collectorId: string | null | undefined;
+      service.list().subscribe((items) => (collectorId = items[0].collectorId));
+      const req = httpMock.expectOne((r) => r.url === `${BASE}/payments`);
+      req.flush({ ok: true, data: [{ ...mockPaymentRaw, collector_id: 'u-col' }], message: '' });
+      expect(collectorId).toBe('u-col');
+    });
+  });
 });
