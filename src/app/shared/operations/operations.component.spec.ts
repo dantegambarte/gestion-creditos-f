@@ -1,6 +1,6 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Table } from 'primeng/table';
 import { of } from 'rxjs';
 
@@ -149,5 +149,106 @@ describe('OperationsComponent', () => {
 
     expect(component.searchTerm).toBe('');
     expect(fixture.nativeElement.querySelector('[data-cy="operations-search-clear"]')).toBeNull();
+  });
+  describe('búsqueda y filtros en la URL (#200)', () => {
+    /** Recrea el componente con los query params dados en la URL. */
+    const createWith = (params: Record<string, string>) => {
+      const route = TestBed.inject(ActivatedRoute);
+      spyOnProperty(route.snapshot, 'queryParamMap').and.returnValue(convertToParamMap(params));
+      fixture = TestBed.createComponent(OperationsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    };
+
+    it('al volver restaura búsqueda y filtros desde la URL', () => {
+      createWith({
+        q: 'juan',
+        status: 'PENDING_APPROVAL',
+        type: 'SALE',
+        condition: 'CASH',
+        seller: 'Vendedor Demo',
+      });
+
+      expect(component.searchTerm).toBe('juan');
+      expect(component.selectedStatus).toBe('PENDING_APPROVAL');
+      expect(component.selectedType).toBe('SALE');
+      expect(component.selectedPaymentCondition).toBe('CASH');
+      expect(component.selectedSeller).toBe('Vendedor Demo');
+    });
+
+    it('descarta un vendedor de la URL que no está en el listado y lo saca de la URL', () => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigate');
+
+      createWith({ q: 'juan', seller: 'Vendedor Renombrado' });
+
+      expect(component.selectedSeller).toBeNull();
+      expect(navigate.calls.mostRecent().args[1]?.queryParams).toEqual(
+        jasmine.objectContaining({ q: 'juan', seller: null }),
+      );
+    });
+
+    it('al escribir actualiza la URL una sola vez, después del debounce', fakeAsync(() => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigate');
+      for (const term of ['j', 'ju', 'jua', 'juan']) {
+        component.searchTerm = term;
+        component.onSearchChange();
+      }
+      tick(299);
+      expect(navigate).not.toHaveBeenCalled();
+
+      tick(1);
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate.calls.mostRecent().args[1]?.queryParams?.['q']).toBe('juan');
+    }));
+
+    it('ignora valores desconocidos y la condición de pago si el tipo no es venta', () => {
+      createWith({ status: 'BORRADO', type: 'LOAN', condition: 'CASH' });
+
+      expect(component.selectedStatus).toBeNull();
+      expect(component.selectedType).toBe('LOAN');
+      expect(component.selectedPaymentCondition).toBeNull();
+    });
+
+    it('al cambiar un filtro actualiza la URL sin apilar historial', () => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigate');
+      component.searchTerm = ' juan ';
+      component.selectedStatus = 'ACTIVE';
+
+      component.onFiltersChange();
+
+      expect(navigate).toHaveBeenCalledWith([], {
+        relativeTo: TestBed.inject(ActivatedRoute),
+        queryParams: { q: 'juan', status: 'ACTIVE', type: null, condition: null, seller: null },
+        replaceUrl: true,
+      });
+    });
+
+    it('la cruz de la búsqueda también la saca de la URL', () => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigate');
+      component.searchTerm = 'juan';
+      fixture.detectChanges();
+
+      fixture.nativeElement.querySelector('[data-cy="operations-search-clear"]').click();
+
+      expect(component.searchTerm).toBe('');
+      expect(navigate.calls.mostRecent().args[1]?.queryParams?.['q']).toBeNull();
+    });
+
+    it('limpiar filtros también limpia la URL', () => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigate');
+      component.searchTerm = 'juan';
+      component.selectedType = 'SALE';
+
+      component.clearFilters();
+
+      expect(navigate.calls.mostRecent().args[1]?.queryParams).toEqual({
+        q: null,
+        status: null,
+        type: null,
+        condition: null,
+        seller: null,
+      });
+    });
   });
 });
