@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { FfBackTopFabComponent } from './../components/back-top-fab/ff-back-top-fab.component';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { MessageService } from 'primeng/api';
 import { DedupMessageService } from '../../core/services/dedup-message.service';
@@ -90,6 +90,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthServiceBase);
   private readonly header = inject(HeaderService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   clients: Client[] = [];
   loading = false;
@@ -162,8 +163,30 @@ export class ClientsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.header.set([{ label: 'Clientes' }]);
+    this.restoreFiltersFromUrl();
     this.loadCollectors();
     this.loadClients();
+  }
+
+  /**
+   * Guarda búsqueda y filtro en la URL (#198) para que, al volver del detalle
+   * del cliente con "atrás", la lista quede como estaba. replaceUrl evita
+   * apilar una entrada de historial por cada letra.
+   */
+  onFiltersChange(): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { q: this.searchTerm.trim() || null, risk: this.selectedFilter || null },
+      replaceUrl: true,
+    });
+  }
+
+  /** Restaura búsqueda y filtro desde la URL; ignora un riesgo desconocido. */
+  private restoreFiltersFromUrl(): void {
+    const params = this.route.snapshot.queryParamMap;
+    this.searchTerm = params.get('q') ?? '';
+    const risk = params.get('risk');
+    this.selectedFilter = this.filterOptions.some((o) => o.value && o.value === risk) ? risk : null;
   }
 
   ngOnDestroy(): void {
