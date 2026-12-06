@@ -1,8 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CurrencyArsPipe } from '../../../../core/pipes/currency-ars.pipe';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Subject, Subscription } from 'rxjs';
+import { debounceTime } from 'rxjs/operators';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
 import { InputTextModule } from 'primeng/inputtext';
@@ -41,7 +43,7 @@ import { FfBackTopFabComponent } from '../../../../shared/components/back-top-fa
   templateUrl: './credits-list.component.html',
   styleUrl: './credits-list.component.scss',
 })
-export class CreditsListComponent implements OnInit {
+export class CreditsListComponent implements OnInit, OnDestroy {
   private readonly creditsService = inject(CreditsService);
   private readonly auth = inject(AuthServiceBase);
   private readonly router = inject(Router);
@@ -81,20 +83,36 @@ export class CreditsListComponent implements OnInit {
     ]);
   }
 
+  /** Teclas de la búsqueda: la URL se sincroniza con debounce (#200). */
+  private readonly searchSubject = new Subject<void>();
+  private searchSub?: Subscription;
+
   ngOnInit(): void {
     this.header.set([{ label: 'Operaciones' }]);
     this.restoreFiltersFromUrl();
     this.load();
+    this.searchSub = this.searchSubject
+      .pipe(debounceTime(300))
+      .subscribe(() => this.syncFiltersToUrl());
   }
 
+  ngOnDestroy(): void {
+    this.searchSub?.unsubscribe();
+  }
+
+  /** Cambio de estado o tipo: guarda los filtros en la URL y recarga del back. */
   applyFilters(): void {
     this.syncFiltersToUrl();
     this.load();
   }
 
+  /**
+   * Cambio en la búsqueda: filtra en el acto (es local) y actualiza la URL
+   * 300 ms después de la última tecla, no en cada una.
+   */
   onSearchChange(): void {
-    this.syncFiltersToUrl();
     this.applyClientFilters();
+    this.searchSubject.next();
   }
 
   /**
