@@ -198,6 +198,17 @@ describe('OperationsComponent', () => {
       });
     });
 
+    it('la cruz de la búsqueda también la saca de la URL', () => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigate');
+      component.searchTerm = 'juan';
+      fixture.detectChanges();
+
+      fixture.nativeElement.querySelector('[data-cy="operations-search-clear"]').click();
+
+      expect(component.searchTerm).toBe('');
+      expect(navigate.calls.mostRecent().args[1]?.queryParams?.['q']).toBeNull();
+    });
+
     it('limpiar filtros también limpia la URL', () => {
       const navigate = spyOn(TestBed.inject(Router), 'navigate');
       component.searchTerm = 'juan';
