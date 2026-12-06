@@ -159,7 +159,14 @@
                 <th>Acción</th>
               </tr>
             </thead>
-            @for (group of filteredGroups; track group.key) {
+            @for (group of filteredGroups; track group.key; let first = $first) {
+              @if (!first) {
+                <tbody class="sheet-group-gap" aria-hidden="true">
+                  <tr>
+                    <td colspan="8"></td>
+                  </tr>
+                </tbody>
+              }
               <tbody class="sheet-customer-group" data-cy="sheet-customer-card">
                 <tr class="sheet-customer-head">
                   <td colspan="8">

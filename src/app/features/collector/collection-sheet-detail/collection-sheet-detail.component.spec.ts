@@ -342,7 +342,7 @@ describe('CollectionSheetDetailComponent', () => {
 
     it('etiqueta el motivo de inclusión en cada fila de crédito', () => {
       expect(c.reasonLabel(item({ inclusionReason: 'SCHEDULED_VISIT' }))).toBe('Visita programada');
-      expect(c.reasonLabel(item({ inclusionReason: 'OVERDUE' }))).toBe('Vencida');
+      expect(c.reasonLabel(item({ inclusionReason: 'OVERDUE' }))).toBeNull();
       expect(c.reasonLabel(item({ inclusionReason: 'DUE_TODAY' }))).toBeNull();
     });
   });

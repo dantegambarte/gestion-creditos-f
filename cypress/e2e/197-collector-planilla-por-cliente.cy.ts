@@ -193,12 +193,12 @@ function sharedCases(width: number, height: number, rowSelector: string): void {
     cy.contains('Además adeuda').should('not.exist');
   });
 
-  it('muestra el badge de razón en cada fila de crédito', () => {
+  it('muestra solo el badge de visita programada; no repite Vencida', () => {
     visitSheet(width, height);
     customerCard('Osvaldo Medina').within(() => {
-      cy.get('[data-cy="sheet-credit-reason"]').should('have.length', 2);
+      cy.get('[data-cy="sheet-credit-reason"]').should('have.length', 1);
       cy.contains('[data-cy="sheet-credit-reason"]', 'Visita programada').should('exist');
-      cy.contains('[data-cy="sheet-credit-reason"]', 'Vencida').should('exist');
+      cy.contains('[data-cy="sheet-credit-reason"]', 'Vencida').should('not.exist');
     });
   });
 

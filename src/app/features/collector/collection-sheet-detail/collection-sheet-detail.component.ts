@@ -285,9 +285,6 @@ export class CollectionSheetDetailComponent implements OnInit {
     switch (item.inclusionReason) {
       case 'SCHEDULED_VISIT':
         return 'Visita programada';
-      case 'OVERDUE':
-      case 'OVERDUE_UNSCHEDULED':
-        return 'Vencida';
       default:
         return null;
     }
