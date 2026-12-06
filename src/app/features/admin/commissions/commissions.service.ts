@@ -142,11 +142,8 @@ export class CommissionsService {
       user_id: payload.userId,
       payment_method: payload.paymentMethod,
     };
-    if (payload.transferReference)
-      body['transfer_reference'] = payload.transferReference;
-    return this.api
-      .post<LiquidationRaw>('commissions/liquidate', body)
-      .pipe(map(toLiquidation));
+    if (payload.transferReference) body['transfer_reference'] = payload.transferReference;
+    return this.api.post<LiquidationRaw>('commissions/liquidate', body).pipe(map(toLiquidation));
   }
 
   /**
@@ -155,9 +152,7 @@ export class CommissionsService {
    * @returns
    */
   getSalary(userId: string): Observable<Salary> {
-    return this.api
-      .get<SalaryRaw>(`commissions/salary/${userId}`)
-      .pipe(map(toSalary));
+    return this.api.get<SalaryRaw>(`commissions/salary/${userId}`).pipe(map(toSalary));
   }
 
   /**

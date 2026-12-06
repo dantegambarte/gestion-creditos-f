@@ -3,9 +3,7 @@
 <div class="p-6 space-y-6">
   <div class="flex items-center justify-between">
     <div>
-      <h1 class="text-2xl font-bold text-[var(--ff-text-primary)]">
-        Mis comisiones
-      </h1>
+      <h1 class="text-2xl font-bold text-[var(--ff-text-primary)]">Mis comisiones</h1>
       <p class="text-sm text-[var(--ff-text-secondary)]">
         Comisiones generadas por tus ventas y liquidaciones recibidas.
       </p>
@@ -85,18 +83,13 @@
               <span class="text-xs text-[var(--ff-text-muted)]">{{
                 creditTypeLabel(c.creditType)
               }}</span>
-              <span class="ml-1 font-mono text-sm">{{
-                formatCurrency(c.creditAmount)
-              }}</span>
+              <span class="ml-1 font-mono text-sm">{{ formatCurrency(c.creditAmount) }}</span>
             </td>
             <td class="text-right font-semibold text-blue-600 font-mono">
               {{ formatCurrency(c.amount) }}
             </td>
             <td class="text-center">
-              <p-tag
-                [value]="statusLabel(c.status)"
-                [severity]="statusSeverity(c.status)"
-              />
+              <p-tag [value]="statusLabel(c.status)" [severity]="statusSeverity(c.status)" />
             </td>
           </tr>
         </ng-template>
@@ -136,9 +129,7 @@
 
   <p-card styleClass="shadow-sm block mt-8">
     <div class="mb-4">
-      <h2 class="text-base font-semibold text-[var(--ff-text-primary)]">
-        Mis liquidaciones
-      </h2>
+      <h2 class="text-base font-semibold text-[var(--ff-text-primary)]">Mis liquidaciones</h2>
       <p class="text-xs text-[var(--ff-text-secondary)]">
         Pagos recibidos por tus comisiones acumuladas.
       </p>
@@ -195,10 +186,7 @@
               {{ formatCurrency(liq.totalPaid) }}
             </td>
             <td>
-              <p-tag
-                [value]="paymentMethodLabel(liq.paymentMethod)"
-                severity="secondary"
-              />
+              <p-tag [value]="paymentMethodLabel(liq.paymentMethod)" severity="secondary" />
             </td>
             <td class="text-sm text-[var(--ff-text-muted)]">
               {{ formatDate(liq.paidAt) }}
@@ -242,5 +230,8 @@
       </div>
     }
   </p-card>
-  <ff-back-top-fab [itemCount]="commissions.length + liquidations.length" dataCy="seller-commissions-back-top-action" />
+  <ff-back-top-fab
+    [itemCount]="commissions.length + liquidations.length"
+    dataCy="seller-commissions-back-top-action"
+  />
 </div>
