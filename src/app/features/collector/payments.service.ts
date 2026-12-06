@@ -38,6 +38,7 @@ function toPayment(raw: PaymentRaw): Payment {
     createdAt: raw.created_at,
     approvedAt: raw.approved_at,
     approvedBy: raw.approved_by,
+    collectorId: raw.collector_id ?? null,
     installmentNumber: raw.installment_number,
     amountDue: raw.amount_due,
     dueDate: raw.due_date,
@@ -201,6 +202,17 @@ export class PaymentsService {
     return this.api.patch<void>(`payments/${id}/reject`, {
       rejection_reason: rejectionReason,
     });
+  }
+
+  /**
+   * El cobrador anula su propia pre-carga pendiente para volver a cargarla (#204).
+   * Sin motivo, el back usa "Anulada por el cobrador".
+   * @param id pre-carga a anular
+   * @param reason motivo opcional
+   */
+  cancel(id: string, reason?: string | null): Observable<void> {
+    const trimmed = reason?.trim();
+    return this.api.patch<void>(`payments/${id}/cancel`, trimmed ? { reason: trimmed } : {});
   }
 
   /**

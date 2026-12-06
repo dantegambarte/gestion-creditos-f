@@ -2,11 +2,14 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { CurrencyArsPipe } from '../../../core/pipes/currency-ars.pipe';
 import { FormsModule } from '@angular/forms';
+import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CalendarModule } from 'primeng/calendar';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { DropdownModule } from 'primeng/dropdown';
 import { InputTextModule } from 'primeng/inputtext';
+import { InputTextareaModule } from 'primeng/inputtextarea';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -15,7 +18,7 @@ import { AppError } from '../../../core/models/app-error';
 import { DateService } from '../../../core/services/date.service';
 import { HeaderService } from '../../../core/services/header.service';
 import { ErrorStateComponent } from '../../../shared/states/error-state/error-state.component';
-import { Payment, PaymentStatus } from '../models/payment.model';
+import { isCancelledByCollector, Payment, PaymentStatus } from '../models/payment.model';
 import { PaymentsService } from '../payments.service';
 import { FfBackTopFabComponent } from '../../../shared/components/back-top-fab/ff-back-top-fab.component';
 import { PAYMENT_METHOD_LABELS } from '../../../shared/models/payment-method-labels';
@@ -32,7 +35,9 @@ import { PAYMENT_METHOD_LABELS } from '../../../shared/models/payment-method-lab
     TagModule,
     CalendarModule,
     DropdownModule,
+    DialogModule,
     InputTextModule,
+    InputTextareaModule,
     SkeletonModule,
     TooltipModule,
     ErrorStateComponent,
@@ -44,6 +49,7 @@ export class CollectorPaymentsComponent implements OnInit {
   private readonly paymentsService = inject(PaymentsService);
   private readonly header = inject(HeaderService);
   private readonly dateSvc = inject(DateService);
+  private readonly messages = inject(MessageService);
 
   payments: Payment[] = [];
   loading = true;
@@ -52,6 +58,12 @@ export class CollectorPaymentsComponent implements OnInit {
   /** Día seleccionado para filtrar por fecha del cobro (null = sin filtro). */
   filterDate: Date | null = null;
   searchTerm = '';
+
+  /** Pre-carga que el cobrador está por anular (#204); null = diálogo cerrado. */
+  cancelTarget: Payment | null = null;
+  /** Motivo opcional de la anulación. */
+  cancelReason = '';
+  cancelling = false;
 
   /** Hoy, como tope del calendario: no hay cobros con fecha futura. */
   readonly today: Date = this.dateSvc.startOfToday();
@@ -113,6 +125,64 @@ export class CollectorPaymentsComponent implements OnInit {
       REJECTED: 'Rechazado',
     };
     return map[status];
+  }
+
+  /**
+   * Etiqueta del estado de un cobro: "Anulado" si lo anuló el propio cobrador (#204).
+   */
+  paymentStatusLabel(p: Payment): string {
+    return isCancelledByCollector(p) ? 'Anulado' : this.statusLabel(p.status);
+  }
+
+  /** Severidad del tag de estado; una anulación no es un rechazo (#204). */
+  paymentStatusSeverity(p: Payment): 'success' | 'warning' | 'danger' | 'secondary' {
+    return isCancelledByCollector(p) ? 'secondary' : this.statusSeverity(p.status);
+  }
+
+  /** Abre la confirmación para anular una pre-carga pendiente (#204). */
+  openCancel(p: Payment): void {
+    this.cancelTarget = p;
+    this.cancelReason = '';
+  }
+
+  /** Cierra la confirmación sin anular. */
+  closeCancel(): void {
+    if (this.cancelling) return;
+    this.cancelTarget = null;
+  }
+
+  /**
+   * Anula la pre-carga y recarga la lista. Si el admin ya la resolvió, el back
+   * responde 409: se muestra el motivo y la lista recargada trae el estado real.
+   */
+  confirmCancel(): void {
+    const target = this.cancelTarget;
+    if (!target || this.cancelling) return;
+    this.cancelling = true;
+    this.paymentsService.cancel(target.id, this.cancelReason).subscribe({
+      next: () => {
+        this.messages.add({
+          severity: 'success',
+          summary: 'Cobro anulado',
+          detail: 'Podés volver a cargarlo con el monto correcto desde Cobrar.',
+        });
+        this.finishCancel();
+      },
+      error: (err: AppError) => {
+        this.messages.add({
+          severity: 'error',
+          summary: 'No se pudo anular',
+          detail: err.message,
+        });
+        this.finishCancel();
+      },
+    });
+  }
+
+  private finishCancel(): void {
+    this.cancelling = false;
+    this.cancelTarget = null;
+    this.load();
   }
 
   /**

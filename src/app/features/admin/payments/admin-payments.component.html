@@ -239,7 +239,7 @@
               </td>
               <td class="text-center">
                 <div class="flex flex-wrap justify-center gap-1">
-                  <p-tag [value]="statusLabel(p.status)" [severity]="statusSeverity(p.status)" />
+                  <p-tag [value]="paymentStatusLabel(p)" [severity]="paymentStatusSeverity(p)" />
                   @if (paymentTypeLabel(p)) {
                     <p-tag [value]="paymentTypeLabel(p)!" [severity]="paymentTypeSeverity(p)!" />
                   }
@@ -268,7 +268,7 @@
                     {{ p.customerDni }} · {{ movementLabel(p) }}
                   </p>
                 </div>
-                <p-tag [value]="statusLabel(p.status)" [severity]="statusSeverity(p.status)" />
+                <p-tag [value]="paymentStatusLabel(p)" [severity]="paymentStatusSeverity(p)" />
               </div>
 
               <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
