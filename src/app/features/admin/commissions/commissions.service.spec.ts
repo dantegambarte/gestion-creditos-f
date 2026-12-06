@@ -62,9 +62,7 @@ describe('CommissionsService', () => {
         paid_by_name: 'Carlos Admin',
       }),
     );
-    service
-      .liquidate({ userId: 'u1', paymentMethod: 'CASH' })
-      .subscribe(() => {});
+    service.liquidate({ userId: 'u1', paymentMethod: 'CASH' }).subscribe(() => {});
     const [, body] = apiSpy.post.calls.mostRecent().args;
     expect((body as Record<string, unknown>)['user_id']).toBe('u1');
     expect((body as Record<string, unknown>)['payment_method']).toBe('CASH');
@@ -96,11 +94,47 @@ describe('CommissionsService', () => {
   });
 
   it('setSalary sends weekly_amount as snake_case', () => {
-    apiSpy.put.and.returnValue(
-      of({ user_id: 'u1', weekly_amount: 2000, active: true }),
-    );
+    apiSpy.put.and.returnValue(of({ user_id: 'u1', weekly_amount: 2000, active: true }));
     service.setSalary('u1', 2000).subscribe(() => {});
     const [, body] = apiSpy.put.calls.mostRecent().args;
     expect((body as Record<string, unknown>)['weekly_amount']).toBe(2000);
+  });
+  describe('getCommissions — qué se vendió (#202)', () => {
+    const raw = {
+      id: 'c1',
+      user_id: 'u1',
+      credit_id: 'cr1',
+      amount: 12000,
+      status: 'PENDING',
+      week_start: '2026-12-07',
+      week_end: '2026-12-12',
+      created_at: '2026-12-07T10:00:00Z',
+      user_name: 'Ana García',
+      user_role: 'SELLER',
+      credit_type: 'SALE',
+      credit_amount: 100000,
+      customer_name: 'Juan Pérez',
+    };
+
+    it('mapea los productos de la venta', (done) => {
+      const products = [
+        { title: 'Bicicleta R29', color: 'Roja', size: null, capacity: null, quantity: 1 },
+      ];
+      apiSpy.get.and.returnValue(of([{ ...raw, products }]));
+
+      service.getCommissions().subscribe((items) => {
+        expect(items[0].products).toEqual(products);
+        done();
+      });
+    });
+
+    it('sin productos en la respuesta (back viejo) queda una lista vacía', (done) => {
+      apiSpy.get.and.returnValue(of([raw]));
+
+      service.getCommissions().subscribe((items) => {
+        expect(items[0].products).toEqual([]);
+        done();
+      });
+    });
   });
 });
