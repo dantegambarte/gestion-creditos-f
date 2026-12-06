@@ -39,6 +39,15 @@ export function commissionStatusSeverity(status: string): 'warning' | 'success' 
 export type PaymentMethod = 'CASH' | 'TRANSFER';
 export type CreditType = 'SALE' | 'LOAN';
 
+/** Producto vendido en la venta que generó la comisión (#202). */
+export interface CommissionProduct {
+  title: string;
+  color: string | null;
+  size: string | null;
+  capacity: string | null;
+  quantity: number;
+}
+
 export interface Commission {
   id: string;
   userId: string;
@@ -53,6 +62,8 @@ export interface Commission {
   creditType: CreditType;
   creditAmount: number;
   customerName: string;
+  /** Qué se vendió; vacío si el back no lo manda. */
+  products: CommissionProduct[];
 }
 
 export interface CommissionListFilters {
@@ -118,6 +129,7 @@ export interface CommissionRaw {
   credit_type: string;
   credit_amount: number;
   customer_name: string;
+  products?: CommissionProduct[];
 }
 
 export interface WeeklySummaryEmployeeRaw {

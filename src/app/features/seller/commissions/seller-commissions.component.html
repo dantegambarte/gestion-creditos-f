@@ -78,7 +78,15 @@
             <td class="text-sm text-[var(--ff-text-muted)]">
               {{ formatDate(c.weekStart) }} — {{ formatDate(c.weekEnd) }}
             </td>
-            <td class="font-medium">{{ c.customerName }}</td>
+            <td class="font-medium">
+              {{ c.customerName }}
+              <div
+                class="text-xs font-normal text-[var(--ff-text-muted)]"
+                data-cy="commission-products"
+              >
+                {{ c.products | commissionProducts }}
+              </div>
+            </td>
             <td>
               <span class="text-xs text-[var(--ff-text-muted)]">{{
                 creditTypeLabel(c.creditType)
@@ -109,6 +117,9 @@
                 [severity]="statusSeverity(c.status)"
               />
             </div>
+            <p class="mt-0.5 text-xs text-[var(--ff-text-muted)]" data-cy="commission-products">
+              {{ c.products | commissionProducts }}
+            </p>
             <p class="mt-0.5 text-xs text-[var(--ff-text-muted)]">
               {{ formatDate(c.weekStart) }} — {{ formatDate(c.weekEnd) }}
             </p>
