@@ -91,11 +91,51 @@ export class OperationsComponent implements OnInit {
     if (this.selectedType !== 'SALE') {
       this.selectedPaymentCondition = null;
     }
+    this.onFiltersChange();
+  }
+
+  /**
+   * Guarda búsqueda y filtros en la URL (#200) para que, al volver del detalle
+   * del crédito con "atrás", el listado quede como estaba. replaceUrl evita
+   * apilar una entrada de historial por cada cambio.
+   */
+  onFiltersChange(): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        q: this.searchTerm.trim() || null,
+        status: this.selectedStatus,
+        type: this.selectedType,
+        condition: this.selectedPaymentCondition,
+        seller: this.selectedSeller,
+      },
+      replaceUrl: true,
+    });
+  }
+
+  /**
+   * Restaura búsqueda y filtros desde la URL. Ignora valores desconocidos y la
+   * condición de pago cuando el tipo no es venta (misma regla que onTypeChange).
+   */
+  private restoreFiltersFromUrl(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const pick = <T>(key: string, options: { value: T | null }[]): T | null => {
+      const value = params.get(key);
+      return options.find((o) => o.value !== null && o.value === value)?.value ?? null;
+    };
+    this.searchTerm = params.get('q') ?? '';
+    this.selectedStatus = pick('status', this.statusOptions);
+    this.selectedType = pick('type', this.typeOptions);
+    this.selectedPaymentCondition =
+      this.selectedType === 'SALE' ? pick('condition', this.paymentConditionOptions) : null;
+    // Los vendedores salen de los datos cargados: se acepta el nombre tal cual.
+    this.selectedSeller = params.get('seller');
   }
 
   showNewOperationModal = false;
 
   ngOnInit(): void {
+    this.restoreFiltersFromUrl();
     this.loadOperations();
   }
 
@@ -257,6 +297,7 @@ export class OperationsComponent implements OnInit {
     this.selectedType = null;
     this.selectedPaymentCondition = null;
     this.selectedSeller = null;
+    this.onFiltersChange();
   }
 
   /**

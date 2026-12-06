@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { CurrencyArsPipe } from '../../../../core/pipes/currency-ars.pipe';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
 import { InputTextModule } from 'primeng/inputtext';
@@ -45,6 +45,7 @@ export class CreditsListComponent implements OnInit {
   private readonly creditsService = inject(CreditsService);
   private readonly auth = inject(AuthServiceBase);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly header = inject(HeaderService);
 
   credits: Credit[] = [];
@@ -82,15 +83,49 @@ export class CreditsListComponent implements OnInit {
 
   ngOnInit(): void {
     this.header.set([{ label: 'Operaciones' }]);
+    this.restoreFiltersFromUrl();
     this.load();
   }
 
   applyFilters(): void {
+    this.syncFiltersToUrl();
     this.load();
   }
 
   onSearchChange(): void {
+    this.syncFiltersToUrl();
     this.applyClientFilters();
+  }
+
+  /**
+   * Guarda búsqueda y filtros en la URL (#200) para que, al volver del detalle
+   * del crédito con "atrás", el listado quede como estaba. replaceUrl evita
+   * apilar una entrada de historial por cada cambio.
+   */
+  private syncFiltersToUrl(): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        q: this.searchTerm.trim() || null,
+        status: this.selectedStatus,
+        type: this.selectedType,
+      },
+      replaceUrl: true,
+    });
+  }
+
+  /** Restaura búsqueda y filtros desde la URL; ignora valores desconocidos. */
+  private restoreFiltersFromUrl(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const status = params.get('status');
+    const type = params.get('type');
+    this.searchTerm = params.get('q') ?? '';
+    this.selectedStatus = this.statusOptions.some((o) => o.value !== null && o.value === status)
+      ? (status as CreditStatus)
+      : null;
+    this.selectedType = this.typeOptions.some((o) => o.value === type)
+      ? (type as CreditType)
+      : null;
   }
 
   private applyClientFilters(): void {
