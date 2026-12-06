@@ -122,6 +122,16 @@ export class PaymentDetailDialogComponent implements OnChanges {
     return isCancelledByCollector(p) ? 'secondary' : this.statusSeverity(p.status);
   }
 
+  /** ¿La pre-carga la anuló su propio cobrador? (#204) */
+  isCancelled(p: PaymentDetail): boolean {
+    return isCancelledByCollector(p);
+  }
+
+  /** Título del recuadro del motivo: no contradice al tag en una anulación (#204). */
+  reasonTitle(p: PaymentDetail): string {
+    return isCancelledByCollector(p) ? 'Motivo de anulación' : 'Motivo de rechazo';
+  }
+
   /**
    * Abre el dialog de rechazo del cobro activo.
    */

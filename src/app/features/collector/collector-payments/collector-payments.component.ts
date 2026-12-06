@@ -179,6 +179,7 @@ export class CollectorPaymentsComponent implements OnInit {
     });
   }
 
+  /** Cierra el diálogo y recarga la lista: con éxito o error, trae el estado real (#204). */
   private finishCancel(): void {
     this.cancelling = false;
     this.cancelTarget = null;
