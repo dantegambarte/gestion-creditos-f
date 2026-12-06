@@ -24,6 +24,7 @@ import {
   commissionStatusSeverity,
 } from '../../admin/models/commission.model';
 import { CommissionsService } from '../../admin/commissions/commissions.service';
+import { CommissionProductsPipe } from '../../admin/commissions/commission-products.pipe';
 import { FfBackTopFabComponent } from '../../../shared/components/back-top-fab/ff-back-top-fab.component';
 import { formatIsoDate } from '../../../shared/utils/date-format.util';
 import { paymentMethodLabel } from '../../../shared/models/payment-method-labels';
@@ -41,6 +42,7 @@ import { paymentMethodLabel } from '../../../shared/models/payment-method-labels
     ToastModule,
     ErrorStateComponent,
     FfBackTopFabComponent,
+    CommissionProductsPipe,
   ],
   providers: [{ provide: MessageService, useClass: DedupMessageService }],
   templateUrl: './collector-commissions.component.html',
