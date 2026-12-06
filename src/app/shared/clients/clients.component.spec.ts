@@ -1,6 +1,6 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { Table } from 'primeng/table';
 import { of } from 'rxjs';
@@ -35,6 +35,7 @@ describe('ClientsComponent', () => {
   let customersServiceSpy: jasmine.SpyObj<CustomersService>;
   let authSpy: jasmine.SpyObj<MockAuthService>;
   let headerSpy: jasmine.SpyObj<HeaderService>;
+  const routeStub = { snapshot: { queryParamMap: convertToParamMap({}) } };
 
   beforeEach(async () => {
     routerSpy = jasmine.createSpyObj('Router', ['navigate'], {
@@ -56,6 +57,7 @@ describe('ClientsComponent', () => {
         { provide: CustomersService, useValue: customersServiceSpy },
         { provide: UsersService, useValue: usersServiceSpy },
         { provide: HeaderService, useValue: headerSpy },
+        { provide: ActivatedRoute, useValue: routeStub },
         MessageService,
       ],
     }).compileComponents();
@@ -201,6 +203,75 @@ describe('ClientsComponent', () => {
       customersServiceSpy.list.and.returnValue(of([customerNoDelin]));
       component.loadClients();
       expect(component.clients[0].risk).toBe('sin mora');
+    });
+  });
+  describe('búsqueda y filtros en la URL (#198)', () => {
+    /** Recrea el componente con los query params dados en la URL. */
+    const createWith = (params: Record<string, string>) => {
+      routeStub.snapshot.queryParamMap = convertToParamMap(params);
+      fixture = TestBed.createComponent(ClientsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    };
+
+    afterEach(() => {
+      routeStub.snapshot.queryParamMap = convertToParamMap({});
+    });
+
+    it('al volver restaura la búsqueda y el filtro de riesgo desde la URL', () => {
+      createWith({ q: 'juan', risk: 'sin mora' });
+
+      expect(component.searchTerm).toBe('juan');
+      expect(component.selectedFilter).toBe('sin mora');
+    });
+
+    it('ignora un filtro de riesgo desconocido', () => {
+      createWith({ risk: 'cualquiera' });
+
+      expect(component.selectedFilter).toBeNull();
+    });
+
+    it('al cambiar la búsqueda o el filtro actualiza la URL sin apilar historial', () => {
+      component.searchTerm = 'juan';
+      component.selectedFilter = 'con mora';
+
+      component.onFiltersChange();
+
+      expect(routerSpy.navigate).toHaveBeenCalledWith([], {
+        relativeTo: routeStub as unknown as ActivatedRoute,
+        queryParams: { q: 'juan', risk: 'con mora' },
+        replaceUrl: true,
+      });
+    });
+
+    it('al escribir actualiza la URL una sola vez, después del debounce', fakeAsync(() => {
+      routerSpy.navigate.calls.reset();
+      for (const term of ['j', 'ju', 'jua', 'juan']) {
+        component.searchTerm = term;
+        component.onSearchChange();
+      }
+      tick(299);
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+
+      tick(1);
+
+      expect(routerSpy.navigate).toHaveBeenCalledTimes(1);
+      expect(routerSpy.navigate.calls.mostRecent().args[1]?.queryParams).toEqual({
+        q: 'juan',
+        risk: null,
+      });
+    }));
+
+    it('sin búsqueda ni filtro limpia los parámetros', () => {
+      component.searchTerm = '  ';
+      component.selectedFilter = null;
+
+      component.onFiltersChange();
+
+      expect(routerSpy.navigate.calls.mostRecent().args[1]?.queryParams).toEqual({
+        q: null,
+        risk: null,
+      });
     });
   });
 });

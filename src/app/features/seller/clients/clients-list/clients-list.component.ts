@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Subject, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
@@ -47,6 +47,7 @@ export class ClientsListComponent implements OnInit, OnDestroy {
   private readonly usersService = inject(UsersService);
   private readonly auth = inject(AuthServiceBase);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly header = inject(HeaderService);
 
   customers: Customer[] = [];
@@ -88,12 +89,14 @@ export class ClientsListComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.header.set([{ label: 'Clientes' }]);
+    this.restoreFiltersFromUrl();
     this.loadCustomers();
     if (this.canFilterByCollector) this.loadCollectors();
 
-    this.sub = this.searchSubject
-      .pipe(debounceTime(300), distinctUntilChanged())
-      .subscribe(() => this.loadCustomers());
+    this.sub = this.searchSubject.pipe(debounceTime(300), distinctUntilChanged()).subscribe(() => {
+      this.syncFiltersToUrl();
+      this.loadCustomers();
+    });
   }
 
   ngOnDestroy(): void {
@@ -112,7 +115,39 @@ export class ClientsListComponent implements OnInit, OnDestroy {
    * Aplica los filtros seleccionados y recarga la lista de clientes.
    */
   applyFilters(): void {
+    this.syncFiltersToUrl();
     this.loadCustomers();
+  }
+
+  /**
+   * Guarda búsqueda y filtros en la URL (#198) para que, al volver del detalle
+   * del cliente con "atrás", la lista quede como estaba. replaceUrl evita
+   * apilar una entrada de historial por cada cambio.
+   */
+  private syncFiltersToUrl(): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        q: this.searchTerm.trim() || null,
+        status: this.selectedStatus,
+        collector: this.selectedCollectorId,
+      },
+      replaceUrl: true,
+    });
+  }
+
+  /**
+   * Restaura búsqueda y filtros desde la URL; ignora un estado desconocido y el
+   * cobrador si el usuario no puede filtrar por cobrador (URL armada a mano).
+   */
+  private restoreFiltersFromUrl(): void {
+    const params = this.route.snapshot.queryParamMap;
+    this.searchTerm = params.get('q') ?? '';
+    const status = params.get('status');
+    this.selectedStatus = this.statusOptions.some((o) => o.value === status)
+      ? (status as CustomerStatus)
+      : null;
+    this.selectedCollectorId = this.canFilterByCollector ? params.get('collector') : null;
   }
 
   /**
