@@ -105,6 +105,24 @@ const MOCK_AUTH_DATA: Record<string, { token: string; user: object }> = {
         'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c3ItMDAzIiwicm9sZSI6IkNPTExFQ1RPUiIsImF1ZCI6InNpc3RlbWEtaW50ZXJubyJ9.mock_collector',
     },
   },
+  // Vendedor-cobrador mock: pantallas compartidas de seller y collector (#202).
+  SELLER_COLLECTOR: {
+    token:
+      'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c3ItMDA0Iiwicm9sZSI6IlNFTExFUl9DT0xMRUNUT1IiLCJhdWQiOiJzaXN0ZW1hLWludGVybm8ifQ.mock_seller_collector',
+    user: {
+      id: 'usr-004',
+      full_name: 'Lucía Romero',
+      name: 'Lucía Romero',
+      dni: '44556677',
+      email: 'vendedor-cobrador@siscreditos.com',
+      avatar: 'LR',
+      roles: ['SELLER_COLLECTOR'],
+      is_temp_password: false,
+      force_relogin_at: null,
+      token:
+        'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c3ItMDA0Iiwicm9sZSI6IlNFTExFUl9DT0xMRUNUT1IiLCJhdWQiOiJzaXN0ZW1hLWludGVybm8ifQ.mock_seller_collector',
+    },
+  },
 };
 
 /**
@@ -142,6 +160,17 @@ const MOCK_ME_RESPONSES: Record<string, object> = {
       full_name: 'Juan Pedraza',
       dni: '11223344',
       role: 'COLLECTOR',
+      is_temp_password: false,
+      force_relogin_at: null,
+    },
+  },
+  SELLER_COLLECTOR: {
+    ok: true,
+    data: {
+      id: 'usr-004',
+      full_name: 'Lucía Romero',
+      dni: '44556677',
+      role: 'SELLER_COLLECTOR',
       is_temp_password: false,
       force_relogin_at: null,
     },
@@ -203,6 +232,7 @@ const ROLE_HOME: Record<string, string> = {
   ADMIN: '/admin/dashboard',
   SELLER: '/seller/operations',
   COLLECTOR: '/collector/route',
+  SELLER_COLLECTOR: '/seller/operations',
 };
 
 const PORTAL_DEFAULT_HOME = '/portal/dashboard';

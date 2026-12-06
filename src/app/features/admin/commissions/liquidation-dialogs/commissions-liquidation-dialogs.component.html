@@ -18,22 +18,16 @@
         </div>
         <div class="flex justify-between text-sm">
           <span class="text-[var(--ff-text-muted)]">Comisiones acumuladas</span>
-          <span class="font-mono">{{
-            formatCurrency(selectedEmployee.commissionsTotal)
-          }}</span>
+          <span class="font-mono">{{ formatCurrency(selectedEmployee.commissionsTotal) }}</span>
         </div>
         <div class="flex justify-between text-sm">
           <span class="text-[var(--ff-text-muted)]">Sueldo fijo</span>
-          <span class="font-mono">{{
-            formatCurrency(selectedEmployee.salaryAmount)
-          }}</span>
+          <span class="font-mono">{{ formatCurrency(selectedEmployee.salaryAmount) }}</span>
         </div>
         <div
           class="mt-2 flex justify-between border-t border-[var(--ff-border-subtle)] pt-2 text-sm"
         >
-          <span class="font-semibold text-[var(--ff-text-secondary)]"
-            >Total a pagar</span
-          >
+          <span class="font-semibold text-[var(--ff-text-secondary)]">Total a pagar</span>
           <span class="font-bold text-blue-600 font-mono text-base">{{
             formatCurrency(selectedEmployee.totalNet)
           }}</span>
@@ -42,14 +36,11 @@
 
       <!-- LI-03: detalle de ventas pendientes a liquidar -->
       <div class="flex flex-col gap-1.5">
-        <span
-          class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
+        <span class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
           >Ventas incluidas</span
         >
         @if (loadingCommissions) {
-          <p class="py-2 text-center text-xs text-[var(--ff-text-secondary)]">
-            Cargando ventas...
-          </p>
+          <p class="py-2 text-center text-xs text-[var(--ff-text-secondary)]">Cargando ventas...</p>
         } @else if (employeeCommissions.length === 0) {
           <p class="py-2 text-center text-xs text-[var(--ff-text-secondary)]">
             Sin ventas pendientes.
@@ -62,19 +53,13 @@
             <table class="w-full text-xs">
               <thead class="sticky top-0 bg-[var(--ff-surface)]">
                 <tr>
-                  <th
-                    class="px-3 py-2 text-left font-semibold text-[var(--ff-text-secondary)]"
-                  >
+                  <th class="px-3 py-2 text-left font-semibold text-[var(--ff-text-secondary)]">
                     Cliente
                   </th>
-                  <th
-                    class="px-3 py-2 text-right font-semibold text-[var(--ff-text-secondary)]"
-                  >
+                  <th class="px-3 py-2 text-right font-semibold text-[var(--ff-text-secondary)]">
                     Venta
                   </th>
-                  <th
-                    class="px-3 py-2 text-right font-semibold text-[var(--ff-text-secondary)]"
-                  >
+                  <th class="px-3 py-2 text-right font-semibold text-[var(--ff-text-secondary)]">
                     Comisión
                   </th>
                 </tr>
@@ -86,15 +71,17 @@
                   >
                     <td class="px-3 py-2 text-[var(--ff-text-secondary)]">
                       {{ c.customerName }}
+                      <div
+                        class="text-xs text-[var(--ff-text-muted)]"
+                        data-cy="commission-products"
+                      >
+                        {{ c.products | commissionProducts }}
+                      </div>
                     </td>
-                    <td
-                      class="px-3 py-2 text-right font-mono text-[var(--ff-text-secondary)]"
-                    >
-                      {{ formatCurrency(c.creditAmount) }}
+                    <td class="px-3 py-2 text-right font-mono text-[var(--ff-text-secondary)]">
+                      {{ formatCurrency(c.saleAmount) }}
                     </td>
-                    <td
-                      class="px-3 py-2 text-right text-green-600 font-mono font-semibold"
-                    >
+                    <td class="px-3 py-2 text-right text-green-600 font-mono font-semibold">
                       {{ formatCurrency(c.amount) }}
                     </td>
                   </tr>
@@ -102,7 +89,10 @@
               </tbody>
             </table>
           </div>
-          <div class="flex max-h-60 flex-col gap-3 overflow-y-auto md:hidden" data-cy="admin-commissions-liquidation-sales-mobile-list">
+          <div
+            class="flex max-h-60 flex-col gap-3 overflow-y-auto md:hidden"
+            data-cy="admin-commissions-liquidation-sales-mobile-list"
+          >
             @for (c of employeeCommissions; track c.id) {
               <article
                 class="rounded-xl border border-[var(--ff-border-subtle)] bg-[var(--ff-bg)] p-3"
@@ -111,14 +101,21 @@
                 <p class="truncate text-sm font-semibold text-[var(--ff-text-primary)]">
                   {{ c.customerName }}
                 </p>
+                <p class="mt-0.5 text-xs text-[var(--ff-text-muted)]" data-cy="commission-products">
+                  {{ c.products | commissionProducts }}
+                </p>
                 <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
-                  <div class="rounded-lg border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-2">
+                  <div
+                    class="rounded-lg border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-2"
+                  >
                     <dt class="text-xs text-[var(--ff-text-muted)]">Venta</dt>
                     <dd class="mt-1 font-mono font-semibold text-[var(--ff-text-primary)]">
-                      {{ formatCurrency(c.creditAmount) }}
+                      {{ formatCurrency(c.saleAmount) }}
                     </dd>
                   </div>
-                  <div class="rounded-lg border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-2">
+                  <div
+                    class="rounded-lg border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-2"
+                  >
                     <dt class="text-xs text-[var(--ff-text-muted)]">Comisión</dt>
                     <dd class="mt-1 font-mono font-bold text-green-600">
                       {{ formatCurrency(c.amount) }}
@@ -132,8 +129,7 @@
       </div>
 
       <div class="flex flex-col gap-1.5">
-        <label
-          class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
+        <label class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
           >Método de pago</label
         >
         <p-dropdown
@@ -149,10 +145,9 @@
         />
       </div>
 
-      @if (liquidatePaymentMethod === "TRANSFER") {
+      @if (liquidatePaymentMethod === 'TRANSFER') {
         <div class="flex flex-col gap-1.5">
-          <label
-            class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
+          <label class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
             >Referencia de transferencia</label
           >
           <input
@@ -198,8 +193,7 @@
   header="¿Confirmar liquidación?"
 >
   <p class="text-sm text-[var(--ff-text-secondary)]">
-    Esta acción marcará todas las comisiones pendientes como pagadas y no se
-    puede deshacer.
+    Esta acción marcará todas las comisiones pendientes como pagadas y no se puede deshacer.
   </p>
   <ng-template pTemplate="footer">
     <div class="grid w-full grid-cols-2 gap-3">

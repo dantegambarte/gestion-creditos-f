@@ -5,10 +5,18 @@ import { DialogModule } from 'primeng/dialog';
 import { DropdownModule } from 'primeng/dropdown';
 import { TableModule } from 'primeng/table';
 import { Commission, PaymentMethod, WeeklySummaryEmployee } from '../../models/commission.model';
+import { CommissionProductsPipe } from '../commission-products.pipe';
 
 @Component({
   selector: 'app-commissions-liquidation-dialogs',
-  imports: [FormsModule, ButtonModule, DialogModule, DropdownModule, TableModule],
+  imports: [
+    FormsModule,
+    ButtonModule,
+    DialogModule,
+    DropdownModule,
+    TableModule,
+    CommissionProductsPipe,
+  ],
   templateUrl: './commissions-liquidation-dialogs.component.html',
 })
 export class CommissionsLiquidationDialogsComponent {
