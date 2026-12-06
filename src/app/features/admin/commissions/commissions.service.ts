@@ -36,6 +36,7 @@ function toCommission(r: CommissionRaw): Commission {
     userRole: r.user_role,
     creditType: r.credit_type as Commission['creditType'],
     creditAmount: r.credit_amount,
+    saleAmount: r.sale_amount ?? r.credit_amount,
     customerName: r.customer_name,
     products: r.products ?? [],
   };

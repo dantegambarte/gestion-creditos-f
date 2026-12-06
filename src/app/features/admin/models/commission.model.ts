@@ -61,6 +61,8 @@ export interface Commission {
   userRole: string;
   creditType: CreditType;
   creditAmount: number;
+  /** Total de la venta sobre el que se calculó la comisión (#206); es lo que se muestra como "Venta". */
+  saleAmount: number;
   customerName: string;
   /** Qué se vendió; vacío si el back no lo manda. */
   products: CommissionProduct[];
@@ -128,6 +130,7 @@ export interface CommissionRaw {
   user_role: string;
   credit_type: string;
   credit_amount: number;
+  sale_amount?: number | null;
   customer_name: string;
   products?: CommissionProduct[];
 }

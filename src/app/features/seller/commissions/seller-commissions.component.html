@@ -91,7 +91,7 @@
               <span class="text-xs text-[var(--ff-text-muted)]">{{
                 creditTypeLabel(c.creditType)
               }}</span>
-              <span class="ml-1 font-mono text-sm">{{ formatCurrency(c.creditAmount) }}</span>
+              <span class="ml-1 font-mono text-sm">{{ formatCurrency(c.saleAmount) }}</span>
             </td>
             <td class="text-right font-semibold text-blue-600 font-mono">
               {{ formatCurrency(c.amount) }}
@@ -126,7 +126,7 @@
             <div class="mt-3 flex items-center justify-between text-sm">
               <span class="text-[var(--ff-text-muted)]">
                 {{ creditTypeLabel(c.creditType) }} ·
-                {{ formatCurrency(c.creditAmount) }}
+                {{ formatCurrency(c.saleAmount) }}
               </span>
               <span class="font-semibold text-blue-600 font-mono">
                 {{ formatCurrency(c.amount) }}

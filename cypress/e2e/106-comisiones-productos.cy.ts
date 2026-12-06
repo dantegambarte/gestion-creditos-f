@@ -2,7 +2,8 @@
  * SUITE: Each commission shows what was sold (#202).
  *
  * Mocked API, on desktop and mobile (375x667): the seller's commissions screen
- * and the admin's liquidation dialog list the products of every sale.
+ * and the admin's liquidation dialog list the products of every sale, and show
+ * as "Venta" the sale total the commission was computed on.
  */
 
 const COMMISSION = {
@@ -18,6 +19,8 @@ const COMMISSION = {
   user_role: 'SELLER',
   credit_type: 'SALE',
   credit_amount: 100000,
+  // Base de la comisión (#206): es lo que se muestra como "Venta", no el precio de contado.
+  sale_amount: 150000,
   customer_name: 'Juan Pérez',
   products: [
     { title: 'Bicicleta R29', color: 'Roja', size: null, capacity: null, quantity: 2 },
@@ -88,6 +91,8 @@ VIEWPORTS.forEach(([label, width, height]) => {
       cy.get('[data-cy="commission-products"]:visible')
         .first()
         .should('have.text', ` ${EXPECTED} `);
+      cy.contains(':visible', '150.000').should('exist');
+      cy.contains(':visible', '100.000').should('not.exist');
     });
 
     it('admin: the liquidation dialog lists the products of each sale', () => {
