@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { jsPDF } from 'jspdf';
 import {
   additionalDebtText,
+  customerDebtText,
   COLLECTION_FILTER_LABELS,
   CollectionSheetDetail,
 } from '../../collector/models/collection.model';
@@ -9,6 +10,61 @@ import { DateService } from '../../../core/services/date.service';
 import { FormatService } from '../../../core/services/format.service';
 import { GeneratedPlanillaResult, PlanillaEntry } from '../models/interface/sheet';
 import { formatIsoDate } from '../../../shared/utils/date-format.util';
+
+/** Bloque del PDF con las filas de un mismo cliente y su aviso de deuda. */
+export interface PdfCustomerGroup {
+  key: string;
+  entries: PlanillaEntry[];
+  /** "Tiene N cuotas vencidas" del encabezado; null si N = 0 o el back no manda el total. */
+  notice: string | null;
+}
+
+/**
+ * Agrupa las filas del PDF por cliente igual que la pantalla (#197): sin depender del
+ * orden, cada grupo toma la posición de la primera aparición. Sin customerId (back
+ * viejo) se mantiene el criterio anterior: filas consecutivas con el mismo nombre.
+ * @param entries Filas del PDF
+ * @returns grupos en orden de primera aparición
+ */
+export function groupPlanillaEntries(entries: readonly PlanillaEntry[]): PdfCustomerGroup[] {
+  const groups = new Map<string, PdfCustomerGroup>();
+  let fallbackKey: string | null = null;
+  entries.forEach((entry, i) => {
+    const prev = entries[i - 1];
+    if (!entry.customerId) {
+      const continues = !!prev && !prev.customerId && prev.clientName === entry.clientName;
+      if (!continues || !fallbackKey) fallbackKey = `entry:${i}`;
+    }
+    const key = entry.customerId ?? (fallbackKey as string);
+    const group = groups.get(key);
+    if (group) {
+      group.entries.push(entry);
+      return;
+    }
+    const total = entry.customerOverdueInstallmentsCount;
+    const notice =
+      total === null || total === undefined
+        ? null
+        : customerDebtText({
+            customerOverdueInstallmentsCount: total,
+            additionalInstallmentsCount: entry.additionalInstallmentsCount,
+          });
+    groups.set(key, { key, entries: [entry], notice });
+  });
+  return [...groups.values()];
+}
+
+/**
+ * Texto extra de la 2ª línea de una fila: solo con back viejo (sin total del cliente)
+ * se mantiene el "Además adeuda N más" por crédito.
+ * @param entry Fila del PDF
+ * @returns el texto de respaldo, o null
+ */
+export function planillaRowFallbackText(entry: PlanillaEntry): string | null {
+  const total = entry.customerOverdueInstallmentsCount;
+  if (total !== null && total !== undefined) return null;
+  return additionalDebtText(entry.additionalInstallmentsCount);
+}
 
 /**
  * Genera y descarga la planilla de cobranza en formato PDF A4.
@@ -126,9 +182,9 @@ export class CollectionPdfService {
       setFont(7.5, 'normal');
       const ref = entry.collectionReference || `Cuota ${entry.installmentNumber} · —`;
       let refLines = (doc.splitTextToSize(ref, COLS.cli.w - 3) as string[]).slice(0, 2);
-      // "Además adeuda N más" ocupa la 2ª línea (info clave del crédito) para
-      // que el PDF muestre lo mismo que la planilla del cobrador y del admin.
-      const extra = additionalDebtText(entry.additionalInstallmentsCount);
+      // Con back viejo, "Además adeuda N más" ocupa la 2ª línea; con el total del
+      // cliente, el aviso "Tiene N cuotas vencidas" va en el encabezado (#197).
+      const extra = planillaRowFallbackText(entry);
       if (extra) refLines = [refLines[0], extra];
       return {
         height: refLines.length >= 2 ? ROW_H_WRAPPED : ROW_H_BASE,
@@ -142,6 +198,7 @@ export class CollectionPdfService {
       cuotasCount: number,
       phone: string,
       address: string,
+      notice: string | null,
     ): void => {
       const hdrH = 7;
       const textY = yTop + 4.8;
@@ -153,7 +210,13 @@ export class CollectionPdfService {
       setColor(COLOR_MUTED);
       const countLabel = `${cuotasCount} ${cuotasCount === 1 ? 'cuota' : 'cuotas'}`;
       doc.text(countLabel, MARGIN_X + CONTENT_W - 2, textY, { align: 'right' });
-      const countW = doc.getTextWidth(countLabel) + 4;
+      let countW = doc.getTextWidth(countLabel) + 4;
+      if (notice) {
+        setFont(7.5, 'bold');
+        setColor([185, 28, 28]);
+        doc.text(notice, MARGIN_X + CONTENT_W - 2 - countW, textY, { align: 'right' });
+        countW += doc.getTextWidth(notice) + 4;
+      }
       setFont(8.5, 'bold');
       setColor(COLOR_TEXT);
       const nameText = (customerName ?? '').toUpperCase();
@@ -244,13 +307,6 @@ export class CollectionPdfService {
       });
     };
 
-    // ── Pre-cálculo de cuotas por cliente ────────────────────────────────────
-    const cuotasByCustomer = new Map<string, number>();
-    result.entries.forEach((e) => {
-      const name = e.clientName ?? '';
-      cuotasByCustomer.set(name, (cuotasByCustomer.get(name) ?? 0) + 1);
-    });
-
     // ── Construcción de bloques para paginación ──────────────────────────────
     type RowMeasure = { height: number; refLines: string[] };
     type Block =
@@ -262,6 +318,7 @@ export class CollectionPdfService {
           pairedRowHeight: number;
           phone: string;
           address: string;
+          notice: string | null;
         }
       | {
           kind: 'row';
@@ -272,30 +329,29 @@ export class CollectionPdfService {
         };
 
     const blocks: Block[] = [];
-    const rowMeasures = result.entries.map((e) => measureRow(e));
-    let lastCustomer: string | null = null;
-    result.entries.forEach((entry, i) => {
-      const m = rowMeasures[i];
-      if (entry.clientName !== lastCustomer) {
-        const phone = entry.clientPhone ?? '';
-        const address = entry.clientAddress ?? '';
-        blocks.push({
-          kind: 'header',
-          height: calcHeaderH(),
-          customerName: entry.clientName,
-          cuotasCount: cuotasByCustomer.get(entry.clientName) ?? 0,
-          pairedRowHeight: m.height,
-          phone,
-          address,
-        });
-        lastCustomer = entry.clientName;
-      }
+    // Un encabezado por cliente (#197), agrupado igual que la pantalla.
+    let globalIdx = 0;
+    groupPlanillaEntries(result.entries).forEach((group) => {
+      const first = group.entries[0];
+      const measures = group.entries.map((e) => measureRow(e));
       blocks.push({
-        kind: 'row',
-        height: m.height,
-        entry,
-        measure: m,
-        globalIdx: i,
+        kind: 'header',
+        height: calcHeaderH(),
+        customerName: first.clientName,
+        cuotasCount: group.entries.length,
+        pairedRowHeight: measures[0].height,
+        phone: first.clientPhone ?? '',
+        address: first.clientAddress ?? '',
+        notice: group.notice,
+      });
+      group.entries.forEach((entry, j) => {
+        blocks.push({
+          kind: 'row',
+          height: measures[j].height,
+          entry,
+          measure: measures[j],
+          globalIdx: globalIdx++,
+        });
       });
     });
 
@@ -328,7 +384,7 @@ export class CollectionPdfService {
       let y = tableY + TABLE_HEADER_H + TABLE_HEADER_GAP;
       page.forEach((b) => {
         if (b.kind === 'header') {
-          drawCustomerHeader(y, b.customerName, b.cuotasCount, b.phone, b.address);
+          drawCustomerHeader(y, b.customerName, b.cuotasCount, b.phone, b.address, b.notice);
         } else {
           drawRow(b.entry, y, b.measure.refLines, b.measure.height);
         }
@@ -364,6 +420,8 @@ export class CollectionPdfService {
       paymentStatus: this.mapInstallmentStatus(item.installmentStatus),
       collectionReference: item.collectionReference,
       additionalInstallmentsCount: item.additionalInstallmentsCount,
+      customerId: item.customerId,
+      customerOverdueInstallmentsCount: item.customerOverdueInstallmentsCount,
     }));
     return {
       collectorId: detail.collectorId,

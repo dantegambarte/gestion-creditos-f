@@ -8,14 +8,13 @@ import {
   SimpleChanges,
   inject,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { SkeletonModule } from 'primeng/skeleton';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 import { Subject } from 'rxjs';
@@ -28,6 +27,9 @@ import {
   CollectionFilter,
   CollectionSheetDetail,
   CollectionSheetItem,
+  CustomerItemGroup,
+  customerDebtText,
+  groupItemsByCustomer,
   INCLUSION_REASON_LABELS,
   InclusionReason,
 } from '../../../collector/models/collection.model';
@@ -54,7 +56,7 @@ export type DetailTab = 'ALL' | 'PENDING' | 'OVERDUE' | 'PARTIAL' | 'PAID';
     InputTextModule,
     ProgressSpinnerModule,
     SkeletonModule,
-    TableModule,
+    NgTemplateOutlet,
     TagModule,
     TooltipModule,
     FfBackTopFabComponent,
@@ -123,6 +125,33 @@ export class CollectionSheetDetailPanelComponent implements OnChanges, OnDestroy
         String(item.installmentNumber),
       ].some((value) => this.normalizeText(value).includes(term)),
     );
+  }
+
+  /**
+   * Items filtrados agrupados en una tarjeta por cliente (#197), sin depender del
+   * orden del back: cada tarjeta toma la posición de la primera aparición del cliente.
+   */
+  get customerGroups(): CustomerItemGroup<CollectionSheetItem>[] {
+    return groupItemsByCustomer(this.filteredItems);
+  }
+
+  /**
+   * Aviso de deuda de la tarjeta: "Tiene N cuotas vencidas" (oculto con N = 0) o el
+   * "adeuda N más" anterior cuando el back no manda el total del cliente.
+   * @param group Tarjeta del cliente
+   * @returns el texto del aviso, o null si no corresponde mostrarlo
+   */
+  customerNotice(group: CustomerItemGroup<CollectionSheetItem>): string | null {
+    const first = group.items[0];
+    return first ? customerDebtText(first) : null;
+  }
+
+  /**
+   * Teléfono y domicilio del cliente unidos con " · ", para mostrarlos una sola vez.
+   * @param item Cualquier item del cliente
+   */
+  customerContact(item: CollectionSheetItem): string {
+    return [item.customerPhone, item.customerAddress].filter(Boolean).join(' · ');
   }
 
   /**
@@ -254,28 +283,6 @@ export class CollectionSheetDetailPanelComponent implements OnChanges, OnDestroy
   countByStatus(status: string): number {
     if (!this.selectedSheet) return 0;
     return this.selectedSheet.items.filter((i) => i.installmentStatus === status).length;
-  }
-
-  /**
-   * True si el item es la primera cuota de su cliente en la lista.
-   * @param items Lista de items
-   * @param index Índice del item actual
-   */
-  isFirstOfCustomer(items: CollectionSheetItem[], index: number): boolean {
-    if (index === 0) return true;
-    const current = items[index];
-    const prev = items[index - 1];
-    if (!current?.customerName || !prev?.customerName) return true;
-    return prev.customerName !== current.customerName;
-  }
-
-  /**
-   * Cantidad de cuotas del cliente en la planilla actual.
-   * @param customerName Nombre del cliente
-   */
-  customerCuotasCount(customerName: string): number {
-    if (!this.selectedSheet) return 0;
-    return this.selectedSheet.items.filter((i) => i.customerName === customerName).length;
   }
 
   /**

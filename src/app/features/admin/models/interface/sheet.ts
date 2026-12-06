@@ -14,6 +14,10 @@ export interface PlanillaEntry {
   collectionReference: string;
   /** Otras cuotas del mismo crédito incluidas en la planilla (para "adeuda N más"). */
   additionalInstallmentsCount: number;
+  /** Cliente de la cuota, para agrupar el PDF por cliente (#197). null con back viejo. */
+  customerId?: string | null;
+  /** Total de cuotas vencidas del cliente ("Tiene N cuotas vencidas"). null con back viejo. */
+  customerOverdueInstallmentsCount?: number | null;
 }
 
 export interface GeneratedPlanillaResult {

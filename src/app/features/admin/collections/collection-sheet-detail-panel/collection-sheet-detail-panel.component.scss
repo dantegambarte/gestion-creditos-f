@@ -240,31 +240,66 @@
   }
 }
 
-:host ::ng-deep .admin-detail-table.p-datatable .p-datatable-thead > tr > th {
-  background: rgba(22, 28, 44, 0.95);
+// ── Tarjeta por cliente (#197) ─────────────────────────────────────────────
+.customer-grid {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) 6.5rem 7.5rem 6rem 6.5rem 9.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.customer-grid__head {
   color: #4f67a8;
-  border-color: #283252;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   font-size: 0.69rem;
   font-weight: 700;
-  padding: 0.52rem 0.55rem;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
-:host ::ng-deep .admin-detail-table.p-datatable .p-datatable-tbody > tr {
+.customer-card {
+  border: 1px solid var(--ff-border-subtle);
+  border-radius: 1rem;
+  background: var(--ff-panel);
+  overflow: hidden;
+}
+
+.customer-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.85rem;
+  border-bottom: 1px solid var(--ff-border-subtle);
+}
+
+.customer-notice {
+  flex-shrink: 0;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  border-radius: 999px;
+  background: rgba(127, 29, 29, 0.35);
+  color: #fca5a5;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.65rem;
+  white-space: nowrap;
+}
+
+.customer-credit-row {
+  border-top: 1px solid #243152;
   background: rgba(27, 38, 62, 0.96);
-}
-
-:host ::ng-deep .admin-detail-table.p-datatable .p-datatable-tbody > tr > td {
-  border-color: #243152;
   color: #d4dcf0;
-  padding: 0.44rem 0.5rem;
-  vertical-align: middle;
   font-size: 0.78rem;
   line-height: 1.18;
 }
 
-:host ::ng-deep .admin-detail-table.p-datatable .p-datatable-tbody > tr.row-status-overdue {
+.customer-card__header + .customer-credit-row {
+  border-top: 0;
+}
+
+.customer-credit-row.row-status-overdue {
   background: linear-gradient(
     90deg,
     rgba(112, 38, 58, 0.58) 0%,
@@ -273,7 +308,7 @@
   );
 }
 
-:host ::ng-deep .admin-detail-table.p-datatable .p-datatable-tbody > tr.row-status-pending {
+.customer-credit-row.row-status-pending {
   background: linear-gradient(
     90deg,
     rgba(45, 79, 156, 0.56) 0%,
@@ -282,7 +317,7 @@
   );
 }
 
-:host ::ng-deep .admin-detail-table.p-datatable .p-datatable-tbody > tr.row-status-partial {
+.customer-credit-row.row-status-partial {
   background: linear-gradient(
     90deg,
     rgba(128, 96, 32, 0.55) 0%,
@@ -291,11 +326,28 @@
   );
 }
 
-:host ::ng-deep .admin-detail-table.p-datatable .p-datatable-tbody > tr.row-status-paid {
+.customer-credit-row.row-status-paid {
   background: linear-gradient(
     90deg,
     rgba(19, 110, 90, 0.52) 0%,
     rgba(18, 75, 66, 0.32) 38%,
     rgba(27, 38, 62, 0.96) 72%
   );
+}
+
+.customer-credit-mobile {
+  padding: 0.85rem;
+}
+
+.customer-credit-mobile + .customer-credit-mobile {
+  border-top: 1px solid var(--ff-border-subtle);
+}
+
+.reason-badge {
+  display: inline-block;
+  margin-top: 0.25rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.1rem 0.5rem;
 }
