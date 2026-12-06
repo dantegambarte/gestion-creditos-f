@@ -3,6 +3,8 @@ import { FfBackTopFabComponent } from './../components/back-top-fab/ff-back-top-
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Subject, Subscription } from 'rxjs';
+import { debounceTime } from 'rxjs/operators';
 
 import { MessageService } from 'primeng/api';
 import { DedupMessageService } from '../../core/services/dedup-message.service';
@@ -105,6 +107,9 @@ export class ClientsComponent implements OnInit, OnDestroy {
 
   selectedFilter: string | null = null;
   searchTerm = '';
+  /** Teclas de la búsqueda: la URL se sincroniza con debounce (#198). */
+  private readonly searchSubject = new Subject<void>();
+  private searchSub?: Subscription;
   showCreateModal = false;
   showEditModal = false;
   showViewModal = false;
@@ -166,6 +171,17 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.restoreFiltersFromUrl();
     this.loadCollectors();
     this.loadClients();
+    this.searchSub = this.searchSubject
+      .pipe(debounceTime(300))
+      .subscribe(() => this.onFiltersChange());
+  }
+
+  /**
+   * Cambio en la búsqueda: el listado filtra en el acto (es local) y la URL se
+   * actualiza 300 ms después de la última tecla, no en cada una.
+   */
+  onSearchChange(): void {
+    this.searchSubject.next();
   }
 
   /**
@@ -190,6 +206,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.searchSub?.unsubscribe();
     this.header.reset();
   }
 

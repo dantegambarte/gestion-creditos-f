@@ -136,7 +136,10 @@ export class ClientsListComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Restaura búsqueda y filtros desde la URL; ignora un estado desconocido. */
+  /**
+   * Restaura búsqueda y filtros desde la URL; ignora un estado desconocido y el
+   * cobrador si el usuario no puede filtrar por cobrador (URL armada a mano).
+   */
   private restoreFiltersFromUrl(): void {
     const params = this.route.snapshot.queryParamMap;
     this.searchTerm = params.get('q') ?? '';
@@ -144,7 +147,7 @@ export class ClientsListComponent implements OnInit, OnDestroy {
     this.selectedStatus = this.statusOptions.some((o) => o.value === status)
       ? (status as CustomerStatus)
       : null;
-    this.selectedCollectorId = params.get('collector');
+    this.selectedCollectorId = this.canFilterByCollector ? params.get('collector') : null;
   }
 
   /**
