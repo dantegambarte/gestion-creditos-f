@@ -1,9 +1,10 @@
 /**
  * SUITE: Each commission shows what was sold (#202).
  *
- * Mocked API, on desktop and mobile (375x667): the seller's commissions screen
- * and the admin's liquidation dialog list the products of every sale, and show
- * as "Venta" the sale total the commission was computed on.
+ * Mocked API, on desktop and mobile (375x667): the seller's and the
+ * seller-collector's commissions screens and the admin's liquidation dialog
+ * list the products of every sale, and show as "Venta" the sale total the
+ * commission was computed on.
  */
 
 const COMMISSION = {
@@ -29,6 +30,11 @@ const COMMISSION = {
 };
 
 const EXPECTED = 'Bicicleta R29 Roja ×2, Celular X 128 GB';
+
+/** The text of an element with whitespace collapsed, so template formatting does not matter. */
+function normalizedText($el: JQuery<HTMLElement>): string {
+  return $el.text().replace(/\s+/g, ' ').trim();
+}
 
 const VIEWPORTS: Array<[string, number, number]> = [
   ['desktop', 1280, 720],
@@ -84,15 +90,34 @@ VIEWPORTS.forEach(([label, width, height]) => {
       stubApi();
     });
 
-    it('seller: each commission lists the products of the sale', () => {
-      cy.loginAs('SELLER', '/seller/commissions');
-      cy.wait('@commissions');
+    (
+      [
+        ['seller', 'SELLER', '/seller/commissions', 'seller-commissions-table'],
+        [
+          'seller-collector',
+          'SELLER_COLLECTOR',
+          '/collector/commissions',
+          'collector-commissions-table',
+        ],
+      ] as const
+    ).forEach(([who, role, url, table]) => {
+      it(`${who}: each commission lists the products and the sale total as "Venta"`, () => {
+        cy.loginAs(role, url);
+        cy.wait('@commissions');
 
-      cy.get('[data-cy="commission-products"]:visible')
-        .first()
-        .should('have.text', ` ${EXPECTED} `);
-      cy.contains(':visible', '150.000').should('exist');
-      cy.contains(':visible', '100.000').should('not.exist');
+        cy.get('[data-cy="commission-products"]:visible')
+          .first()
+          .should(($el) => expect(normalizedText($el)).to.eq(EXPECTED));
+        cy.contains(':visible', '150.000').should('exist');
+        cy.contains(':visible', '100.000').should('not.exist');
+        if (width >= 768) {
+          cy.get(`[data-cy="${table}"] th:visible`).then(($th) => {
+            const headers = [...$th].map((th) => th.textContent?.trim());
+            expect(headers).to.include('Venta');
+            expect(headers).not.to.include('Crédito');
+          });
+        }
+      });
     });
 
     it('admin: the liquidation dialog lists the products of each sale', () => {
