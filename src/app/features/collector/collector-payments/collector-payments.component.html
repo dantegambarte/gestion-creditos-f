@@ -108,6 +108,7 @@
               <th>Método</th>
               <th class="text-center">Estado</th>
               <th>Fecha</th>
+              <th></th>
             </tr>
           </ng-template>
           <ng-template pTemplate="body" let-p>
@@ -126,18 +127,31 @@
               <td class="text-center">
                 @if (p.status === 'REJECTED' && p.rejectionReason) {
                   <p-tag
-                    [value]="statusLabel(p.status)"
-                    [severity]="statusSeverity(p.status)"
+                    [value]="paymentStatusLabel(p)"
+                    [severity]="paymentStatusSeverity(p)"
                     [pTooltip]="p.rejectionReason"
                     tooltipPosition="top"
                     styleClass="cursor-help"
                   />
                 } @else {
-                  <p-tag [value]="statusLabel(p.status)" [severity]="statusSeverity(p.status)" />
+                  <p-tag [value]="paymentStatusLabel(p)" [severity]="paymentStatusSeverity(p)" />
                 }
               </td>
               <td class="text-sm text-[var(--ff-text-secondary)]">
                 {{ p.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+              </td>
+              <td class="text-right">
+                @if (p.status === 'PENDING') {
+                  <p-button
+                    label="Anular"
+                    icon="pi pi-times"
+                    severity="danger"
+                    [text]="true"
+                    size="small"
+                    data-cy="collector-payment-cancel"
+                    (onClick)="openCancel(p)"
+                  />
+                }
               </td>
             </tr>
           </ng-template>
@@ -158,8 +172,8 @@
                 @if (p.status === 'REJECTED' && p.rejectionReason) {
                   <p-tag
                     class="shrink-0"
-                    [value]="statusLabel(p.status)"
-                    [severity]="statusSeverity(p.status)"
+                    [value]="paymentStatusLabel(p)"
+                    [severity]="paymentStatusSeverity(p)"
                     [pTooltip]="p.rejectionReason"
                     tooltipPosition="top"
                     styleClass="cursor-help"
@@ -167,8 +181,8 @@
                 } @else {
                   <p-tag
                     class="shrink-0"
-                    [value]="statusLabel(p.status)"
-                    [severity]="statusSeverity(p.status)"
+                    [value]="paymentStatusLabel(p)"
+                    [severity]="paymentStatusSeverity(p)"
                   />
                 }
               </div>
@@ -182,6 +196,19 @@
                 {{ paymentMethodLabel(p.paymentMethod) }}
                 · {{ p.createdAt | date: 'dd/MM/yyyy HH:mm' }}
               </p>
+              @if (p.status === 'PENDING') {
+                <div class="mt-2 flex justify-end">
+                  <p-button
+                    label="Anular"
+                    icon="pi pi-times"
+                    severity="danger"
+                    [outlined]="true"
+                    size="small"
+                    data-cy="collector-payment-cancel"
+                    (onClick)="openCancel(p)"
+                  />
+                </div>
+              }
             </article>
           }
         </div>
@@ -192,4 +219,45 @@
       dataCy="collector-payments-back-top-action"
     />
   }
+
+  <!-- #204: el cobrador anula su pre-carga pendiente y la vuelve a cargar. -->
+  <p-dialog
+    header="Anular cobro"
+    [visible]="!!cancelTarget"
+    (visibleChange)="$event || closeCancel()"
+    [modal]="true"
+    [draggable]="false"
+    [style]="{ width: '28rem', maxWidth: 'calc(100vw - 2rem)' }"
+    data-cy="collector-payment-cancel-dialog"
+  >
+    @if (cancelTarget) {
+      <p class="text-sm">
+        Vas a anular el cobro de
+        <strong>{{ cancelTarget.amountReceived | currencyArs: 2 }}</strong>
+        de {{ cancelTarget.customerName }} (cuota {{ cancelTarget.installmentNumber }}). Después
+        podés volver a cargarlo con el monto correcto.
+      </p>
+      <label class="mt-3 block text-sm font-medium" for="cancel-reason">Motivo (opcional)</label>
+      <textarea
+        id="cancel-reason"
+        pInputTextarea
+        class="mt-1 w-full"
+        rows="2"
+        maxlength="500"
+        placeholder="Anulada por el cobrador"
+        [(ngModel)]="cancelReason"
+        data-cy="collector-payment-cancel-reason"
+      ></textarea>
+    }
+    <ng-template pTemplate="footer">
+      <p-button label="Volver" [text]="true" [disabled]="cancelling" (onClick)="closeCancel()" />
+      <p-button
+        label="Anular cobro"
+        severity="danger"
+        [loading]="cancelling"
+        data-cy="collector-payment-cancel-confirm"
+        (onClick)="confirmCancel()"
+      />
+    </ng-template>
+  </p-dialog>
 </div>

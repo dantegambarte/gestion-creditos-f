@@ -19,7 +19,13 @@ import { CurrencyArsPipe } from '../../../core/pipes/currency-ars.pipe';
 import { DateService } from '../../../core/services/date.service';
 import { HeaderService } from '../../../core/services/header.service';
 import { ErrorStateComponent } from '../../../shared/states/error-state/error-state.component';
-import { Payment, PaymentMethod, PaymentStatus } from '../../collector/models/payment.model';
+import {
+  CANCELLED_BY_COLLECTOR_LABEL,
+  isCancelledByCollector,
+  Payment,
+  PaymentMethod,
+  PaymentStatus,
+} from '../../collector/models/payment.model';
 import { PaymentsService } from '../../collector/payments.service';
 import { User } from '../users/user.model';
 import { UsersService } from '../users/users.service';
@@ -116,6 +122,16 @@ export class AdminPaymentsComponent implements OnInit {
       APPROVED: 'Aprobado',
       REJECTED: 'Rechazado',
     }[status];
+  }
+
+  /** Etiqueta del estado de un cobro; distingue la anulación del cobrador (#204). */
+  paymentStatusLabel(p: Payment): string {
+    return isCancelledByCollector(p) ? CANCELLED_BY_COLLECTOR_LABEL : this.statusLabel(p.status);
+  }
+
+  /** Severidad del tag de estado; una anulación no es un rechazo (#204). */
+  paymentStatusSeverity(p: Payment): 'success' | 'warning' | 'danger' | 'secondary' {
+    return isCancelledByCollector(p) ? 'secondary' : this.statusSeverity(p.status);
   }
 
   /**

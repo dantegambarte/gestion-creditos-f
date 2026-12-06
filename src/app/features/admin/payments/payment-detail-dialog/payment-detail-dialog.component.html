@@ -112,8 +112,8 @@
             <div>
               <p class="text-[var(--ff-text-muted)]">Estado</p>
               <p-tag
-                [value]="statusLabel(selectedPayment.status)"
-                [severity]="statusSeverity(selectedPayment.status)"
+                [value]="paymentStatusLabel(selectedPayment)"
+                [severity]="paymentStatusSeverity(selectedPayment)"
               />
             </div>
             <div>
