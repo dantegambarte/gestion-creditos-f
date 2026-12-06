@@ -1,32 +1,15 @@
 import { InstallmentStatus } from '../../seller/models/installment.model';
 
-export type CollectionFilter =
-  | 'TODAY'
-  | 'OVERDUE'
-  | 'TODAY_AND_OVERDUE'
-  | 'ALL_PENDING';
+export type CollectionFilter = 'TODAY' | 'OVERDUE' | 'TODAY_AND_OVERDUE' | 'ALL_PENDING';
 
 export type CollectionSheetStatus = 'ACTIVE' | 'REGENERATED' | 'CLOSED' | 'CANCELLED';
 export type InclusionCriteria = 'DUE_DATE' | 'VISIT_DATE';
 export type InclusionReason =
-  | 'OVERDUE'
-  | 'OVERDUE_UNSCHEDULED'
-  | 'DUE_TODAY'
-  | 'SCHEDULED_VISIT'
-  | 'ALL_PENDING';
-export type AntecedentType =
-  | 'PARTIAL_PAYMENT'
-  | 'NO_PAYMENT'
-  | 'NOT_FOUND'
-  | 'SCHEDULED_VISIT';
+  'OVERDUE' | 'OVERDUE_UNSCHEDULED' | 'DUE_TODAY' | 'SCHEDULED_VISIT' | 'ALL_PENDING';
+export type AntecedentType = 'PARTIAL_PAYMENT' | 'NO_PAYMENT' | 'NOT_FOUND' | 'SCHEDULED_VISIT';
 
 /** Estado de gestión por fila de planilla (lo que hizo el cobrador hoy). */
-export type ManagementStatus =
-  | 'PENDING'
-  | 'VISITED'
-  | 'PAID'
-  | 'NO_PAYMENT'
-  | 'NOT_FOUND';
+export type ManagementStatus = 'PENDING' | 'VISITED' | 'PAID' | 'NO_PAYMENT' | 'NOT_FOUND';
 
 /**
  * Capa viva adjuntada por el backend SOLO cuando la planilla es operable hoy
@@ -54,10 +37,7 @@ export interface CollectionSheetItemLive {
   todayAttemptId: string | null;
   /** Tipo del último intento del día (solo NO_PAYMENT/NOT_FOUND son anulables).
    * SCHEDULED_VISIT (agenda admin) queda excluido: el backend no lo emite acá. */
-  todayAttemptType: Exclude<
-    AntecedentType,
-    'PARTIAL_PAYMENT' | 'SCHEDULED_VISIT'
-  > | null;
+  todayAttemptType: Exclude<AntecedentType, 'PARTIAL_PAYMENT' | 'SCHEDULED_VISIT'> | null;
   /**
    * True si la fila es un préstamo renovable (LOAN de 1 cuota, ACTIVE, no pagada):
    * habilita la acción "Renovar". El monto lo trae el endpoint renewal-quote.
@@ -124,6 +104,13 @@ export interface CollectionSheetItem {
    * a la cuota más antigua por crédito). Alimenta el texto "adeuda N más".
    */
   additionalInstallmentsCount: number;
+  /** Cliente del item; agrupa la planilla en una tarjeta por cliente (#197). */
+  customerId: string | null;
+  /**
+   * Total de cuotas vencidas del cliente en créditos activos, estén o no en la
+   * planilla. null cuando el back no lo manda (back viejo).
+   */
+  customerOverdueInstallmentsCount: number | null;
   /** Capa viva de gestión; null si la planilla no es operable hoy. */
   live: CollectionSheetItemLive | null;
 }
@@ -175,9 +162,7 @@ export interface CollectionGenerateSkippedResult {
   };
 }
 
-export type CollectionGenerateOutcome =
-  | CollectionGenerateResult
-  | CollectionGenerateSkippedResult;
+export type CollectionGenerateOutcome = CollectionGenerateResult | CollectionGenerateSkippedResult;
 
 export interface CollectionGenerateSkippedResultRaw {
   skipped: true;
@@ -232,6 +217,8 @@ export interface CollectionSheetItemRaw {
   customer_dni: string | null;
   management_status: ManagementStatus;
   additional_installments_count: number;
+  customer_id?: string | null;
+  customer_overdue_installments_count?: number | null;
   live: CollectionSheetItemLiveRaw | null;
 }
 
@@ -243,10 +230,7 @@ export interface CollectionSheetItemLiveRaw {
   credit_pending_balance: number | null;
   has_pending_payment: boolean;
   today_attempt_id: string | null;
-  today_attempt_type: Exclude<
-    AntecedentType,
-    'PARTIAL_PAYMENT' | 'SCHEDULED_VISIT'
-  > | null;
+  today_attempt_type: Exclude<AntecedentType, 'PARTIAL_PAYMENT' | 'SCHEDULED_VISIT'> | null;
   renewable: boolean;
 }
 
@@ -320,11 +304,50 @@ export function sheetStatusLabel(status: string): string {
  * Compartido por la planilla del cobrador, el detalle del admin y el PDF para
  * que el mensaje se vea igual en todos lados.
  */
-export function additionalDebtText(
-  count: number | null | undefined,
-): string | null {
+export function additionalDebtText(count: number | null | undefined): string | null {
   if (!count || count <= 0) return null;
   return `Además adeuda ${count} ${count === 1 ? 'cuota' : 'cuotas'} más.`;
+}
+
+/**
+ * Aviso de deuda por cliente (#197): "Tiene N cuotas vencidas" con el total del
+ * cliente. Si el back no manda el total, cae al "adeuda N más" por crédito.
+ * @returns el texto, o null si no corresponde mostrar aviso
+ */
+export function customerDebtText(item: {
+  customerOverdueInstallmentsCount: number | null | undefined;
+  additionalInstallmentsCount: number | null | undefined;
+}): string | null {
+  const total = item.customerOverdueInstallmentsCount;
+  if (total === null || total === undefined) {
+    return additionalDebtText(item.additionalInstallmentsCount);
+  }
+  if (total <= 0) return null;
+  return `Tiene ${total} ${total === 1 ? 'cuota vencida' : 'cuotas vencidas'}`;
+}
+
+/** Grupo de items de la planilla que pertenecen a un mismo cliente. */
+export interface CustomerItemGroup<T> {
+  /** customer_id, o una clave de respaldo cuando el back no lo manda. */
+  key: string;
+  items: T[];
+}
+
+/**
+ * Agrupa items por cliente sin depender del orden del back: cada grupo toma la
+ * posición de la primera aparición del cliente. Sin customerId, el item queda solo.
+ */
+export function groupItemsByCustomer<
+  T extends { customerId: string | null; installmentId: string },
+>(items: readonly T[]): CustomerItemGroup<T>[] {
+  const groups = new Map<string, CustomerItemGroup<T>>();
+  for (const item of items) {
+    const key = item.customerId ?? `item:${item.installmentId}`;
+    const group = groups.get(key);
+    if (group) group.items.push(item);
+    else groups.set(key, { key, items: [item] });
+  }
+  return [...groups.values()];
 }
 
 export interface CollectionGeneratePayload {

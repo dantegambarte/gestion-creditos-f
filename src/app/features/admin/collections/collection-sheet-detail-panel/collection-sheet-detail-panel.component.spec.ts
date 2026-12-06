@@ -54,6 +54,8 @@ describe('CollectionSheetDetailPanelComponent', () => {
         customerDni: '27678901',
         managementStatus: 'PENDING',
         additionalInstallmentsCount: 0,
+        customerId: null,
+        customerOverdueInstallmentsCount: null,
         live: null,
       },
       {
@@ -85,6 +87,8 @@ describe('CollectionSheetDetailPanelComponent', () => {
         customerDni: '30111222',
         managementStatus: 'PENDING',
         additionalInstallmentsCount: 0,
+        customerId: null,
+        customerOverdueInstallmentsCount: null,
         live: null,
       },
     ],

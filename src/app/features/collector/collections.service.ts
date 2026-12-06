@@ -93,6 +93,8 @@ function toSheetItem(raw: CollectionSheetItemRaw): CollectionSheetItem {
     customerDni: raw.customer_dni,
     managementStatus: raw.management_status,
     additionalInstallmentsCount: raw.additional_installments_count ?? 0,
+    customerId: raw.customer_id ?? null,
+    customerOverdueInstallmentsCount: raw.customer_overdue_installments_count ?? null,
     live: raw.live
       ? {
           installmentStatus: raw.live.installment_status,
