@@ -465,4 +465,42 @@ describe('CashRegisterComponent', () => {
       expect(component.isPostMidnightJornada()).toBeTrue();
     });
   });
+  describe('tarjeta Saldo Total Empresa: desglose efectivo/transferencia (#209)', () => {
+    const companyCard = () => component.summaryCards().find((c) => c.kind === 'company');
+    const el = (cy: string): HTMLElement | null =>
+      fixture.nativeElement.querySelector(`[data-cy="${cy}"]`);
+
+    it('la tarjeta de Caja General trae el desglose del backend y el total sin cambios', () => {
+      expect(companyCard()?.value).toBe(5000);
+      expect(companyCard()?.breakdown).toEqual({ cash: 3500, transfer: 1500 });
+    });
+
+    it('las tarjetas del día no traen desglose (ya son por medio)', () => {
+      const others = component.summaryCards().filter((c) => c.kind !== 'company');
+      expect(others.every((c) => c.breakdown === null)).toBeTrue();
+    });
+
+    it('muestra efectivo y transferencia debajo del total', () => {
+      fixture.detectChanges();
+      const cash = el('admin-cash-register-kpi-company-cash');
+      const transfer = el('admin-cash-register-kpi-company-transfer');
+
+      expect(cash?.textContent).toContain('Efectivo');
+      expect(cash?.textContent).toContain(component.formatCurrency(3500));
+      expect(transfer?.textContent).toContain('Transferencia');
+      expect(transfer?.textContent).toContain(component.formatCurrency(1500));
+    });
+
+    it('si el saldo no se pudo cargar, no muestra el desglose', () => {
+      cashRegisterServiceSpy.getGeneralCashBalance.and.returnValue(
+        throwError(() => new Error('boom')),
+      );
+      component.loadGeneralCashBalance();
+      fixture.detectChanges();
+
+      expect(companyCard()?.breakdown).toBeNull();
+      expect(el('admin-cash-register-kpi-company-cash')).toBeNull();
+      expect(el('admin-cash-register-kpi-company-transfer')).toBeNull();
+    });
+  });
 });
