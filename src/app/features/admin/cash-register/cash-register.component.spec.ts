@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
 
 import { CashRegisterComponent } from './cash-register.component';
@@ -88,6 +89,8 @@ describe('CashRegisterComponent', () => {
         },
         provideHttpClient(),
         provideHttpClientTesting(),
+        // El toast de error (saldo no disponible) usa animaciones.
+        provideNoopAnimations(),
         { provide: CashRegisterService, useValue: cashRegisterServiceSpy },
         { provide: ExpenseCategoriesService, useValue: expenseCategoriesSpy },
       ],

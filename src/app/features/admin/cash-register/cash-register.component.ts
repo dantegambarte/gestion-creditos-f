@@ -289,6 +289,8 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
    * Cards de resumen: Saldo Total Empresa (Caja General, real) y Saldo del
    * Día (única caja de la jornada, efectivo y transferencia separados).
    * Ya no mezcla fuentes legacy con V4 — ver discusión del bug original.
+   * La de Caja General trae además su desglose por medio (#209); null si el
+   * saldo no se pudo cargar, para no mostrar ceros falsos.
    */
   readonly summaryCards = computed(() => {
     const general = this.generalCashBalance() ?? 0;
@@ -301,6 +303,7 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
         kind: 'company',
         tone: general >= 0 ? 'success' : 'danger',
         hint: 'Caja General — tesorería consolidada',
+        breakdown: this.generalCashByMethod(),
       },
       {
         label: 'Saldo del Día · Efectivo',
@@ -308,6 +311,7 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
         kind: 'cash',
         tone: daily.cash >= 0 ? 'success' : 'danger',
         hint: 'Esperado en efectivo de la caja de hoy',
+        breakdown: null,
       },
       {
         label: 'Saldo del Día · Transferencia',
@@ -315,6 +319,7 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
         kind: 'transfer',
         tone: daily.transfer >= 0 ? 'success' : 'danger',
         hint: 'Esperado en transferencia de la caja de hoy',
+        breakdown: null,
       },
     ];
   });
