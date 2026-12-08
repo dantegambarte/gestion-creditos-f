@@ -11,8 +11,14 @@
       optionLabel="label"
       optionValue="value"
       [allowEmpty]="false"
+      styleClass="ff-disbursement-method"
       data-cy="loan-disbursement-method"
-    />
+    >
+      <ng-template let-option pTemplate="item">
+        <i class="pi {{ option.icon }}" aria-hidden="true"></i>
+        <span>{{ option.label }}</span>
+      </ng-template>
+    </p-selectButton>
   </div>
 
   @if (isMixed) {
@@ -48,10 +54,14 @@
     </div>
     <p
       class="text-sm"
-      [style.color]="difference === 0 ? '#37F0A4' : '#f5a524'"
+      [style.color]="
+        !(total > 0) ? 'var(--ff-text-secondary)' : difference === 0 ? '#37F0A4' : '#f5a524'
+      "
       data-cy="loan-disbursement-balance"
     >
-      @if (difference === 0) {
+      @if (!(total > 0)) {
+        Cargá el monto total para repartirlo
+      } @else if (difference === 0) {
         ✓ Suma el total ({{ total | currencyArs }})
       } @else if (difference > 0) {
         Faltan {{ absDifference | currencyArs: 2 }} para el total

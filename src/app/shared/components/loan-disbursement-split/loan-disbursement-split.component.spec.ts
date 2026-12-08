@@ -61,6 +61,15 @@ describe('LoanDisbursementSplitComponent (#215)', () => {
     expect(el('balance')?.textContent).toContain('Suma el total');
   });
 
+  it('en mixto sin monto total pide cargarlo en vez de decir que suma', async () => {
+    await render(0);
+    group.controls.method.setValue('MIXED');
+    fixture.detectChanges();
+
+    expect(el('balance')?.textContent).toContain('Cargá el monto total');
+    expect(el('balance')?.textContent).not.toContain('Suma el total');
+  });
+
   it('cargar el efectivo completa la transferencia con el resto', async () => {
     await render(400000);
     group.controls.method.setValue('MIXED');

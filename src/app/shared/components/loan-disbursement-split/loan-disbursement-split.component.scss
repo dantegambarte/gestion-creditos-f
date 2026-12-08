@@ -1,0 +1,64 @@
+// Segmented control: unselected options stay neutral; only the selected one is filled.
+// The global primary .p-button rule in styles.scss uses a long :not() chain with !important;
+// the :not(#_) pair raises specificity above it without touching the global rule.
+:host ::ng-deep .ff-disbursement-method.p-selectbutton {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+
+  .p-button:not(#_):not(#_) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 0;
+    height: 2.75rem;
+    padding: 0 0.75rem;
+    border-radius: 0.75rem !important;
+    border: 1px solid var(--ff-border-subtle) !important;
+    background: var(--ff-panel) !important;
+    color: var(--ff-text-secondary) !important;
+    font-size: 0.875rem;
+    font-weight: 500;
+    box-shadow: none !important;
+    white-space: nowrap;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease;
+
+    .pi {
+      font-size: 0.95rem;
+    }
+
+    &:not(.p-highlight):hover {
+      border-color: var(--ff-accent) !important;
+      background: var(--ff-secondary) !important;
+      color: var(--ff-text-primary) !important;
+    }
+
+    &.p-highlight {
+      border-color: var(--ff-accent) !important;
+      background: var(--ff-accent) !important;
+      color: #fff !important;
+      font-weight: 600;
+    }
+  }
+
+  // Mobile: icon above the label so "Transferencia" fits in a third of the width.
+  @media (max-width: 639px) {
+    gap: 0.375rem;
+
+    .p-button:not(#_):not(#_) {
+      flex-direction: column;
+      gap: 0.125rem;
+      height: 3.25rem;
+      padding: 0 0.25rem;
+      font-size: 0.75rem;
+
+      .pi {
+        font-size: 0.875rem;
+      }
+    }
+  }
+}

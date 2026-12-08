@@ -14,6 +14,13 @@ import {
   remainderOf,
 } from '../../utils/loan-disbursement.util';
 
+/** Ícono de PrimeIcons de cada medio de entrega en el selector. */
+const METHOD_ICONS: Record<DisbursementMethod, string> = {
+  CASH: 'pi-money-bill',
+  TRANSFER: 'pi-arrow-right-arrow-left',
+  MIXED: 'pi-percentage',
+};
+
 /** Controles del desglose de entrega del préstamo. */
 export type LoanDisbursementGroup = FormGroup<{
   method: FormControl<DisbursementMethod>;
@@ -54,6 +61,7 @@ export function createLoanDisbursementGroup(initial?: LoanDisbursement): LoanDis
     CurrencyArsPipe,
   ],
   templateUrl: './loan-disbursement-split.component.html',
+  styleUrl: './loan-disbursement-split.component.scss',
 })
 export class LoanDisbursementSplitComponent implements OnChanges {
   /** Grupo del formulario dueño (wizard o diálogo de aprobación). */
@@ -64,6 +72,7 @@ export class LoanDisbursementSplitComponent implements OnChanges {
   readonly methodOptions = (['CASH', 'TRANSFER', 'MIXED'] as const).map((value) => ({
     label: PAYMENT_METHOD_LABELS[value],
     value,
+    icon: METHOD_ICONS[value],
   }));
 
   /** Suscripciones del autocompletado sobre el grupo actual. */
