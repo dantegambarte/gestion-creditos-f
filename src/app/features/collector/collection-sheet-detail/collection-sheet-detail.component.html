@@ -25,10 +25,7 @@
         </div>
       </div>
 
-      <div
-        class="sheet-mobile-skeleton block md:hidden"
-        data-cy="sheet-detail-mobile-skeleton"
-      >
+      <div class="sheet-mobile-skeleton block md:hidden" data-cy="sheet-detail-mobile-skeleton">
         @for (_ of [1, 2, 3]; track _) {
           <article class="sheet-mobile-skeleton-card">
             <div class="sheet-mobile-skeleton-card__head">
@@ -52,19 +49,16 @@
       <app-back-button (back)="goBack()" />
       <div class="sheet-topbar__crumb">
         Mi Ruta <span>→</span> Planilla
-        {{ sheet.sheetDate | date: "dd/MM/yyyy" }}
+        {{ sheet.sheetDate | date: 'dd/MM/yyyy' }}
       </div>
     </div>
 
-    <h1 class="sheet-title">
-      Planilla {{ sheet.sheetDate | date: "dd/MM/yyyy" }}
-    </h1>
+    <h1 class="sheet-title">Planilla {{ sheet.sheetDate | date: 'dd/MM/yyyy' }}</h1>
 
     <div class="sheet-header mb-3">
       <i class="pi pi-file text-xs"></i>
       <span
-        >Planilla del
-        <strong>{{ sheet.sheetDate | date: "dd/MM/yyyy" }}</strong></span
+        >Planilla del <strong>{{ sheet.sheetDate | date: 'dd/MM/yyyy' }}</strong></span
       >
       <span>· {{ sheet.collectorName }}</span>
       <span
@@ -76,28 +70,27 @@
       >
     </div>
 
-    @if (sheet.status === "REGENERATED") {
+    @if (sheet.status === 'REGENERATED') {
       <div
         class="mb-4 flex items-center gap-2 rounded-lg border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-3"
       >
         <i class="pi pi-history text-[var(--ff-text-muted)]"></i>
         <span class="text-sm text-[var(--ff-text-secondary)]">
-          Esta planilla fue <strong>regenerada</strong>. Se muestra solo para
-          auditoría. No se pueden registrar cobros ni intentos.
+          Esta planilla fue <strong>regenerada</strong>. Se muestra solo para auditoría. No se
+          pueden registrar cobros ni intentos.
         </span>
       </div>
     }
 
-    @if (sheet.status === "ACTIVE" && !isTodaySheet) {
+    @if (sheet.status === 'ACTIVE' && !isTodaySheet) {
       <div
         class="mb-4 flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-400/10 p-3"
         data-cy="collector-sheet-readonly-banner"
       >
         <i class="pi pi-lock text-amber-500"></i>
         <span class="text-sm text-[var(--ff-text-secondary)]">
-          Esta planilla es de un <strong>día anterior</strong> (solo lectura). Para
-          cobrar, se necesita una planilla del día en curso (la genera el
-          administrador).
+          Esta planilla es de un <strong>día anterior</strong> (solo lectura). Para cobrar, se
+          necesita una planilla del día en curso (la genera el administrador).
         </span>
       </div>
     }
@@ -157,8 +150,7 @@
             <thead>
               <tr>
                 <th>#</th>
-                <th>Cliente</th>
-                <th>Contacto</th>
+                <th>Crédito</th>
                 <th>Cuota</th>
                 <th>Venc.</th>
                 <th>Monto plan.</th>
@@ -167,78 +159,101 @@
                 <th>Acción</th>
               </tr>
             </thead>
-            <tbody>
-              @for (item of filteredItems; track item.installmentId) {
-                <tr
-                  data-cy="sheet-detail-table-row"
-                  [attr.data-installment-id]="item.installmentId"
-                  [class.row-selected]="
-                    selectedItem?.installmentId === item.installmentId
-                  "
-                  (click)="selectItem(item, $event)"
-                >
-                  <td>{{ item.orderNumber }}</td>
-                  <td>
-                    <div class="cell-main">{{ item.customerName }}</div>
-                    <div class="cell-sub">{{ item.collectionReference }}</div>
-                    @if (additionalDebtLabel(item); as extra) {
-                      <div class="cell-sub cell-sub--extra-debt">{{ extra }}</div>
-                    }
-                  </td>
-                  <td>
-                    <div class="cell-main">{{ item.customerPhone || "-" }}</div>
-                    <div class="cell-sub">
-                      {{ item.customerAddress || "Sin domicilio" }}
+            @for (group of filteredGroups; track group.key; let first = $first) {
+              @if (!first) {
+                <tbody class="sheet-group-gap" aria-hidden="true">
+                  <tr>
+                    <td colspan="8"></td>
+                  </tr>
+                </tbody>
+              }
+              <tbody class="sheet-customer-group" data-cy="sheet-customer-card">
+                <tr class="sheet-customer-head">
+                  <td colspan="8">
+                    <div class="sheet-customer-head__row">
+                      <span class="sheet-customer-head__name">{{
+                        group.items[0].customerName
+                      }}</span>
+                      <span class="cell-sub">
+                        {{ group.items[0].customerPhone || 'Sin teléfono' }} ·
+                        {{ group.items[0].customerAddress || 'Sin domicilio' }}
+                      </span>
+                      @if (customerNotice(group); as notice) {
+                        <span class="sheet-customer-notice" data-cy="sheet-customer-notice">{{
+                          notice
+                        }}</span>
+                      }
                     </div>
                   </td>
-                  <td>{{ item.installmentNumber }}</td>
-                  <td>{{ item.dueDate | date: "dd/MM/yy" }}</td>
-                  <td class="amount">{{ item.amountDue | currencyArs: 0 }}</td>
-                  <td class="amount mora">
-                    {{
-                      displayPenalty(item) > 0
-                        ? (displayPenalty(item) | currencyArs: 0)
-                        : "-"
-                    }}
-                  </td>
-                  <td>
-                    <span
-                      class="status-badge"
-                      [class.status-overdue]="
-                        item.installmentStatus === 'OVERDUE'
-                      "
-                      [class.status-paid]="item.installmentStatus === 'PAID'"
-                    >
-                      {{ installmentLabel(item.installmentStatus) }}
-                    </span>
-                  </td>
-                  <td>
-                    @if (canRegisterPayment(item)) {
-                      <button
-                        type="button"
-                        class="action-btn"
-                        (click)="
-                          $event.stopPropagation(); openPaymentDialog(item)
-                        "
-                      >
-                        Registrar cobro
-                      </button>
-                    } @else {
-                      <span class="cell-sub">—</span>
-                    }
-                  </td>
                 </tr>
-              }
-            </tbody>
+                @for (item of group.items; track item.installmentId) {
+                  <tr
+                    data-cy="sheet-detail-table-row"
+                    [attr.data-installment-id]="item.installmentId"
+                    [class.row-selected]="selectedItem?.installmentId === item.installmentId"
+                    [class.row-managed]="alreadyManagedToday(item)"
+                    (click)="selectItem(item, $event)"
+                  >
+                    <td>{{ item.orderNumber }}</td>
+                    <td>
+                      <div class="cell-main" data-cy="sheet-credit-row">
+                        #{{ item.orderNumber }} · {{ item.collectionReference }}
+                      </div>
+                    </td>
+                    <td>Cuota {{ item.installmentNumber }}</td>
+                    <td>{{ item.dueDate | date: 'dd/MM/yy' }}</td>
+                    <td class="amount">{{ item.amountDue | currencyArs: 0 }}</td>
+                    <td class="amount mora">
+                      {{ displayPenalty(item) > 0 ? (displayPenalty(item) | currencyArs: 0) : '-' }}
+                    </td>
+                    <td>
+                      <div class="sheet-row-badges">
+                        <span
+                          class="status-badge"
+                          [class.status-overdue]="item.installmentStatus === 'OVERDUE'"
+                          [class.status-paid]="item.installmentStatus === 'PAID'"
+                        >
+                          {{ installmentLabel(item.installmentStatus) }}
+                        </span>
+                        @if (reasonLabel(item); as reason) {
+                          <span class="status-badge status-reason" data-cy="sheet-credit-reason">{{
+                            reason
+                          }}</span>
+                        }
+                        @if (alreadyManagedToday(item)) {
+                          <span class="status-badge status-managed" data-cy="sheet-credit-managed"
+                            >Gestionada</span
+                          >
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      @if (canRegisterPayment(item)) {
+                        <button
+                          type="button"
+                          class="action-btn"
+                          data-cy="sheet-credit-register-payment"
+                          (click)="$event.stopPropagation(); openPaymentDialog(item)"
+                        >
+                          Registrar cobro
+                        </button>
+                      } @else {
+                        <span class="cell-sub">—</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            }
           </table>
         </div>
 
         <div class="sheet-mobile-list block md:hidden" data-cy="sheet-detail-mobile-list">
-          @if (filteredItems.length === 0) {
+          @if (filteredGroups.length === 0) {
             <div class="sheet-empty-state">
               <i class="pi pi-inbox"></i>
               <strong>
-                {{ searchTerm ? "Sin resultados" : "No hay cuotas en esta vista" }}
+                {{ searchTerm ? 'Sin resultados' : 'No hay cuotas en esta vista' }}
               </strong>
               <span>
                 @if (searchTerm) {
@@ -253,136 +268,143 @@
               </span>
             </div>
           }
-          @for (item of filteredItems; track item.installmentId) {
-            <article
-              class="sheet-mobile-card"
-              data-cy="sheet-detail-mobile-card"
-              [attr.data-installment-id]="item.installmentId"
-              [class.sheet-mobile-card--selected]="
-                selectedItem?.installmentId === item.installmentId
-              "
-              [class.sheet-mobile-card--overdue]="
-                item.installmentStatus === 'OVERDUE'
-              "
-              [class.sheet-mobile-card--paid]="
-                item.installmentStatus === 'PAID'
-              "
-              (click)="selectItem(item, $event)"
-            >
-              <div class="sheet-mobile-card__head">
-                <div class="sheet-mobile-card__identity">
-                  <div class="sheet-mobile-card__title-row">
-                    <span class="sheet-mobile-card__order"
-                      >#{{ item.orderNumber }}</span
-                    >
-                    <h2>{{ item.customerName }}</h2>
+          @for (group of filteredGroups; track group.key) {
+            <article class="sheet-customer-card" data-cy="sheet-customer-card">
+              <header class="sheet-customer-card__head">
+                <h2>{{ group.items[0].customerName }}</h2>
+                <p>
+                  <i class="pi pi-phone"></i>
+                  {{ group.items[0].customerPhone || 'Sin teléfono' }}
+                </p>
+                <p class="sheet-mobile-card__address">
+                  <i class="pi pi-map-marker"></i>
+                  {{ group.items[0].customerAddress || 'Sin domicilio' }}
+                </p>
+                @if (customerNotice(group); as notice) {
+                  <span class="sheet-customer-notice" data-cy="sheet-customer-notice">{{
+                    notice
+                  }}</span>
+                }
+              </header>
+
+              @for (item of group.items; track item.installmentId) {
+                <div class="sheet-credit-row" data-cy="sheet-credit-row">
+                  <div
+                    class="sheet-mobile-card"
+                    data-cy="sheet-detail-mobile-card"
+                    [attr.data-installment-id]="item.installmentId"
+                    [class.sheet-mobile-card--selected]="
+                      selectedItem?.installmentId === item.installmentId
+                    "
+                    [class.sheet-mobile-card--overdue]="item.installmentStatus === 'OVERDUE'"
+                    [class.sheet-mobile-card--paid]="item.installmentStatus === 'PAID'"
+                    [class.sheet-mobile-card--managed]="alreadyManagedToday(item)"
+                    (click)="selectItem(item, $event)"
+                  >
+                    <div class="sheet-mobile-card__head">
+                      <div class="sheet-mobile-card__identity">
+                        <span class="sheet-mobile-card__order">#{{ item.orderNumber }}</span>
+                        <p class="sheet-mobile-card__reference">{{ item.collectionReference }}</p>
+                      </div>
+                      <div class="sheet-mobile-card__amount">
+                        {{ availableBalance(item) | currencyArs: 0 }}
+                      </div>
+                    </div>
+
+                    <div class="sheet-mobile-card__meta">
+                      <span>
+                        <i class="pi pi-calendar"></i>
+                        Cuota {{ item.installmentNumber }} ·
+                        {{ item.dueDate | date: 'dd/MM/yy' }}
+                      </span>
+                    </div>
+
+                    <div class="sheet-mobile-card__chips">
+                      <span
+                        class="status-badge"
+                        [class.status-overdue]="item.installmentStatus === 'OVERDUE'"
+                        [class.status-paid]="item.installmentStatus === 'PAID'"
+                      >
+                        {{ installmentLabel(item.installmentStatus) }}
+                      </span>
+                      @if (reasonLabel(item); as reason) {
+                        <span class="status-badge status-reason" data-cy="sheet-credit-reason">{{
+                          reason
+                        }}</span>
+                      }
+                      @if (alreadyManagedToday(item)) {
+                        <span class="status-badge status-managed" data-cy="sheet-credit-managed"
+                          >Gestionada</span
+                        >
+                      }
+                      @if (displayPenalty(item) > 0) {
+                        <span class="sheet-mobile-card__penalty">
+                          +{{ displayPenalty(item) | currencyArs: 0 }} mora
+                        </span>
+                      }
+                      @if (hasPendingPaymentLive(item)) {
+                        <span class="sheet-mobile-card__pending">Pre-carga pendiente</span>
+                      }
+                    </div>
+
+                    <div class="sheet-mobile-card__actions">
+                      @if (canRegisterPayment(item)) {
+                        <button
+                          type="button"
+                          class="action-btn action-btn--mobile"
+                          data-cy="sheet-detail-mobile-register-payment-action"
+                          (click)="$event.stopPropagation(); openPaymentDialog(item)"
+                        >
+                          Registrar cobro
+                        </button>
+                      } @else {
+                        <button type="button" class="action-btn action-btn--mobile" disabled>
+                          No disponible
+                        </button>
+                      }
+                    </div>
                   </div>
-                  <p>{{ item.collectionReference }}</p>
-                  @if (additionalDebtLabel(item); as extra) {
-                    <p class="sheet-mobile-card__extra-debt">{{ extra }}</p>
+                  @if (
+                    isMobileLayout &&
+                    sidePanelOpen &&
+                    selectedItem?.installmentId === item.installmentId
+                  ) {
+                    <div
+                      class="sheet-mobile-inline-panel"
+                      data-cy="sheet-payment-panel-inline"
+                      [attr.data-installment-id]="item.installmentId"
+                    >
+                      <app-collection-sheet-payment-panel
+                        [item]="item"
+                        [canRegisterPayment]="canRegisterPayment(item)"
+                        [canRegisterAttempt]="canRegisterAttempt(item)"
+                        [canVoidTodayAttempt]="canVoidTodayAttempt(item)"
+                        [canRenew]="canRenew(item)"
+                        [logExpanded]="isLogExpanded(item)"
+                        [loadingLog]="loadingLogItemId === item.installmentId"
+                        [managementLog]="managementLogs[item.installmentId]"
+                        (closePanel)="closeSidePanel()"
+                        (registerPayment)="openPaymentDialog(item)"
+                        (registerRenewal)="openRenewDialog(item)"
+                        (registerAttempt)="openAttemptDialog(item, $event)"
+                        (voidAttempt)="openVoidDialog(item)"
+                        (toggleLog)="toggleLog(item)"
+                      />
+                    </div>
                   }
                 </div>
-                <div class="sheet-mobile-card__amount">
-                  {{ availableBalance(item) | currencyArs: 0 }}
-                </div>
-              </div>
-
-              <div class="sheet-mobile-card__meta">
-                <span>
-                  <i class="pi pi-calendar"></i>
-                  Cuota {{ item.installmentNumber }} ·
-                  {{ item.dueDate | date: "dd/MM/yy" }}
-                </span>
-                <span>
-                  <i class="pi pi-phone"></i>
-                  {{ item.customerPhone || "Sin teléfono" }}
-                </span>
-                <span class="sheet-mobile-card__address">
-                  <i class="pi pi-map-marker"></i>
-                  {{ item.customerAddress || "Sin domicilio" }}
-                </span>
-              </div>
-
-              <div class="sheet-mobile-card__chips">
-                <span
-                  class="status-badge"
-                  [class.status-overdue]="item.installmentStatus === 'OVERDUE'"
-                  [class.status-paid]="item.installmentStatus === 'PAID'"
-                >
-                  {{ installmentLabel(item.installmentStatus) }}
-                </span>
-                @if (displayPenalty(item) > 0) {
-                  <span class="sheet-mobile-card__penalty">
-                    +{{ displayPenalty(item) | currencyArs: 0 }} mora
-                  </span>
-                }
-                @if (hasPendingPaymentLive(item)) {
-                  <span class="sheet-mobile-card__pending">
-                    Pre-carga pendiente
-                  </span>
-                }
-              </div>
-
-              <div class="sheet-mobile-card__actions">
-                @if (canRegisterPayment(item)) {
-                  <button
-                    type="button"
-                    class="action-btn action-btn--mobile"
-                    data-cy="sheet-detail-mobile-register-payment-action"
-                    (click)="$event.stopPropagation(); openPaymentDialog(item)"
-                  >
-                    Registrar cobro
-                  </button>
-                } @else {
-                  <button
-                    type="button"
-                    class="action-btn action-btn--mobile"
-                    disabled
-                  >
-                    No disponible
-                  </button>
-                }
-              </div>
+              }
             </article>
-            @if (
-              isMobileLayout &&
-              sidePanelOpen &&
-              selectedItem?.installmentId === item.installmentId
-            ) {
-              <div
-                class="sheet-mobile-inline-panel"
-                data-cy="sheet-payment-panel-inline"
-                [attr.data-installment-id]="item.installmentId"
-              >
-                <app-collection-sheet-payment-panel
-                  [item]="item"
-                  [canRegisterPayment]="canRegisterPayment(item)"
-                  [canRegisterAttempt]="canRegisterAttempt(item)"
-                  [canVoidTodayAttempt]="canVoidTodayAttempt(item)"
-                  [canRenew]="canRenew(item)"
-                  [logExpanded]="isLogExpanded(item)"
-                  [loadingLog]="loadingLogItemId === item.installmentId"
-                  [managementLog]="managementLogs[item.installmentId]"
-                  (closePanel)="closeSidePanel()"
-                  (registerPayment)="openPaymentDialog(item)"
-                  (registerRenewal)="openRenewDialog(item)"
-                  (registerAttempt)="openAttemptDialog(item, $event)"
-                  (voidAttempt)="openVoidDialog(item)"
-                  (toggleLog)="toggleLog(item)"
-                />
-              </div>
-            }
           }
         </div>
-        <ff-back-top-fab [itemCount]="filteredItems.length" dataCy="sheet-detail-collector-back-top-action" />
+        <ff-back-top-fab
+          [itemCount]="filteredItems.length"
+          dataCy="sheet-detail-collector-back-top-action"
+        />
       </section>
 
       @if (!isMobileLayout && !sidePanelOpen && selectedItem) {
-        <button
-          type="button"
-          class="open-side-panel-btn"
-          (click)="openSidePanel()"
-        >
+        <button type="button" class="open-side-panel-btn" (click)="openSidePanel()">
           <i class="pi pi-wallet"></i>
           Abrir registrar cobro
         </button>

@@ -235,7 +235,8 @@ describe('El Viaje del Crédito — Multi-Rol (real)', () => {
 
     cy.intercept('POST', '/api/payments').as('createPayment');
     cy.contains(customer.fullName, { timeout: 15000 })
-      .closest('tr')
+      // La planilla agrupa por cliente (#197): el botón está en la tarjeta del cliente.
+      .closest('[data-cy="sheet-customer-card"]')
       .within(() => {
         cy.contains('button', 'Registrar cobro').click({ force: true });
       });
