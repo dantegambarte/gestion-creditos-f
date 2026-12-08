@@ -49,7 +49,8 @@ export function disbursementDifference(value: LoanDisbursement, total: number): 
 
 /**
  * Indica si el desglose se puede enviar: hay total y método y, si es mixto, los
- * montos suman exactamente el total (comparado en centavos).
+ * montos son mayores a 0 y suman exactamente el total (comparado en centavos):
+ * con un monto en 0 no es mixto.
  * @param {LoanDisbursement} value - desglose elegido
  * @param {number} total - monto del préstamo
  * @returns {boolean} true si se puede enviar
@@ -58,9 +59,7 @@ export function isLoanDisbursementValid(value: LoanDisbursement, total: number):
   if (!(total > 0) || !value.method) return false;
   if (value.method !== 'MIXED') return true;
   return (
-    (value.cash ?? 0) >= 0 &&
-    (value.transfer ?? 0) >= 0 &&
-    disbursementDifference(value, total) === 0
+    (value.cash ?? 0) > 0 && (value.transfer ?? 0) > 0 && disbursementDifference(value, total) === 0
   );
 }
 

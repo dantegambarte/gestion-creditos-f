@@ -46,6 +46,18 @@ describe('loan-disbursement.util (#215)', () => {
       ).toBeFalse();
     });
 
+    it('mixto con un monto en 0 no es válido aunque sume el total', () => {
+      expect(
+        isLoanDisbursementValid(value({ method: 'MIXED', cash: 1000, transfer: 0 }), 1000),
+      ).toBeFalse();
+      expect(
+        isLoanDisbursementValid(value({ method: 'MIXED', cash: 0, transfer: 1000 }), 1000),
+      ).toBeFalse();
+      expect(
+        isLoanDisbursementValid(value({ method: 'MIXED', cash: null, transfer: null }), 1000),
+      ).toBeFalse();
+    });
+
     it('compara en centavos para no fallar por decimales', () => {
       expect(
         isLoanDisbursementValid(value({ method: 'MIXED', cash: 0.1, transfer: 0.2 }), 0.3),

@@ -48,7 +48,7 @@ describe('LoanDisbursementSplitComponent (#215)', () => {
     expect(el('cash')).toBeNull();
   });
 
-  it('al pasar a mixto muestra los montos con todo en efectivo y la suma cerrada', async () => {
+  it('al pasar a mixto muestra los montos vacíos y avisa cuánto falta', async () => {
     await render(400000);
     group.controls.method.setValue('MIXED');
     fixture.detectChanges();
@@ -56,8 +56,22 @@ describe('LoanDisbursementSplitComponent (#215)', () => {
     expect(el('cash')).not.toBeNull();
     expect(el('transfer')).not.toBeNull();
     expect(el('reference')).not.toBeNull();
-    expect(group.controls.cash.value).toBe(400000);
+    expect(group.controls.cash.value).toBeNull();
+    expect(group.controls.transfer.value).toBeNull();
+    expect(el('balance')?.textContent).toContain('Faltan');
+  });
+
+  it('en mixto con un monto en 0 pide cargar los dos aunque sume el total', async () => {
+    await render(400000);
+    group.controls.method.setValue('MIXED');
+    group.controls.cash.setValue(400000);
+    fixture.detectChanges();
+
     expect(group.controls.transfer.value).toBe(0);
+    expect(el('balance')?.textContent).toContain('Para mixto cargá efectivo y transferencia');
+
+    group.controls.transfer.setValue(100000);
+    fixture.detectChanges();
     expect(el('balance')?.textContent).toContain('Suma el total');
   });
 
@@ -128,13 +142,13 @@ describe('LoanDisbursementSplitComponent (#215)', () => {
     expect(el('balance')?.textContent).toContain('Sobran');
   });
 
-  it('sin reparto propio, escribir el total tecla por tecla deja todo en efectivo', async () => {
+  it('sin reparto propio, escribir el total tecla por tecla deja los montos vacíos', async () => {
     await render(0);
     group.controls.method.setValue('MIXED');
     [5, 50, 500, 5000, 50000].forEach((t) => setTotal(t));
 
-    expect(group.controls.cash.value).toBe(50000);
-    expect(group.controls.transfer.value).toBe(0);
+    expect(group.controls.cash.value).toBeNull();
+    expect(group.controls.transfer.value).toBeNull();
   });
 
   it('escribir el total tecla por tecla no recorta el efectivo', async () => {
@@ -180,12 +194,13 @@ describe('LoanDisbursementSplitComponent (#215)', () => {
     fixture.detectChanges();
 
     next.controls.method.setValue('MIXED');
-    expect(next.controls.cash.value).toBe(400000);
+    expect(next.controls.cash.value).toBeNull();
     next.controls.cash.setValue(100000);
     expect(next.controls.transfer.value).toBe(300000);
 
     // El grupo anterior ya no se toca.
     group.controls.method.setValue('MIXED');
-    expect(group.controls.cash.value).toBeNull();
+    group.controls.cash.setValue(100000);
+    expect(group.controls.transfer.value).toBeNull();
   });
 });

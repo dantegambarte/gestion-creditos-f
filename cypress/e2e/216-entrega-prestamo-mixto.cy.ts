@@ -104,14 +104,15 @@ VIEWPORTS.forEach((vp) => {
       setTotal(50000);
       cashInput().should('not.be.disabled');
       transferInput().should('not.be.disabled');
-      expectAmounts(50000, 0);
-      balance().should('contain.text', 'Suma el total');
+      expectAmounts(0, 0);
+      balance().should('contain.text', 'Faltan');
+      cy.get(vp.next).filter(':visible').first().find('button').should('be.disabled');
     });
 
     it('al entrar a un monto lo que se escribe lo reemplaza y el otro se completa', () => {
       setTotal(50000);
       chooseMethod('Mixto');
-      expectAmounts(50000, 0);
+      expectAmounts(0, 0);
 
       typeInto(cashInput, '12000');
       expectAmounts(12000, 38000);
@@ -145,7 +146,17 @@ VIEWPORTS.forEach((vp) => {
         typeInto(field === 'cash' ? cashInput : transferInput, String(value));
         const cash = field === 'cash' ? value : total - value;
         expectAmounts(cash, total - cash);
-        balance().should('contain.text', 'Suma el total');
+        // A zero part is not mixed: it asks for both amounts instead of accepting it.
+        const onePart = cash === 0 || cash === total;
+        balance().should(
+          'contain.text',
+          onePart ? 'Para mixto cargá efectivo y transferencia' : 'Suma el total',
+        );
+        cy.get(vp.next)
+          .filter(':visible')
+          .first()
+          .find('button')
+          .should(onePart ? 'be.disabled' : 'not.be.disabled');
       });
     });
 
@@ -170,7 +181,8 @@ VIEWPORTS.forEach((vp) => {
       cy.focused().type('{backspace}');
       cy.focused().blur();
       expectAmounts(0, 50000);
-      balance().should('contain.text', 'Suma el total');
+      balance().should('contain.text', 'Para mixto cargá efectivo y transferencia');
+      cy.get(vp.next).filter(':visible').first().find('button').should('be.disabled');
     });
 
     it('si cambia el total conserva el efectivo, aunque se escriba tecla por tecla', () => {
@@ -187,7 +199,7 @@ VIEWPORTS.forEach((vp) => {
       balance().should('contain.text', 'Sobran');
     });
 
-    it('cambiar de medio y volver a mixto arranca de nuevo con todo en efectivo', () => {
+    it('cambiar de medio y volver a mixto arranca de nuevo con los montos vacíos', () => {
       setTotal(50000);
       chooseMethod('Mixto');
       typeInto(transferInput, '20000');
@@ -201,7 +213,8 @@ VIEWPORTS.forEach((vp) => {
       cy.get('[data-cy="loan-disbursement-reference"]').should('not.exist');
 
       chooseMethod('Mixto');
-      expectAmounts(50000, 0);
+      expectAmounts(0, 0);
+      balance().should('contain.text', 'Faltan');
     });
   });
 });

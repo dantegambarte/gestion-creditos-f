@@ -63,12 +63,18 @@
     <p
       class="text-sm"
       [style.color]="
-        !hasTotal ? 'var(--ff-text-secondary)' : difference === 0 ? '#37F0A4' : '#f5a524'
+        !hasTotal
+          ? 'var(--ff-text-secondary)'
+          : difference === 0 && !missingPart
+            ? '#37F0A4'
+            : '#f5a524'
       "
       data-cy="loan-disbursement-balance"
     >
       @if (!hasTotal) {
         Cargá el monto total para repartirlo
+      } @else if (missingPart) {
+        Para mixto cargá efectivo y transferencia
       } @else if (difference === 0) {
         ✓ Suma el total ({{ total | currencyArs }})
       } @else if (difference > 0) {

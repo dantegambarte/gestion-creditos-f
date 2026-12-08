@@ -98,10 +98,8 @@ export class LoanDisbursementSplitComponent implements OnChanges {
     if (!changes['total'] || changes['total'].firstChange || !this.group) return;
     if (!this.isMixed) return;
     if (!this.hasTotal) return;
-    if (!this.splitEdited) {
-      this.setAmounts(this.total, 0);
-      return;
-    }
+    // Nothing typed yet: the amounts stay empty until the seller splits them.
+    if (!this.splitEdited) return;
     // The total updates on every keystroke (7, 70, 700...): never trim the cash
     // against a partial total, only recompute the transfer.
     const cash = this.group.controls.cash.value ?? 0;
@@ -122,7 +120,7 @@ export class LoanDisbursementSplitComponent implements OnChanges {
         // vendedor solo mueve la parte que va por transferencia.
         if (value !== 'MIXED') return;
         this.splitEdited = false;
-        this.setAmounts(this.total, 0);
+        this.setAmounts(null, null);
       }),
     );
     this.wiring.add(
@@ -157,6 +155,16 @@ export class LoanDisbursementSplitComponent implements OnChanges {
     setTimeout(() => input?.select());
   }
 
+  /**
+   * La suma cierra pero uno de los dos montos está en 0: eso no es mixto, es un
+   * solo medio. Se pide cargar los dos.
+   */
+  get missingPart(): boolean {
+    if (!this.isMixed || !this.hasTotal || this.difference !== 0) return false;
+    const { cash, transfer } = this.group.controls;
+    return !((cash.value ?? 0) > 0) || !((transfer.value ?? 0) > 0);
+  }
+
   get isMixed(): boolean {
     return this.group.controls.method.value === 'MIXED';
   }
@@ -177,7 +185,7 @@ export class LoanDisbursementSplitComponent implements OnChanges {
   }
 
   /** Fija los dos montos sin disparar el autocompletado. */
-  private setAmounts(cash: number, transfer: number): void {
+  private setAmounts(cash: number | null, transfer: number | null): void {
     this.group.controls.cash.setValue(cash, { emitEvent: false });
     this.group.controls.transfer.setValue(transfer, { emitEvent: false });
   }
