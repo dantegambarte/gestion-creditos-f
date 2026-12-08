@@ -57,7 +57,7 @@ export class CreditsListComponent implements OnInit {
   selectedStatus: CreditStatus | null = null;
   selectedType: CreditType | null = null;
 
-  readonly statusOptions = [
+  readonly statusOptions: { label: string; value: CreditStatus | null }[] = [
     { label: 'Todos', value: null },
     { label: 'Pendiente de aprobación', value: 'PENDING_APPROVAL' },
     { label: 'Activo', value: 'ACTIVE' },
@@ -68,7 +68,7 @@ export class CreditsListComponent implements OnInit {
     { label: 'Castigado', value: 'WRITTEN_OFF' },
   ];
 
-  readonly typeOptions = [
+  readonly typeOptions: { label: string; value: CreditType }[] = [
     { label: 'Venta', value: 'SALE' },
     { label: 'Préstamo', value: 'LOAN' },
   ];
@@ -98,7 +98,7 @@ export class CreditsListComponent implements OnInit {
 
   /**
    * Cambio en la búsqueda: filtra en el acto (es local) y actualiza la URL
-   * 300 ms después de la última tecla, no en cada una.
+   * después de la última tecla (debounce del helper), no en cada una.
    */
   onSearchChange(): void {
     this.applyClientFilters();
@@ -113,11 +113,8 @@ export class CreditsListComponent implements OnInit {
   /** Restaura búsqueda y filtros desde la URL; ignora valores desconocidos. */
   private restoreFiltersFromUrl(): void {
     this.searchTerm = this.urlFilters.text('q');
-    this.selectedStatus = this.urlFilters.option(
-      'status',
-      this.statusOptions,
-    ) as CreditStatus | null;
-    this.selectedType = this.urlFilters.option('type', this.typeOptions) as CreditType | null;
+    this.selectedStatus = this.urlFilters.option('status', this.statusOptions);
+    this.selectedType = this.urlFilters.option('type', this.typeOptions);
   }
 
   private applyClientFilters(): void {

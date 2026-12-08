@@ -45,7 +45,8 @@ export class ListUrlFilters {
 
   /**
    * Escribe los filtros en la URL. replaceUrl evita apilar una entrada de
-   * historial por cada cambio. Un texto vacío o solo espacios no se guarda.
+   * historial por cada cambio. Recorta los espacios de todos los valores (no
+   * solo de la búsqueda) y no guarda los que quedan vacíos.
    * Descarta una escritura diferida pendiente, que quedaría desactualizada.
    */
   write(params: UrlFilterParams): void {
@@ -57,7 +58,7 @@ export class ListUrlFilters {
     this.router.navigate([], { relativeTo: this.route, queryParams, replaceUrl: true });
   }
 
-  /** Igual que write, pero 300 ms después del último llamado (teclas de la búsqueda). */
+  /** Igual que write, pero DEBOUNCE_MS después del último llamado (teclas de la búsqueda). */
   writeDebounced(params: UrlFilterParams): void {
     this.cancelPending();
     this.timer = setTimeout(() => this.write(params), DEBOUNCE_MS);

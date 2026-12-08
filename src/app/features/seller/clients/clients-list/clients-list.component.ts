@@ -61,7 +61,7 @@ export class ClientsListComponent implements OnInit, OnDestroy {
   selectedCollectorId: string | null = null;
   collectorOptions: { label: string; value: string }[] = [];
 
-  readonly statusOptions = [
+  readonly statusOptions: { label: string; value: CustomerStatus }[] = [
     { label: 'Activo', value: 'ACTIVE' },
     { label: 'Inactivo', value: 'INACTIVE' },
   ];
@@ -136,10 +136,7 @@ export class ClientsListComponent implements OnInit, OnDestroy {
    */
   private restoreFiltersFromUrl(): void {
     this.searchTerm = this.urlFilters.text('q');
-    this.selectedStatus = this.urlFilters.option(
-      'status',
-      this.statusOptions,
-    ) as CustomerStatus | null;
+    this.selectedStatus = this.urlFilters.option('status', this.statusOptions);
     this.selectedCollectorId = this.canFilterByCollector ? this.urlFilters.raw('collector') : null;
   }
 

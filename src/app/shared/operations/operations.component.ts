@@ -88,7 +88,7 @@ export class OperationsComponent implements OnInit {
 
   /**
    * Cambio en la búsqueda: el listado filtra en el acto (es local) y la URL se
-   * actualiza 300 ms después de la última tecla, no en cada una.
+   * actualiza después de la última tecla (debounce del helper), no en cada una.
    */
   onSearchChange(): void {
     this.urlFilters.writeDebounced(this.filterParams());
