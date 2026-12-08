@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
+import { CreditDetail } from '../../seller/models/credit.model';
 import { MessageService } from 'primeng/api';
 import { ApprovalsComponent } from './approvals.component';
 import { CashRegisterService } from '../cash-register/cash-register.service';
@@ -385,5 +386,49 @@ describe('ApprovalsComponent', () => {
     expect(f.componentInstance.loadError).toBeFalse();
     expect(f.componentInstance.approvals.length).toBe(2);
     expect(el.querySelector('[data-cy="admin-approvals-error"]')).toBeNull();
+  });
+  describe('préstamo: mientras el detalle no llega o si falla (#215)', () => {
+    const LOAN_DETAIL = {
+      ...MOCK_CREDITS[1],
+      disbursementMethod: 'TRANSFER',
+      disbursementCash: 0,
+      disbursementTransfer: 15000,
+      disbursementTransferReference: null,
+    } as unknown as CreditDetail;
+
+    it('no deja confirmar hasta tener lo que declaró el vendedor', () => {
+      const detail$ = new Subject<CreditDetail>();
+      creditsSvc.getById.and.returnValue(detail$);
+      component.onApprove(MOCK_CREDITS[1]);
+
+      expect(component.isDisbursementValid).toBeFalse();
+      component.confirmApprove();
+      expect(creditsSvc.approve).not.toHaveBeenCalled();
+
+      detail$.next(LOAN_DETAIL);
+      expect(component.isDisbursementValid).toBeTrue();
+      expect(component.disbursementGroup?.controls.method.value).toBe('TRANSFER');
+    });
+
+    it('el grupo es uno solo desde que llega el detalle (no se reemplaza)', () => {
+      const detail$ = new Subject<CreditDetail>();
+      creditsSvc.getById.and.returnValue(detail$);
+      component.onApprove(MOCK_CREDITS[1]);
+      detail$.next(LOAN_DETAIL);
+      const group = component.disbursementGroup;
+
+      detail$.next(LOAN_DETAIL);
+      expect(component.disbursementGroup).toBe(group);
+    });
+
+    it('si el detalle falla, aprueba sin desglose y el back conserva lo declarado', () => {
+      creditsSvc.getById.and.returnValue(throwError(() => ({ status: 500 })));
+      component.onApprove(MOCK_CREDITS[1]);
+
+      expect(component.disbursementGroup).toBeNull();
+      expect(component.disbursementUnavailable).toBeTrue();
+      component.confirmApprove();
+      expect(creditsSvc.approve).toHaveBeenCalledWith('CR002', {});
+    });
   });
 });

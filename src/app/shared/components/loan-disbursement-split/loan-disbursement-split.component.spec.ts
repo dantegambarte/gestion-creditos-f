@@ -123,4 +123,19 @@ describe('LoanDisbursementSplitComponent (#215)', () => {
     expect(group.controls.transfer.value).toBe(300000);
     expect(group.controls.reference.value).toBe('OP-1');
   });
+  it('si le cambian el grupo, el autocompletado sigue andando sobre el nuevo', async () => {
+    await render(400000);
+    const next = createLoanDisbursementGroup();
+    fixture.componentRef.setInput('group', next);
+    fixture.detectChanges();
+
+    next.controls.method.setValue('MIXED');
+    expect(next.controls.cash.value).toBe(400000);
+    next.controls.cash.setValue(100000);
+    expect(next.controls.transfer.value).toBe(300000);
+
+    // El grupo anterior ya no se toca.
+    group.controls.method.setValue('MIXED');
+    expect(group.controls.cash.value).toBeNull();
+  });
 });
