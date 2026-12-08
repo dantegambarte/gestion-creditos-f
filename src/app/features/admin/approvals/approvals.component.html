@@ -426,6 +426,14 @@
           [total]="approvingRow.totalAmount"
         />
       </div>
+    } @else if (disbursementUnavailable) {
+      <p
+        class="text-xs px-1"
+        style="color: #f5a524"
+        data-cy="admin-approvals-disbursement-unavailable"
+      >
+        ⚠ No se pudo cargar cómo se entrega el préstamo. Se aprobará como lo declaró el vendedor.
+      </p>
     }
 
     @if (insufficientCashMessage) {

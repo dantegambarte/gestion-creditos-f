@@ -205,14 +205,26 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
   showFundingDialog = false;
 
   /**
-   * Cómo se entrega el préstamo en aprobación (#215): arranca con lo que
-   * declaró el vendedor y el admin lo puede cambiar. null en una venta.
+   * Cómo se entrega el préstamo en aprobación (#215). Se crea una sola vez,
+   * cuando llega el detalle con lo que declaró el vendedor, y el admin lo puede
+   * cambiar. null en una venta, mientras el detalle no llega o si falló.
    */
   disbursementGroup: LoanDisbursementGroup | null = null;
 
-  /** El desglose de entrega se puede enviar (siempre true en una venta). */
+  /**
+   * El detalle del préstamo no se pudo cargar: se aprueba sin desglose y el back
+   * conserva lo que declaró el vendedor.
+   */
+  disbursementUnavailable = false;
+
+  /**
+   * Se puede confirmar en cuanto a la entrega: una venta siempre; un préstamo
+   * recién cuando llegó lo declarado (o falló el detalle) y, en mixto, si suma.
+   */
   get isDisbursementValid(): boolean {
-    if (!this.disbursementGroup || !this.approvingRow) return true;
+    if (this.approvingRow?.type !== 'LOAN') return true;
+    if (this.disbursementUnavailable) return true;
+    if (!this.disbursementGroup) return false;
     return isLoanDisbursementValid(
       this.disbursementGroup.getRawValue(),
       this.approvingRow.totalAmount,
@@ -236,7 +248,8 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
     this.insufficientCashMessage = null;
     this.showChangeSeller = false;
     this.selectedSellerId = null;
-    this.disbursementGroup = row.type === 'LOAN' ? createLoanDisbursementGroup() : null;
+    this.disbursementGroup = null;
+    this.disbursementUnavailable = false;
     this.showApproveDialog = true;
     this.credits
       .getById(row.id)
@@ -244,14 +257,22 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (detail) => {
           this.approvingDetail = detail;
-          if (detail.type === 'LOAN')
-            this.disbursementGroup = createLoanDisbursementGroup(
-              disbursementFromCredit(detail as CreditDetail),
+          if (detail.type !== 'LOAN') return;
+          const declared = disbursementFromCredit(detail as CreditDetail);
+          // Un solo grupo por diálogo: el selector queda enganchado a este.
+          // Sin emitir: pasar a mixto dispararía el autocompletado y pisaría los montos.
+          if (this.disbursementGroup)
+            this.disbursementGroup.setValue(
+              { ...declared, method: declared.method ?? 'CASH' },
+              { emitEvent: false },
             );
+          else this.disbursementGroup = createLoanDisbursementGroup(declared);
         },
         error: () => {
-          // Sin detalle no se sabe lo declarado: queda en efectivo, editable.
           this.approvingDetail = row;
+          // Sin detalle no se sabe lo declarado: no se manda desglose y el
+          // back entrega como lo declaró el vendedor.
+          if (row.type === 'LOAN') this.disbursementUnavailable = true;
         },
       });
   }
