@@ -418,4 +418,49 @@ describe('OperationFormService', () => {
       expect(service.isSplitMatchingTotal(3000, null, 3000)).toBeFalse();
     });
   });
+  describe('préstamo en efectivo, transferencia o mixto (#215)', () => {
+    const loanForm = () => {
+      service.operationForm.controls.customerId.setValue('cust-1');
+      service.operationForm.controls.operationType.setValue('LOAN');
+      service.operationForm.controls.totalAmount.setValue(400000);
+      service.operationForm.controls.installmentsCount.setValue(4);
+      service.operationForm.controls.paymentFrequency.setValue('WEEKLY');
+      return service.operationForm.controls.loanDisbursement;
+    };
+
+    it('arranca en efectivo y deja avanzar', () => {
+      const group = loanForm();
+
+      expect(group.controls.method.value).toBe('CASH');
+      expect(service.canNext(1)).toBeTrue();
+    });
+
+    it('no deja avanzar si el mixto no suma el monto', () => {
+      const group = loanForm();
+      group.patchValue({ method: 'MIXED', cash: 100000, transfer: 100000 }, { emitEvent: false });
+
+      expect(service.canNext(1)).toBeFalse();
+
+      group.patchValue({ transfer: 300000 }, { emitEvent: false });
+      expect(service.canNext(1)).toBeTrue();
+    });
+
+    it('manda el desglose del préstamo al crear', () => {
+      const group = loanForm();
+      group.patchValue(
+        { method: 'MIXED', cash: 150000, transfer: 250000, reference: 'OP-1' },
+        { emitEvent: false },
+      );
+
+      service.submit().subscribe();
+
+      expect(creditsServiceSpy.create).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          type: 'LOAN',
+          totalAmount: 400000,
+          disbursement: { method: 'MIXED', cash: 150000, transfer: 250000, reference: 'OP-1' },
+        }),
+      );
+    });
+  });
 });
