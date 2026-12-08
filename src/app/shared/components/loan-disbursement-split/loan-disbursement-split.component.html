@@ -22,7 +22,13 @@
   </div>
 
   @if (isMixed) {
-    <div class="grid gap-4 sm:grid-cols-2">
+    <!-- Native fieldset: blocks both inputs until there is a total, without disabling the form controls. -->
+    <fieldset
+      class="grid gap-4 border-0 p-0 m-0 min-w-0 sm:grid-cols-2"
+      [disabled]="!hasTotal"
+      [class.opacity-50]="!hasTotal"
+      data-cy="loan-disbursement-amounts"
+    >
       <div>
         <label class="mb-1 block text-sm font-medium">Efectivo ($)</label>
         <p-inputNumber
@@ -34,6 +40,7 @@
           locale="es-AR"
           [minFractionDigits]="0"
           styleClass="w-full"
+          (onFocus)="selectAll($event)"
           data-cy="loan-disbursement-cash"
         />
       </div>
@@ -48,18 +55,19 @@
           locale="es-AR"
           [minFractionDigits]="0"
           styleClass="w-full"
+          (onFocus)="selectAll($event)"
           data-cy="loan-disbursement-transfer"
         />
       </div>
-    </div>
+    </fieldset>
     <p
       class="text-sm"
       [style.color]="
-        !(total > 0) ? 'var(--ff-text-secondary)' : difference === 0 ? '#37F0A4' : '#f5a524'
+        !hasTotal ? 'var(--ff-text-secondary)' : difference === 0 ? '#37F0A4' : '#f5a524'
       "
       data-cy="loan-disbursement-balance"
     >
-      @if (!(total > 0)) {
+      @if (!hasTotal) {
         Cargá el monto total para repartirlo
       } @else if (difference === 0) {
         ✓ Suma el total ({{ total | currencyArs }})

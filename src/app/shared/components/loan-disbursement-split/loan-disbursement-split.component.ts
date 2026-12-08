@@ -78,20 +78,33 @@ export class LoanDisbursementSplitComponent implements OnChanges {
   /** Suscripciones del autocompletado sobre el grupo actual. */
   private wiring = new Subscription();
 
+  /**
+   * El vendedor (o lo declarado, en aprobación) ya repartió los montos. Mientras
+   * sea false, el efectivo sigue al total; después se respeta lo cargado.
+   */
+  private splitEdited = false;
+
   constructor() {
     inject(DestroyRef).onDestroy(() => this.wiring.unsubscribe());
   }
 
   /**
    * Si cambia el grupo, engancha el autocompletado sobre el nuevo y suelta el
-   * anterior. Si cambia el total en mixto, conserva el efectivo y recalcula la
-   * transferencia.
+   * anterior. Si cambia el total en mixto: sin reparto propio todo va a
+   * efectivo; con reparto, conserva el efectivo y recalcula la transferencia.
    */
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['group'] && this.group) this.wire(this.group);
     if (!changes['total'] || changes['total'].firstChange || !this.group) return;
     if (!this.isMixed) return;
-    const cash = Math.min(this.group.controls.cash.value ?? 0, this.total);
+    if (!this.hasTotal) return;
+    if (!this.splitEdited) {
+      this.setAmounts(this.total, 0);
+      return;
+    }
+    // The total updates on every keystroke (7, 70, 700...): never trim the cash
+    // against a partial total, only recompute the transfer.
+    const cash = this.group.controls.cash.value ?? 0;
     this.setAmounts(cash, remainderOf(this.total, cash));
   }
 
@@ -100,29 +113,50 @@ export class LoanDisbursementSplitComponent implements OnChanges {
     this.wiring.unsubscribe();
     this.wiring = new Subscription();
     const { method, cash, transfer } = group.controls;
+    // A group that already arrives mixed with amounts (approval) keeps its split.
+    this.splitEdited = method.value === 'MIXED' && cash.value !== null;
 
     this.wiring.add(
       method.valueChanges.subscribe((value) => {
         // Al pasar a mixto arranca con todo en efectivo: la suma ya cierra y el
         // vendedor solo mueve la parte que va por transferencia.
-        if (value === 'MIXED') this.setAmounts(this.total, 0);
+        if (value !== 'MIXED') return;
+        this.splitEdited = false;
+        this.setAmounts(this.total, 0);
       }),
     );
     this.wiring.add(
       cash.valueChanges.subscribe((value) => {
-        if (method.value === 'MIXED')
+        this.splitEdited = true;
+        if (method.value === 'MIXED' && this.hasTotal)
           transfer.setValue(remainderOf(this.total, value), { emitEvent: false });
       }),
     );
     this.wiring.add(
       transfer.valueChanges.subscribe((value) => {
-        if (method.value === 'MIXED')
+        this.splitEdited = true;
+        if (method.value === 'MIXED' && this.hasTotal)
           cash.setValue(remainderOf(this.total, value), { emitEvent: false });
       }),
     );
   }
 
   /** El método elegido es mixto: se muestran los dos montos. */
+  /** Hay monto total cargado: sin él no se puede repartir y los montos quedan de solo lectura. */
+  get hasTotal(): boolean {
+    return this.total > 0;
+  }
+
+  /**
+   * Selecciona todo el monto al entrar al input, así lo que se escribe lo
+   * reemplaza en vez de sumarse al final (380.005 en lugar de 5).
+   * @param {Event} event - foco del input de PrimeNG
+   */
+  selectAll(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    setTimeout(() => input?.select());
+  }
+
   get isMixed(): boolean {
     return this.group.controls.method.value === 'MIXED';
   }

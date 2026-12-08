@@ -70,6 +70,27 @@ describe('LoanDisbursementSplitComponent (#215)', () => {
     expect(el('balance')?.textContent).not.toContain('Suma el total');
   });
 
+  it('en mixto sin monto total no autocompleta: cargar un monto no borra el otro', async () => {
+    await render(0);
+    group.controls.method.setValue('MIXED');
+    group.controls.cash.setValue(12000);
+    group.controls.transfer.setValue(5000);
+
+    expect(group.controls.cash.value).toBe(12000);
+    expect(group.controls.transfer.value).toBe(5000);
+  });
+
+  it('en mixto sin monto total los montos quedan deshabilitados', async () => {
+    await render(0);
+    group.controls.method.setValue('MIXED');
+    fixture.detectChanges();
+
+    expect((el('amounts') as HTMLFieldSetElement).disabled).toBeTrue();
+
+    setTotal(50000);
+    expect((el('amounts') as HTMLFieldSetElement).disabled).toBeFalse();
+  });
+
   it('cargar el efectivo completa la transferencia con el resto', async () => {
     await render(400000);
     group.controls.method.setValue('MIXED');
@@ -96,14 +117,34 @@ describe('LoanDisbursementSplitComponent (#215)', () => {
     expect(group.controls.transfer.value).toBe(350000);
   });
 
-  it('si el total baja por debajo del efectivo, todo queda en efectivo', async () => {
+  it('si el total baja por debajo del efectivo, conserva el efectivo y avisa que sobra', async () => {
     await render(400000);
     group.controls.method.setValue('MIXED');
     group.controls.cash.setValue(300000);
     setTotal(200000);
 
-    expect(group.controls.cash.value).toBe(200000);
+    expect(group.controls.cash.value).toBe(300000);
     expect(group.controls.transfer.value).toBe(0);
+    expect(el('balance')?.textContent).toContain('Sobran');
+  });
+
+  it('sin reparto propio, escribir el total tecla por tecla deja todo en efectivo', async () => {
+    await render(0);
+    group.controls.method.setValue('MIXED');
+    [5, 50, 500, 5000, 50000].forEach((t) => setTotal(t));
+
+    expect(group.controls.cash.value).toBe(50000);
+    expect(group.controls.transfer.value).toBe(0);
+  });
+
+  it('escribir el total tecla por tecla no recorta el efectivo', async () => {
+    await render(50000);
+    group.controls.method.setValue('MIXED');
+    group.controls.cash.setValue(12000);
+    [7, 70, 700, 7000, 70000].forEach((t) => setTotal(t));
+
+    expect(group.controls.cash.value).toBe(12000);
+    expect(group.controls.transfer.value).toBe(58000);
   });
 
   it('avisa cuánto falta cuando el vendedor corrige un monto y la suma no cierra', async () => {
