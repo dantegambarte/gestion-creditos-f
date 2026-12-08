@@ -19,6 +19,15 @@ import { CreditDetail } from '../../../models/credit.model';
 import { CreditsService } from '../../credits.service';
 import { UsersService } from '../../../../admin/users/users.service';
 import { CashSessionFundingDialogComponent } from '../../../../admin/cash-register/cash-session-funding-dialog/cash-session-funding-dialog.component';
+import {
+  LoanDisbursementGroup,
+  LoanDisbursementSplitComponent,
+  createLoanDisbursementGroup,
+} from '../../../../../shared/components/loan-disbursement-split/loan-disbursement-split.component';
+import {
+  disbursementFromCredit,
+  isLoanDisbursementValid,
+} from '../../../../../shared/utils/loan-disbursement.util';
 
 @Component({
   selector: 'app-approve-dialog',
@@ -29,6 +38,7 @@ import { CashSessionFundingDialogComponent } from '../../../../admin/cash-regist
     DropdownModule,
     TooltipModule,
     CashSessionFundingDialogComponent,
+    LoanDisbursementSplitComponent,
   ],
   templateUrl: './approve-dialog.component.html',
 })
@@ -51,9 +61,21 @@ export class ApproveDialogComponent implements OnChanges {
   selectedSellerId: string | null = null;
   processingSeller = false;
 
-  /** Mensaje del 409 INSUFFICIENT_CASH al aprobar un préstamo (back #128). */
+  /** Mensaje del 409 INSUFFICIENT_CASH / INSUFFICIENT_TRANSFER al aprobar un préstamo (back #128, #214). */
   insufficientCashMessage: string | null = null;
   showFundingDialog = false;
+
+  /**
+   * Cómo se entrega el préstamo (#215): arranca con lo que declaró el vendedor
+   * y el admin lo puede cambiar. null en una venta.
+   */
+  disbursementGroup: LoanDisbursementGroup | null = null;
+
+  /** El desglose de entrega se puede enviar (siempre true en una venta). */
+  get isDisbursementValid(): boolean {
+    if (!this.disbursementGroup || !this.credit) return true;
+    return isLoanDisbursementValid(this.disbursementGroup.getRawValue(), this.credit.totalAmount);
+  }
 
   private readonly creditsSvc = inject(CreditsService);
   private readonly usersSvc = inject(UsersService);
@@ -66,6 +88,10 @@ export class ApproveDialogComponent implements OnChanges {
       this.showChangeSeller = false;
       this.selectedSellerId = null;
       this.insufficientCashMessage = null;
+      this.disbursementGroup =
+        this.credit?.type === 'LOAN'
+          ? createLoanDisbursementGroup(disbursementFromCredit(this.credit))
+          : null;
     }
   }
 
@@ -149,7 +175,7 @@ export class ApproveDialogComponent implements OnChanges {
    * (tanto venta como préstamo son de solo lectura acá; no se ajustan al aprobar).
    */
   confirm(): void {
-    if (!this.credit) return;
+    if (!this.credit || !this.isDisbursementValid) return;
 
     if (this.isCashClosed) {
       this.msg.add({
@@ -164,7 +190,11 @@ export class ApproveDialogComponent implements OnChanges {
 
     this.processing = true;
 
-    this.creditsSvc.approve(this.credit.id, {}).subscribe({
+    const payload = this.disbursementGroup
+      ? { disbursement: this.disbursementGroup.getRawValue() }
+      : {};
+
+    this.creditsSvc.approve(this.credit.id, payload).subscribe({
       next: (updated) => {
         this.processing = false;
         this.close();
@@ -184,10 +214,11 @@ export class ApproveDialogComponent implements OnChanges {
       },
       error: (err: AppError) => {
         this.processing = false;
-        // Préstamo sin efectivo en la caja: se ofrece traer fondos de Caja
-        // General sin cerrar el diálogo, para confirmar de nuevo (back #128).
-        if (err.code === 'INSUFFICIENT_CASH') {
-          this.insufficientCashMessage = err.message ?? 'No alcanza el efectivo de la caja.';
+        // Préstamo sin efectivo o sin transferencia en la caja: se ofrece
+        // traer fondos de Caja General sin cerrar el diálogo, para confirmar
+        // de nuevo (back #128, #214).
+        if (err.code === 'INSUFFICIENT_CASH' || err.code === 'INSUFFICIENT_TRANSFER') {
+          this.insufficientCashMessage = err.message ?? 'No alcanza el saldo de la caja.';
           return;
         }
         this.msg.add({

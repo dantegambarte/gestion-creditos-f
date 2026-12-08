@@ -26,7 +26,16 @@ import { CardModule } from 'primeng/card';
 import { DropdownModule } from 'primeng/dropdown';
 import { MessageModule } from 'primeng/message';
 import { DateService } from '../../../core/services/date.service';
-import { Credit, CreditType } from '../../seller/models/credit.model';
+import { Credit, CreditDetail, CreditType } from '../../seller/models/credit.model';
+import {
+  LoanDisbursementGroup,
+  LoanDisbursementSplitComponent,
+  createLoanDisbursementGroup,
+} from '../../../shared/components/loan-disbursement-split/loan-disbursement-split.component';
+import {
+  disbursementFromCredit,
+  isLoanDisbursementValid,
+} from '../../../shared/utils/loan-disbursement.util';
 import { CreditsService } from '../../seller/operations/credits.service';
 import { CashStatus, CashStatusService } from '../cash-register/cash-status.service';
 import { ErrorStateComponent } from '../../../shared/states/error-state/error-state.component';
@@ -58,6 +67,7 @@ import { CashSessionFundingDialogComponent } from '../cash-register/cash-session
     FfBackTopFabComponent,
     ErrorStateComponent,
     CashSessionFundingDialogComponent,
+    LoanDisbursementSplitComponent,
   ],
   providers: [{ provide: MessageService, useClass: DedupMessageService }],
   templateUrl: './approvals.component.html',
@@ -190,9 +200,24 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
     this.auth.patchCurrentUser({ pending_approvals_count: count });
   }
 
-  /** Mensaje del 409 INSUFFICIENT_CASH al aprobar un préstamo (back #128). */
+  /** Mensaje del 409 INSUFFICIENT_CASH / INSUFFICIENT_TRANSFER al aprobar un préstamo (back #128, #214). */
   insufficientCashMessage: string | null = null;
   showFundingDialog = false;
+
+  /**
+   * Cómo se entrega el préstamo en aprobación (#215): arranca con lo que
+   * declaró el vendedor y el admin lo puede cambiar. null en una venta.
+   */
+  disbursementGroup: LoanDisbursementGroup | null = null;
+
+  /** El desglose de entrega se puede enviar (siempre true en una venta). */
+  get isDisbursementValid(): boolean {
+    if (!this.disbursementGroup || !this.approvingRow) return true;
+    return isLoanDisbursementValid(
+      this.disbursementGroup.getRawValue(),
+      this.approvingRow.totalAmount,
+    );
+  }
 
   /** Tras traer fondos, el admin puede volver a confirmar la aprobación. */
   onFunded(): void {
@@ -211,6 +236,7 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
     this.insufficientCashMessage = null;
     this.showChangeSeller = false;
     this.selectedSellerId = null;
+    this.disbursementGroup = row.type === 'LOAN' ? createLoanDisbursementGroup() : null;
     this.showApproveDialog = true;
     this.credits
       .getById(row.id)
@@ -218,8 +244,13 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (detail) => {
           this.approvingDetail = detail;
+          if (detail.type === 'LOAN')
+            this.disbursementGroup = createLoanDisbursementGroup(
+              disbursementFromCredit(detail as CreditDetail),
+            );
         },
         error: () => {
+          // Sin detalle no se sabe lo declarado: queda en efectivo, editable.
           this.approvingDetail = row;
         },
       });
@@ -231,7 +262,7 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
    * Toma processingId al empezar para que un doble clic no dispare dos aprobaciones.
    */
   confirmApprove(): void {
-    if (!this.approvingRow || this.processingId) return;
+    if (!this.approvingRow || this.processingId || !this.isDisbursementValid) return;
     this.processingId = this.approvingRow.id;
 
     this.cashStatusSvc
@@ -274,8 +305,12 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
     this.processingApprove = true;
     const row = this.approvingRow;
 
+    const payload = this.disbursementGroup
+      ? { disbursement: this.disbursementGroup.getRawValue() }
+      : {};
+
     this.credits
-      .approve(row.id, {})
+      .approve(row.id, payload)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: () => {
@@ -296,10 +331,11 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
         error: (err: { status?: number; message?: string; code?: string }) => {
           this.processingApprove = false;
           this.processingId = null;
-          // Préstamo sin efectivo en la caja: se ofrece traer fondos de Caja
-          // General sin cerrar el diálogo, para confirmar de nuevo (back #128).
-          if (err.code === 'INSUFFICIENT_CASH') {
-            this.insufficientCashMessage = err.message ?? 'No alcanza el efectivo de la caja.';
+          // Préstamo sin efectivo o sin transferencia en la caja: se ofrece
+          // traer fondos de Caja General sin cerrar el diálogo, para confirmar
+          // de nuevo (back #128, #214).
+          if (err.code === 'INSUFFICIENT_CASH' || err.code === 'INSUFFICIENT_TRANSFER') {
+            this.insufficientCashMessage = err.message ?? 'No alcanza el saldo de la caja.';
             return;
           }
           this.showRequestError(err, 'No se pudo aprobar. Intentá nuevamente.');

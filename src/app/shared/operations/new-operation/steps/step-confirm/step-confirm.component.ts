@@ -8,6 +8,8 @@ import { CurrencyArsPipe } from '../../../../../core/pipes/currency-ars.pipe';
 import { SimulateResult } from '../../../../../features/seller/models/credit.model';
 import { ClientOperation } from '../../../../models/interface/client';
 import { CartLine } from '../../operation-form.service';
+import { LoanDisbursement } from '../../../../utils/loan-disbursement.util';
+import { splitAmountByMethod } from '../../../../models/payment-method-labels';
 import {
   buildSchedulePreview,
   getCartTotal,
@@ -70,6 +72,23 @@ export class StepConfirmComponent {
   /** Total cobrado en una venta de contado (mismo total que se envía al backend). */
   get cashSaleTotal(): number {
     return getCartTotal(this.cartLines);
+  }
+
+  /** Cómo se entrega el préstamo (#215): una línea por medio con su monto. */
+  get loanDisbursementLines(): { label: string; amount: number }[] {
+    const value = this.form?.controls['loanDisbursement']?.value as LoanDisbursement | undefined;
+    const total = Number(this.form?.controls['totalAmount']?.value ?? 0);
+    if (this.operationType !== 'LOAN' || !value?.method) return [];
+    const { amountCash, amountTransfer } = splitAmountByMethod(
+      value.method,
+      total,
+      value.cash ?? 0,
+      value.transfer ?? 0,
+    );
+    return [
+      { label: 'Efectivo', amount: amountCash },
+      { label: 'Transferencia', amount: amountTransfer },
+    ].filter((line) => line.amount > 0);
   }
 
   /** Etiqueta del método de pago elegido para la venta de contado. */

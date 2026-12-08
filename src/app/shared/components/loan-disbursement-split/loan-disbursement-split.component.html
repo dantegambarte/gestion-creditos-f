@@ -1,0 +1,77 @@
+<div class="flex flex-col gap-4" [formGroup]="group" data-cy="loan-disbursement">
+  <div>
+    <label
+      class="mb-2 block text-xs font-medium uppercase tracking-wide text-[var(--ff-text-secondary)]"
+    >
+      Se entrega en
+    </label>
+    <p-selectButton
+      formControlName="method"
+      [options]="methodOptions"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      data-cy="loan-disbursement-method"
+    />
+  </div>
+
+  @if (isMixed) {
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="mb-1 block text-sm font-medium">Efectivo ($)</label>
+        <p-inputNumber
+          appCurrencyAmountInput
+          formControlName="cash"
+          [min]="0"
+          mode="currency"
+          currency="ARS"
+          locale="es-AR"
+          [minFractionDigits]="0"
+          styleClass="w-full"
+          data-cy="loan-disbursement-cash"
+        />
+      </div>
+      <div>
+        <label class="mb-1 block text-sm font-medium">Transferencia ($)</label>
+        <p-inputNumber
+          appCurrencyAmountInput
+          formControlName="transfer"
+          [min]="0"
+          mode="currency"
+          currency="ARS"
+          locale="es-AR"
+          [minFractionDigits]="0"
+          styleClass="w-full"
+          data-cy="loan-disbursement-transfer"
+        />
+      </div>
+    </div>
+    <p
+      class="text-sm"
+      [style.color]="difference === 0 ? '#37F0A4' : '#f5a524'"
+      data-cy="loan-disbursement-balance"
+    >
+      @if (difference === 0) {
+        ✓ Suma el total ({{ total | currencyArs }})
+      } @else if (difference > 0) {
+        Faltan {{ absDifference | currencyArs: 2 }} para el total
+      } @else {
+        Sobran {{ absDifference | currencyArs: 2 }} sobre el total
+      }
+    </p>
+  }
+
+  @if (hasTransfer) {
+    <div>
+      <label class="mb-1 block text-sm font-medium">Comprobante de transferencia (opcional)</label>
+      <input
+        pInputText
+        formControlName="reference"
+        maxlength="100"
+        class="h-11 w-full"
+        placeholder="Nro. operación..."
+        data-cy="loan-disbursement-reference"
+      />
+    </div>
+  }
+</div>

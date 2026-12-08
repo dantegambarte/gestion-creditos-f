@@ -1,3 +1,5 @@
+import { LoanDisbursement } from '../../../shared/utils/loan-disbursement.util';
+
 export type CreditStatus =
   'PENDING_APPROVAL' | 'ACTIVE' | 'SETTLED' | 'REJECTED' | 'EXPIRED' | 'REFINANCED' | 'WRITTEN_OFF';
 export type CreditType = 'SALE' | 'LOAN';
@@ -134,6 +136,11 @@ export interface CreditDetail extends Credit {
   prepaidInstallmentsCash: number;
   prepaidInstallmentsTransfer: number;
   prepaidInstallmentsTransferReference: string | null;
+  /** Cómo se entrega el préstamo (#215). Solo LOAN. */
+  disbursementMethod: string | null;
+  disbursementCash: number;
+  disbursementTransfer: number;
+  disbursementTransferReference: string | null;
   settledAt: string | null;
   settlementAmount: number | null;
   settlementType: string | null;
@@ -243,6 +250,8 @@ export interface LoanCreditPayload {
   /** Fecha de la primera cuota en formato 'YYYY-MM-DD' (sin TZ). */
   firstPaymentDate?: string;
   notes?: string;
+  /** Cómo se entrega el préstamo (#215). Sin él, el back lo entrega en efectivo. */
+  disbursement?: LoanDisbursement;
 }
 
 export type CreditCreatePayload = SaleCreditPayload | LoanCreditPayload;
@@ -327,6 +336,10 @@ export interface CreditDetailRaw extends CreditRaw {
   prepaid_installments_cash?: number;
   prepaid_installments_transfer?: number;
   prepaid_installments_transfer_reference: string | null;
+  disbursement_method?: string | null;
+  disbursement_cash?: number;
+  disbursement_transfer?: number;
+  disbursement_transfer_reference?: string | null;
   settled_at: string | null;
   settlement_amount: number | null;
   settlement_type: string | null;
@@ -343,6 +356,8 @@ export interface CreditDetailRaw extends CreditRaw {
 
 export interface ApprovePayload {
   installmentsCount?: number;
+  /** Solo LOAN (#215): cómo se entrega; reemplaza lo que declaró el vendedor. */
+  disbursement?: LoanDisbursement;
 }
 
 export interface RejectPayload {

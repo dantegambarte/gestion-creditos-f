@@ -19,6 +19,10 @@ import { CurrencyAmountInputDirective } from '../../../../directives/currency-am
 import { CartLine, CartLineRef } from '../../operation-form.service';
 import { CatalogProduct, CatalogVariant } from '../../operation-catalog.service';
 import { ClientOperation } from '../../../../models/interface/client';
+import {
+  LoanDisbursementGroup,
+  LoanDisbursementSplitComponent,
+} from '../../../../components/loan-disbursement-split/loan-disbursement-split.component';
 
 @Component({
   selector: 'app-step-products',
@@ -31,6 +35,7 @@ import { ClientOperation } from '../../../../models/interface/client';
     CurrencyAmountInputDirective,
     InputTextModule,
     CurrencyArsPipe,
+    LoanDisbursementSplitComponent,
   ],
   templateUrl: './step-products.component.html',
 })
@@ -42,6 +47,11 @@ export class StepProductsComponent implements OnChanges {
   @Input() cartLines: CartLine[] = [];
   @Input() totalCarrito = 0;
   @Input() prestamoTotal = 0;
+
+  /** Cómo se entrega el préstamo (#215), debajo del monto. */
+  get loanDisbursementGroup(): LoanDisbursementGroup {
+    return this.form.controls['loanDisbursement'] as LoanDisbursementGroup;
+  }
   @Input() loadingLoanData = false;
   @Input() loadingSaleData = false;
   @Input() loadingProductRatesByCatalogId: Record<string, boolean> = {};

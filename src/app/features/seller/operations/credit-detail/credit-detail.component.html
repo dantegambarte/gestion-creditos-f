@@ -394,6 +394,30 @@
               </div>
             }
           }
+          @if (credit.type === 'LOAN' && credit.disbursementMethod) {
+            <div data-cy="credit-detail-disbursement">
+              <div class="ud-label">Entrega</div>
+              <div class="ud-value">{{ paymentMethodLabel(credit.disbursementMethod) }}</div>
+            </div>
+            @if (credit.disbursementMethod === 'MIXED') {
+              <div>
+                <div class="ud-label">Efectivo</div>
+                <div class="ud-value ff-mono">{{ credit.disbursementCash | currencyArs: 0 }}</div>
+              </div>
+              <div>
+                <div class="ud-label">Transferencia</div>
+                <div class="ud-value ff-mono">
+                  {{ credit.disbursementTransfer | currencyArs: 0 }}
+                </div>
+              </div>
+            }
+            @if (credit.disbursementTransferReference) {
+              <div>
+                <div class="ud-label">Comprobante</div>
+                <div class="ud-value">{{ credit.disbursementTransferReference }}</div>
+              </div>
+            }
+          }
           @if (credit.notes) {
             <div class="col-span-2">
               <div class="ud-label">Notas</div>

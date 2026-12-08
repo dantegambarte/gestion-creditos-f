@@ -390,6 +390,27 @@
             </div>
           </div>
 
+          @if (loanDisbursementLines.length) {
+            <div
+              class="border-b border-dashed border-[var(--ff-border)] pb-4"
+              data-cy="confirm-loan-disbursement"
+            >
+              <p
+                class="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ff-text-muted)]"
+              >
+                Se entrega en
+              </p>
+              @for (line of loanDisbursementLines; track line.label) {
+                <div class="mt-1 flex items-center justify-between gap-3">
+                  <span class="text-[var(--ff-text-secondary)]">{{ line.label }}</span>
+                  <span class="font-semibold text-[var(--ff-text-primary)]">{{
+                    line.amount | currencyArs
+                  }}</span>
+                </div>
+              }
+            </div>
+          }
+
           @if (operationType === 'SALE') {
             <div class="border-b border-dashed border-[var(--ff-border)] pb-4">
               <p

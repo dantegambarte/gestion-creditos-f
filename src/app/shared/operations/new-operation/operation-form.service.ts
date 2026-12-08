@@ -32,6 +32,8 @@ import {
   findProductRate,
   rateToPercent,
 } from '../../utils/financial-calculator.util';
+import { isLoanDisbursementValid } from '../../utils/loan-disbursement.util';
+import { createLoanDisbursementGroup } from '../../components/loan-disbursement-split/loan-disbursement-split.component';
 import {
   CatalogProduct,
   CatalogVariant,
@@ -91,6 +93,8 @@ export class OperationFormService {
     cashSaleTransfer: this.fb.control<number | null>(null, [Validators.min(0)]),
     cashSaleTransferReference: this.fb.control<string | null>(null),
     totalAmount: this.fb.control<number | null>(null),
+    // Cómo se entrega el préstamo (#215): efectivo por defecto.
+    loanDisbursement: createLoanDisbursementGroup(),
     initialPaymentType: this.fb.control<'NONE' | 'DOWN_PAYMENT' | 'ADVANCED_INSTALLMENTS'>('NONE'),
     downPayment: this.fb.control<number | null>(null, [Validators.min(0)]),
     downPaymentMethod: this.fb.control<'CASH' | 'TRANSFER' | 'MIXED' | null>(null),
@@ -448,7 +452,9 @@ export class OperationFormService {
     if (step === 0) return this.isClientStepValid();
     if (step === 1) {
       const type = this.operationForm.controls.operationType.value;
-      if (type === 'LOAN') return this.operationForm.controls.totalAmount.valid;
+      if (type === 'LOAN') {
+        return this.operationForm.controls.totalAmount.valid && this.isLoanDisbursementValid();
+      }
       if (type === 'SALE') return this.cartLines().length > 0;
       return false;
     }
@@ -570,6 +576,16 @@ export class OperationFormService {
     if (this.operationForm.controls.initialPaymentType.value !== 'ADVANCED_INSTALLMENTS') return 0;
     const count = this.operationForm.controls.advancedInstallmentsCount.value ?? 0;
     return Math.round(this.valorCuota * count * 100) / 100;
+  }
+
+  /**
+   * Valida cómo se entrega el préstamo (#215): en mixto, los montos suman el capital.
+   */
+  isLoanDisbursementValid(): boolean {
+    return isLoanDisbursementValid(
+      this.operationForm.controls.loanDisbursement.getRawValue(),
+      this.prestamoTotal,
+    );
   }
 
   /** Valida que el desglose mixto coincida con el total esperado. */
@@ -1844,6 +1860,7 @@ export class OperationFormService {
             type,
             totalAmount: this.prestamoTotal,
             downPayment: 0,
+            disbursement: this.operationForm.controls.loanDisbursement.getRawValue(),
             installmentsCount,
             interestRate: this.interestRate,
             firstPaymentDate: firstPaymentDateApi,

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { ApiHttpService } from '../../../core/http/api-http.service';
+import { toDisbursementBody } from '../../../shared/utils/loan-disbursement.util';
 import {
   ApprovePayload,
   Credit,
@@ -170,6 +171,10 @@ function toCreditDetail(raw: CreditDetailRaw): CreditDetail {
     prepaidInstallmentsCash: raw.prepaid_installments_cash ?? 0,
     prepaidInstallmentsTransfer: raw.prepaid_installments_transfer ?? 0,
     prepaidInstallmentsTransferReference: raw.prepaid_installments_transfer_reference,
+    disbursementMethod: raw.disbursement_method ?? null,
+    disbursementCash: raw.disbursement_cash ?? 0,
+    disbursementTransfer: raw.disbursement_transfer ?? 0,
+    disbursementTransferReference: raw.disbursement_transfer_reference ?? null,
     settledAt: raw.settled_at,
     settlementAmount: raw.settlement_amount,
     settlementType: raw.settlement_type,
@@ -349,6 +354,8 @@ function toCreateBody(p: CreditCreatePayload): Record<string, unknown> {
     }
   } else {
     body['total_amount'] = p.totalAmount;
+    // Cómo se entrega el préstamo (#215). Sin desglose, el back asume efectivo.
+    if (p.disbursement) Object.assign(body, toDisbursementBody(p.disbursement));
   }
   return body;
 }
@@ -410,6 +417,7 @@ export class CreditsService {
     if (payload.installmentsCount !== undefined) {
       body['installments_count'] = payload.installmentsCount;
     }
+    if (payload.disbursement) Object.assign(body, toDisbursementBody(payload.disbursement));
     return this.api.patch<CreditDetailRaw>(`credits/${id}/approve`, body).pipe(map(toCreditDetail));
   }
 
