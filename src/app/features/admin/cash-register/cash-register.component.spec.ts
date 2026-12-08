@@ -505,5 +505,26 @@ describe('CashRegisterComponent', () => {
       expect(el('admin-cash-register-kpi-company-cash')).toBeNull();
       expect(el('admin-cash-register-kpi-company-transfer')).toBeNull();
     });
+
+    it('efectivo más transferencia da el total de la tarjeta', () => {
+      const card = companyCard();
+      expect((card?.breakdown?.cash ?? 0) + (card?.breakdown?.transfer ?? 0)).toBe(
+        card?.value ?? NaN,
+      );
+    });
+
+    it('si el saldo no se pudo cargar, el total muestra "—" y no $ 0', () => {
+      cashRegisterServiceSpy.getGeneralCashBalance.and.returnValue(
+        throwError(() => new Error('boom')),
+      );
+      component.loadGeneralCashBalance();
+      fixture.detectChanges();
+
+      expect(companyCard()?.value).toBeNull();
+      const total = el('admin-cash-register-kpi-company')?.querySelector(
+        '[data-cy="admin-cash-register-kpi-value"]',
+      );
+      expect(total?.textContent?.trim()).toBe('—');
+    });
   });
 });

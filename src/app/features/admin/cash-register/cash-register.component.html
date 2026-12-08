@@ -346,7 +346,7 @@
                     "
                   >
                     <span data-cy="admin-cash-register-kpi-value">{{
-                      formatCurrency(card.value)
+                      card.value === null ? '—' : formatCurrency(card.value)
                     }}</span>
                   </p>
                   @if (card.breakdown; as split) {
