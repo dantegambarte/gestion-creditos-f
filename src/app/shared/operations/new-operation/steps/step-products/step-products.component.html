@@ -21,21 +21,15 @@
     />
   </div>
 
-  @if (form.controls["operationType"].value === "LOAN") {
+  @if (form.controls['operationType'].value === 'LOAN') {
     <div class="flex min-h-0 flex-1 items-start justify-center">
       @if (loadingLoanData) {
         <div
           class="w-full max-w-[760px] rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-6"
         >
-          <div
-            class="h-5 w-40 animate-pulse rounded bg-[var(--ff-secondary)]"
-          ></div>
-          <div
-            class="mt-5 h-12 w-full animate-pulse rounded-xl bg-[var(--ff-secondary)]"
-          ></div>
-          <div
-            class="mt-6 h-24 animate-pulse rounded-2xl bg-[var(--ff-secondary)]"
-          ></div>
+          <div class="h-5 w-40 animate-pulse rounded bg-[var(--ff-secondary)]"></div>
+          <div class="mt-5 h-12 w-full animate-pulse rounded-xl bg-[var(--ff-secondary)]"></div>
+          <div class="mt-6 h-24 animate-pulse rounded-2xl bg-[var(--ff-secondary)]"></div>
         </div>
       } @else {
         <div
@@ -70,11 +64,7 @@
           <div
             class="mt-6 rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-bg)] p-5"
           >
-            <p
-              class="text-xs uppercase tracking-wide text-[var(--ff-text-muted)]"
-            >
-              Capital base
-            </p>
+            <p class="text-xs uppercase tracking-wide text-[var(--ff-text-muted)]">Capital base</p>
             <p class="mt-2 text-2xl font-semibold text-[#3B82F6]">
               {{ prestamoTotal | currencyArs }}
             </p>
@@ -84,24 +74,16 @@
     </div>
   }
 
-  @if (form.controls["operationType"].value === "SALE") {
+  @if (form.controls['operationType'].value === 'SALE') {
     @if (loadingSaleData) {
-      <div
-        class="grid min-h-0 min-w-0 flex-1 gap-4 xl:grid-cols-[380px_380px_minmax(0,1fr)]"
-      >
+      <div class="grid min-h-0 min-w-0 flex-1 gap-4 xl:grid-cols-[380px_380px_minmax(0,1fr)]">
         @for (col of [1, 2, 3]; track col) {
           <div
             class="min-w-0 rounded-2xl border border-[var(--ff-border)] bg-[var(--ff-panel-raised)] p-4"
           >
-            <div
-              class="h-6 w-32 animate-pulse rounded bg-[var(--ff-secondary)]"
-            ></div>
-            <div
-              class="mt-4 h-10 animate-pulse rounded-xl bg-[var(--ff-secondary)]"
-            ></div>
-            <div
-              class="mt-4 h-40 animate-pulse rounded-xl bg-[var(--ff-secondary)]"
-            ></div>
+            <div class="h-6 w-32 animate-pulse rounded bg-[var(--ff-secondary)]"></div>
+            <div class="mt-4 h-10 animate-pulse rounded-xl bg-[var(--ff-secondary)]"></div>
+            <div class="mt-4 h-40 animate-pulse rounded-xl bg-[var(--ff-secondary)]"></div>
           </div>
         }
       </div>
@@ -116,9 +98,7 @@
           <div
             class="flex min-w-0 items-center justify-between gap-3 border-b border-[var(--ff-border)] px-4 py-4"
           >
-            <h3
-              class="min-w-0 truncate text-base font-semibold text-[var(--ff-text-primary)]"
-            >
+            <h3 class="min-w-0 truncate text-base font-semibold text-[var(--ff-text-primary)]">
               Catálogo
             </h3>
             <span
@@ -128,9 +108,7 @@
             </span>
           </div>
 
-          <div
-            class="border-b border-[var(--ff-border)] bg-[var(--ff-panel-raised)] px-4 py-4"
-          >
+          <div class="border-b border-[var(--ff-border)] bg-[var(--ff-panel-raised)] px-4 py-4">
             <div class="relative">
               <i
                 class="pi pi-search pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-[var(--ff-text-muted)]"
@@ -145,10 +123,7 @@
             </div>
           </div>
 
-          <div
-            #catalogScrollContainer
-            class="min-h-0 min-w-0 flex-1 px-4 py-4 xl:overflow-y-auto"
-          >
+          <div #catalogScrollContainer class="min-h-0 min-w-0 flex-1 px-4 py-4 xl:overflow-y-auto">
             @if (filteredCatalogProducts.length === 0) {
               <div
                 class="rounded-xl border border-dashed border-[var(--ff-border)] bg-[var(--ff-panel)] px-4 py-10 text-center"
@@ -156,9 +131,7 @@
                 <p class="text-sm font-medium text-[var(--ff-text-primary)]">
                   No encontramos productos
                 </p>
-                <p class="mt-1 text-xs text-[var(--ff-text-muted)]">
-                  Probá con otra búsqueda.
-                </p>
+                <p class="mt-1 text-xs text-[var(--ff-text-muted)]">Probá con otra búsqueda.</p>
               </div>
             } @else {
               <div class="min-w-0 space-y-5">
@@ -171,10 +144,7 @@
                   <div
                     class="space-y-2 rounded-xl border border-[var(--ff-border)] bg-[var(--ff-secondary)] p-2"
                   >
-                    @for (
-                      product of filteredCatalogProducts;
-                      track product.productoId
-                    ) {
+                    @for (product of filteredCatalogProducts; track product.productoId) {
                       <button
                         type="button"
                         [attr.data-cy]="'sale-product-' + product.productoId"
@@ -186,9 +156,7 @@
                         "
                         (click)="selectProduct(product)"
                       >
-                        <div
-                          class="flex min-w-0 items-center justify-between gap-3"
-                        >
+                        <div class="flex min-w-0 items-center justify-between gap-3">
                           <div class="min-w-0 flex-1">
                             <p
                               class="truncate text-[14px] font-semibold text-[var(--ff-text-primary)]"
@@ -202,9 +170,7 @@
                                 class="rounded bg-[#3553FF]/10 px-2 py-0.5 font-semibold text-[#8EA5FF]"
                                 >Producto</span
                               >
-                              <span class="min-w-0 truncate">{{
-                                getProductMeta(product)
-                              }}</span>
+                              <span class="min-w-0 truncate">{{ getProductMeta(product) }}</span>
                             </div>
                           </div>
                           <i
@@ -250,10 +216,7 @@
                     <div
                       class="space-y-2 rounded-xl border border-[var(--ff-border)] bg-[var(--ff-panel-raised)] p-2"
                     >
-                      @for (
-                        variant of selectedProduct.variants;
-                        track variant.variantId
-                      ) {
+                      @for (variant of selectedProduct.variants; track variant.variantId) {
                         <button
                           type="button"
                           [attr.data-cy]="'sale-variant-' + variant.variantId"
@@ -270,9 +233,7 @@
                               class="flex h-4 w-4 items-center justify-center rounded-full border border-[var(--ff-border)]"
                             >
                               @if (selectedVariantId === variant.variantId) {
-                                <div
-                                  class="h-2 w-2 rounded-full bg-[#4F6BFF]"
-                                ></div>
+                                <div class="h-2 w-2 rounded-full bg-[#4F6BFF]"></div>
                               }
                             </div>
                             <div class="min-w-0">
@@ -291,12 +252,10 @@
                           <div
                             class="flex shrink-0 items-center justify-between gap-4 sm:justify-end"
                           >
-                            <span
-                              class="text-sm font-semibold text-[var(--ff-text-primary)]"
-                              >{{ variant.precio | currencyArs }}</span
-                            >
-                            <span
-                              class="text-[11px] font-semibold text-[#4CF1A5]"
+                            <span class="text-sm font-semibold text-[var(--ff-text-primary)]">{{
+                              variant.precio | currencyArs
+                            }}</span>
+                            <span class="text-[11px] font-semibold text-[#4CF1A5]"
                               >{{ variant.stockDisponible }} disp.</span
                             >
                           </div>
@@ -316,11 +275,7 @@
                     <div
                       class="rounded-xl border border-[var(--ff-border)] bg-[var(--ff-secondary)] md:max-h-[260px] md:overflow-y-auto"
                     >
-                      @for (
-                        unitCode of selectedVariantUnitCodes;
-                        track unitCode;
-                        let i = $index
-                      ) {
+                      @for (unitCode of selectedVariantUnitCodes; track unitCode; let i = $index) {
                         <div
                           class="flex min-w-0 items-center justify-between gap-3 border-b border-[var(--ff-border)] px-3 py-3 last:border-b-0"
                         >
@@ -359,8 +314,7 @@
                     </div>
                     <p class="mt-2 text-[11px] text-[var(--ff-text-muted)]">
                       Mostrando {{ selectedVariantUnitCodes.length }} de
-                      {{ selectedVariant.stockDisponible }} unidades
-                      disponibles.
+                      {{ selectedVariant.stockDisponible }} unidades disponibles.
                     </p>
                   </div>
                 }
@@ -375,9 +329,7 @@
           <div
             class="flex items-center justify-between border-b border-[var(--ff-border)] px-4 py-4"
           >
-            <h3 class="text-base font-semibold text-[var(--ff-text-primary)]">
-              Carrito
-            </h3>
+            <h3 class="text-base font-semibold text-[var(--ff-text-primary)]">Carrito</h3>
             <span
               class="rounded bg-[#3B82F6]/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7EA6FF]"
             >
@@ -399,30 +351,21 @@
               </div>
             } @else {
               <div class="space-y-3">
-                @for (
-                  line of cartLines;
-                  track line.productoId + "::" + line.variantId
-                ) {
+                @for (line of cartLines; track line.productoId + '::' + line.variantId) {
                   <div
                     class="rounded-xl border border-[var(--ff-border)] bg-[var(--ff-secondary)] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.02)]"
                   >
                     <div class="flex items-start justify-between gap-3">
                       <div class="min-w-0">
-                        <p
-                          class="truncate text-sm font-semibold text-[var(--ff-text-primary)]"
-                        >
+                        <p class="truncate text-sm font-semibold text-[var(--ff-text-primary)]">
                           {{ line.nombre }}
                         </p>
-                        <p
-                          class="mt-1 truncate text-xs text-[var(--ff-text-secondary)]"
-                        >
+                        <p class="mt-1 truncate text-xs text-[var(--ff-text-secondary)]">
                           {{ line.variantLabel }}
                         </p>
                         @if (line.selectedUnitIds.length > 0) {
-                          <p
-                            class="mt-1 truncate text-[11px] text-[var(--ff-text-muted)]"
-                          >
-                            IMEI: {{ selectedUnitCodes(line).join(", ") }}
+                          <p class="mt-1 truncate text-[11px] text-[var(--ff-text-muted)]">
+                            IMEI: {{ selectedUnitCodes(line).join(', ') }}
                           </p>
                         }
                       </div>
@@ -448,9 +391,7 @@
                         class="block text-[10px] uppercase tracking-[0.14em] text-[var(--ff-text-muted)]"
                         >Unidades</span
                       >
-                      <span
-                        class="text-xs font-semibold text-[var(--ff-text-primary)]"
-                      >
+                      <span class="text-xs font-semibold text-[var(--ff-text-primary)]">
                         {{ line.cantidad }} de {{ line.stockDisponible }}
                       </span>
                     </div>
@@ -471,21 +412,17 @@
                   Subtotal ({{ cartItemsCount }} unidades)
                 </p>
                 <p class="mt-2 text-[11px] text-[var(--ff-text-muted)]">
-                  El stock no se descuenta hasta que el Admin apruebe la
-                  operación.
+                  El stock no se descuenta hasta que el Admin apruebe la operación.
                 </p>
               </div>
-              <span
-                class="text-[32px] font-semibold leading-none text-[#7EF7A9]"
-                >{{ totalCarrito | currencyArs }}</span
-              >
+              <span class="text-[32px] font-semibold leading-none text-[#7EF7A9]">{{
+                totalCarrito | currencyArs
+              }}</span>
             </div>
           </div>
         </div>
 
-        <div
-          class="flex min-h-0 min-w-0 flex-col gap-4 xl:h-full xl:overflow-hidden"
-        >
+        <div class="flex min-h-0 min-w-0 flex-col gap-4 xl:h-full xl:overflow-hidden">
           <div
             class="overflow-hidden rounded-2xl border border-[var(--ff-border)] bg-[var(--ff-panel-raised)] shadow-[0_10px_30px_rgba(0,0,0,0.22)]"
           >
@@ -501,14 +438,12 @@
                   <span class="text-[var(--ff-text-muted)]">Cliente</span>
                   <span
                     class="max-w-[60%] truncate text-right font-semibold text-[var(--ff-text-primary)]"
-                    >{{ selectedClient?.name || "Sin cliente" }}</span
+                    >{{ selectedClient?.name || 'Sin cliente' }}</span
                   >
                 </div>
                 <div class="flex items-center justify-between gap-3">
                   <span class="text-[var(--ff-text-muted)]">Tipo</span>
-                  <span class="font-semibold text-[var(--ff-text-primary)]"
-                    >Pre-venta</span
-                  >
+                  <span class="font-semibold text-[var(--ff-text-primary)]">Pre-venta</span>
                 </div>
                 <div class="flex items-center justify-between gap-3">
                   <span class="text-[var(--ff-text-muted)]">Unidades</span>
@@ -521,10 +456,9 @@
               <div class="pt-4">
                 <div class="flex items-center justify-between gap-3">
                   <span class="text-[var(--ff-text-muted)]">Subtotal</span>
-                  <span
-                    class="text-[32px] font-semibold leading-none text-[#7EF7A9]"
-                    >{{ activeOperationSubtotal | currencyArs }}</span
-                  >
+                  <span class="text-[32px] font-semibold leading-none text-[#7EF7A9]">{{
+                    activeOperationSubtotal | currencyArs
+                  }}</span>
                 </div>
               </div>
             </div>
@@ -547,10 +481,8 @@
                     >
                     disponibles para
                     <span class="font-semibold text-[var(--ff-text-primary)]"
-                      >{{ selectedProduct?.nombre }} —
-                      {{ selectedVariant.label }}</span
-                    >. Si querés cambiar la selección, podés quitar unidades
-                    desde el carrito.
+                      >{{ selectedProduct?.nombre }} — {{ selectedVariant.label }}</span
+                    >. Si querés cambiar la selección, podés quitar unidades desde el carrito.
                   </p>
                 </div>
               </div>
@@ -566,11 +498,8 @@
               Tip
             </p>
             <p class="mt-2 text-xs leading-5 text-[var(--ff-text-secondary)]">
-              Si necesitás vender una unidad sin IMEI registrado, registrala
-              primero desde
-              <span class="font-semibold text-[var(--ff-text-primary)]"
-                >Productos → Unidades</span
-              >.
+              Si necesitás vender una unidad sin IMEI registrado, registrala primero desde
+              <span class="font-semibold text-[var(--ff-text-primary)]">Productos → Unidades</span>.
             </p>
           </div>
         </div>
