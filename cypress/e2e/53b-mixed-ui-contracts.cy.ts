@@ -411,8 +411,7 @@ VIEWPORTS.forEach((vp) => {
       cy.get('[data-cy="seller-direct-payment-amount"] input')
         .focus()
         .type('{selectall}{backspace}4000');
-      // El foco puede saltar al radio de pre-carga (autofocus del diálogo):
-      // se fuerza el blur del input para que el monto se confirme igual.
+      // El diálogo ya no mueve el foco al abrir (#213); el blur confirma el monto.
       cy.get('[data-cy="seller-direct-payment-amount"] input').blur({ force: true });
       cy.get('[data-cy="seller-direct-payment-amount"] input')
         .invoke('val')
