@@ -1,11 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { FfBackTopFabComponent } from './../components/back-top-fab/ff-back-top-fab.component';
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CurrencyArsPipe } from '../../core/pipes/currency-ars.pipe';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subject, Subscription } from 'rxjs';
-import { debounceTime } from 'rxjs/operators';
 
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -23,6 +21,7 @@ import {
   PaymentCondition,
 } from '../../features/seller/models/credit.model';
 import { CreditsService } from '../../features/seller/operations/credits.service';
+import { ListUrlFilters, UrlFilterParams } from '../utils/list-url-filters.util';
 
 @Component({
   selector: 'operations',
@@ -44,7 +43,7 @@ import { CreditsService } from '../../features/seller/operations/credits.service
   templateUrl: './operations.component.html',
   styleUrl: './operations.component.scss',
 })
-export class OperationsComponent implements OnInit, OnDestroy {
+export class OperationsComponent implements OnInit {
   private readonly creditsService = inject(CreditsService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -84,16 +83,15 @@ export class OperationsComponent implements OnInit, OnDestroy {
   selectedPaymentCondition: PaymentCondition | null = null;
   selectedSeller: string | null = null;
   searchTerm = '';
-  /** Teclas de la búsqueda: la URL se sincroniza con debounce (#200). */
-  private readonly searchSubject = new Subject<void>();
-  private searchSub?: Subscription;
+  /** Búsqueda y filtros en la URL, para volver del detalle sin perderlos (#200). */
+  private readonly urlFilters = new ListUrlFilters();
 
   /**
    * Cambio en la búsqueda: el listado filtra en el acto (es local) y la URL se
-   * actualiza 300 ms después de la última tecla, no en cada una.
+   * actualiza después de la última tecla (debounce del helper), no en cada una.
    */
   onSearchChange(): void {
-    this.searchSubject.next();
+    this.urlFilters.writeDebounced(this.filterParams());
   }
 
   /**
@@ -107,23 +105,20 @@ export class OperationsComponent implements OnInit, OnDestroy {
     this.onFiltersChange();
   }
 
-  /**
-   * Guarda búsqueda y filtros en la URL (#200) para que, al volver del detalle
-   * del crédito con "atrás", el listado quede como estaba. replaceUrl evita
-   * apilar una entrada de historial por cada cambio.
-   */
+  /** Cambio de un dropdown: guarda búsqueda y filtros en la URL en el acto. */
   onFiltersChange(): void {
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: {
-        q: this.searchTerm.trim() || null,
-        status: this.selectedStatus,
-        type: this.selectedType,
-        condition: this.selectedPaymentCondition,
-        seller: this.selectedSeller,
-      },
-      replaceUrl: true,
-    });
+    this.urlFilters.write(this.filterParams());
+  }
+
+  /** Filtros tal como se guardan en la URL. */
+  private filterParams(): UrlFilterParams {
+    return {
+      q: this.searchTerm,
+      status: this.selectedStatus,
+      type: this.selectedType,
+      condition: this.selectedPaymentCondition,
+      seller: this.selectedSeller,
+    };
   }
 
   /**
@@ -131,18 +126,15 @@ export class OperationsComponent implements OnInit, OnDestroy {
    * condición de pago cuando el tipo no es venta (misma regla que onTypeChange).
    */
   private restoreFiltersFromUrl(): void {
-    const params = this.route.snapshot.queryParamMap;
-    const pick = <T>(key: string, options: { value: T | null }[]): T | null => {
-      const value = params.get(key);
-      return options.find((o) => o.value !== null && o.value === value)?.value ?? null;
-    };
-    this.searchTerm = params.get('q') ?? '';
-    this.selectedStatus = pick('status', this.statusOptions);
-    this.selectedType = pick('type', this.typeOptions);
+    this.searchTerm = this.urlFilters.text('q');
+    this.selectedStatus = this.urlFilters.option('status', this.statusOptions);
+    this.selectedType = this.urlFilters.option('type', this.typeOptions);
     this.selectedPaymentCondition =
-      this.selectedType === 'SALE' ? pick('condition', this.paymentConditionOptions) : null;
+      this.selectedType === 'SALE'
+        ? this.urlFilters.option('condition', this.paymentConditionOptions)
+        : null;
     // Los vendedores salen de los datos cargados: se valida al cargarlos.
-    this.selectedSeller = params.get('seller');
+    this.selectedSeller = this.urlFilters.raw('seller');
   }
 
   showNewOperationModal = false;
@@ -150,13 +142,6 @@ export class OperationsComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.restoreFiltersFromUrl();
     this.loadOperations();
-    this.searchSub = this.searchSubject
-      .pipe(debounceTime(300))
-      .subscribe(() => this.onFiltersChange());
-  }
-
-  ngOnDestroy(): void {
-    this.searchSub?.unsubscribe();
   }
 
   /**

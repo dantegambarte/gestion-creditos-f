@@ -66,7 +66,10 @@ function live(overrides: Partial<CollectionSheetItemLive> = {}): CollectionSheet
  * @param managementStatus - estado de gestión vivo
  * @param overrides - otros campos a pisar
  */
-function managed(managementStatus: string, overrides: Partial<CollectionSheetItem> = {}): CollectionSheetItem {
+function managed(
+  managementStatus: string,
+  overrides: Partial<CollectionSheetItem> = {},
+): CollectionSheetItem {
   return item({ ...overrides, managementStatus } as Partial<CollectionSheetItem>);
 }
 
@@ -79,18 +82,30 @@ describe('CollectionSheetDetailComponent', () => {
     sheet = {
       sheetDate: TODAY,
       status: 'ACTIVE',
-      items: [item({ orderNumber: 2, installmentId: 'b' }), item({ orderNumber: 1, installmentId: 'a' })],
+      items: [
+        item({ orderNumber: 2, installmentId: 'b' }),
+        item({ orderNumber: 1, installmentId: 'a' }),
+      ],
     } as CollectionSheetDetail;
 
     await TestBed.configureTestingModule({
       imports: [CollectionSheetDetailComponent],
       providers: [
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ sheetId: 's1' }) } } },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: convertToParamMap({ sheetId: 's1' }) } },
+        },
         { provide: CollectionsService, useValue: { getById: () => of(sheet) } },
         { provide: InstallmentsService, useValue: {} },
         { provide: CreditsService, useValue: {} },
-        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate', 'navigateByUrl']) },
-        { provide: HeaderService, useValue: jasmine.createSpyObj('HeaderService', ['set', 'reset']) },
+        {
+          provide: Router,
+          useValue: jasmine.createSpyObj('Router', ['navigate', 'navigateByUrl']),
+        },
+        {
+          provide: HeaderService,
+          useValue: jasmine.createSpyObj('HeaderService', ['set', 'reset']),
+        },
         { provide: MessageService, useValue: jasmine.createSpyObj('MessageService', ['add']) },
         { provide: DateService, useValue: { toLocalIso: () => TODAY } },
       ],
@@ -110,7 +125,9 @@ describe('CollectionSheetDetailComponent', () => {
 
   describe('montos vivos', () => {
     it('usa la capa viva (con mora) y cae al snapshot cuando no hay live', () => {
-      const withLive = item({ live: live({ amountDue: 12500, penaltyAmount: 2500, amountPaid: 3000 }) });
+      const withLive = item({
+        live: live({ amountDue: 12500, penaltyAmount: 2500, amountPaid: 3000 }),
+      });
 
       expect(c.displayAmountDue(withLive)).toBe(12500);
       expect(c.displayCapital(withLive)).toBe(10000);
@@ -164,9 +181,21 @@ describe('CollectionSheetDetailComponent', () => {
     });
 
     it('solo anula intentos NO_PAYMENT / NOT_FOUND del día, nunca cobros', () => {
-      expect(c.canVoidTodayAttempt(item({ live: live({ todayAttemptId: 'x', todayAttemptType: 'NO_PAYMENT' }) }))).toBeTrue();
-      expect(c.canVoidTodayAttempt(item({ live: live({ todayAttemptId: 'x', todayAttemptType: 'NOT_FOUND' }) }))).toBeTrue();
-      expect(c.canVoidTodayAttempt(item({ live: live({ todayAttemptId: null, todayAttemptType: 'NO_PAYMENT' }) }))).toBeFalse();
+      expect(
+        c.canVoidTodayAttempt(
+          item({ live: live({ todayAttemptId: 'x', todayAttemptType: 'NO_PAYMENT' }) }),
+        ),
+      ).toBeTrue();
+      expect(
+        c.canVoidTodayAttempt(
+          item({ live: live({ todayAttemptId: 'x', todayAttemptType: 'NOT_FOUND' }) }),
+        ),
+      ).toBeTrue();
+      expect(
+        c.canVoidTodayAttempt(
+          item({ live: live({ todayAttemptId: null, todayAttemptType: 'NO_PAYMENT' }) }),
+        ),
+      ).toBeFalse();
       expect(c.canVoidTodayAttempt(item())).toBeFalse();
     });
   });
@@ -178,8 +207,12 @@ describe('CollectionSheetDetailComponent', () => {
     });
 
     it('cuotas pagas o parciales (también por capa viva) no están en mora', () => {
-      expect(c.isOverdue(item({ dueDate: '2026-11-01', installmentStatus: 'PARTIAL' }))).toBeFalse();
-      expect(c.isOverdue(item({ dueDate: '2026-11-01', live: live({ installmentStatus: 'PAID' }) }))).toBeFalse();
+      expect(
+        c.isOverdue(item({ dueDate: '2026-11-01', installmentStatus: 'PARTIAL' })),
+      ).toBeFalse();
+      expect(
+        c.isOverdue(item({ dueDate: '2026-11-01', live: live({ installmentStatus: 'PAID' }) })),
+      ).toBeFalse();
     });
   });
 
@@ -188,7 +221,11 @@ describe('CollectionSheetDetailComponent', () => {
       c.items = [
         item({ installmentId: 'p', customerName: 'José Gómez' }),
         managed('PAID', { installmentId: 'm', customerName: 'Ana Ruiz' }),
-        item({ installmentId: 'pp', customerName: 'Luis Sosa', live: live({ hasPendingPayment: true }) }),
+        item({
+          installmentId: 'pp',
+          customerName: 'Luis Sosa',
+          live: live({ hasPendingPayment: true }),
+        }),
       ];
     });
 
@@ -214,6 +251,99 @@ describe('CollectionSheetDetailComponent', () => {
       expect(c.filteredItems.map((i) => i.installmentId)).toEqual(['p']);
       c.clearSearch();
       expect(c.filteredItems.length).toBe(2);
+    });
+  });
+
+  describe('tarjeta por cliente (#197)', () => {
+    beforeEach(() => {
+      c.items = [
+        item({ orderNumber: 1, installmentId: 'a1', customerId: 'A', customerName: 'Ana' }),
+        item({ orderNumber: 2, installmentId: 'b1', customerId: 'B', customerName: 'Beto' }),
+        managed('PAID', {
+          orderNumber: 3,
+          installmentId: 'a2',
+          customerId: 'A',
+          customerName: 'Ana',
+        }),
+        managed('NO_PAYMENT', {
+          orderNumber: 4,
+          installmentId: 'c1',
+          customerId: 'C',
+          customerName: 'Carla',
+        }),
+        managed('PAID', {
+          orderNumber: 5,
+          installmentId: 'c2',
+          customerId: 'C',
+          customerName: 'Carla',
+        }),
+      ];
+    });
+
+    it('agrupa por cliente aunque el back mande sus créditos separados', () => {
+      c.setTab('PENDING');
+      expect(c.filteredGroups.map((g) => g.items.map((i) => i.installmentId))).toEqual([
+        ['a1', 'a2'],
+        ['b1'],
+      ]);
+    });
+
+    it('un cliente con un crédito gestionado y otro no queda entero en Por gestionar con la fila marcada', () => {
+      c.setTab('PENDING');
+      const ana = c.filteredGroups[0];
+      expect(ana.items.length).toBe(2);
+      expect(c.alreadyManagedToday(ana.items[1])).toBeTrue();
+      expect(c.pendingCount()).toBe(2);
+    });
+
+    it('pasa entero a Gestionadas cuando todos sus créditos están gestionados', () => {
+      c.setTab('MANAGED');
+      expect(c.filteredGroups.map((g) => g.key)).toEqual(['C']);
+      expect(c.filteredGroups[0].items.length).toBe(2);
+      expect(c.managedCount()).toBe(1);
+    });
+
+    it('la pestaña de pre-cargas muestra la tarjeta entera si algún crédito tiene pre-carga', () => {
+      c.items[2] = managed('PAID', {
+        orderNumber: 3,
+        installmentId: 'a2',
+        customerId: 'A',
+        customerName: 'Ana',
+        live: live({ hasPendingPayment: true }),
+      });
+      c.setTab('PENDING_PAYMENT');
+      expect(c.filteredGroups.map((g) => g.items.map((i) => i.installmentId))).toEqual([
+        ['a1', 'a2'],
+      ]);
+      expect(c.pendingPaymentCount()).toBe(1);
+    });
+
+    it('la búsqueda que coincide con el cliente trae la tarjeta entera', () => {
+      c.setTab('PENDING');
+      c.searchTerm = 'ana';
+      expect(c.filteredGroups.length).toBe(1);
+      expect(c.filteredItems.map((i) => i.installmentId)).toEqual(['a1', 'a2']);
+    });
+
+    it('el aviso usa el total del cliente, se oculta con 0 y cae al texto viejo sin total', () => {
+      const group = (total: number | null, extra = 0) => ({
+        key: 'k',
+        items: [
+          item({
+            customerOverdueInstallmentsCount: total,
+            additionalInstallmentsCount: extra,
+          } as Partial<CollectionSheetItem>),
+        ],
+      });
+      expect(c.customerNotice(group(7))).toBe('Tiene 7 cuotas vencidas');
+      expect(c.customerNotice(group(0))).toBeNull();
+      expect(c.customerNotice(group(null, 2))).toBe('Además adeuda 2 cuotas más.');
+    });
+
+    it('etiqueta el motivo de inclusión en cada fila de crédito', () => {
+      expect(c.reasonLabel(item({ inclusionReason: 'SCHEDULED_VISIT' }))).toBe('Visita programada');
+      expect(c.reasonLabel(item({ inclusionReason: 'OVERDUE' }))).toBeNull();
+      expect(c.reasonLabel(item({ inclusionReason: 'DUE_TODAY' }))).toBeNull();
     });
   });
 });

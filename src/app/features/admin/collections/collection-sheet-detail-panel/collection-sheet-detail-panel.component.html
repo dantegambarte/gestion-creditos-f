@@ -71,13 +71,17 @@
         ></i>
       </button>
       <div class="sheet-detail-title flex-1 min-w-0">
-        <p class="text-sm font-semibold" style="color: var(--ff-text-primary)" data-cy="sheet-detail-collector-name">
+        <p
+          class="text-sm font-semibold"
+          style="color: var(--ff-text-primary)"
+          data-cy="sheet-detail-collector-name"
+        >
           {{ selectedSheet.collectorName }}
         </p>
         <p class="sheet-detail-subtitle font-normal" style="color: var(--ff-text-muted)">
-            · {{ formatDate(selectedSheet.sheetDate) }} ·
-            {{ filterLabel(selectedSheet.filterUsed) }} · Generada por:
-            {{ selectedSheet.generatedByName }}
+          · {{ formatDate(selectedSheet.sheetDate) }} ·
+          {{ filterLabel(selectedSheet.filterUsed) }} · Generada por:
+          {{ selectedSheet.generatedByName }}
         </p>
       </div>
       <div class="sheet-detail-actions flex items-center gap-2 shrink-0">
@@ -123,16 +127,13 @@
       >
         <i class="pi pi-history"></i>
         <span>
-          Esta planilla fue regenerada. Se muestra únicamente para auditoría histórica.
-          Las acciones operativas están deshabilitadas; podés descargar el PDF y ver los créditos.
+          Esta planilla fue regenerada. Se muestra únicamente para auditoría histórica. Las acciones
+          operativas están deshabilitadas; podés descargar el PDF y ver los créditos.
         </span>
       </div>
     }
 
-    <div
-      class="sheet-detail-search border-b px-4 py-3"
-      style="border-color: var(--ff-border)"
-    >
+    <div class="sheet-detail-search border-b px-4 py-3" style="border-color: var(--ff-border)">
       <div class="relative w-full md:max-w-md">
         <i
           class="pi pi-search pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-sm text-[var(--ff-text-secondary)]"
@@ -189,332 +190,381 @@
       }
     </div>
 
-    <!-- Tabla de items -->
+    <!-- Tarjetas por cliente (#197) -->
     <div class="flex-1 min-h-0 overflow-auto" data-cy="sheet-detail-scroll-container">
       @if (filteredItems.length === 0) {
-        <div
-          class="flex items-center justify-center h-32"
-          style="color: var(--ff-text-muted)"
-        >
+        <div class="flex items-center justify-center h-32" style="color: var(--ff-text-muted)">
           <span class="text-sm">
-            {{ searchTerm ? "Sin resultados para la búsqueda." : "Sin cuotas en esta categoría." }}
+            {{ searchTerm ? 'Sin resultados para la búsqueda.' : 'Sin cuotas en esta categoría.' }}
           </span>
         </div>
       } @else {
-        <p-table
-          [value]="filteredItems"
-          styleClass="hidden md:block p-datatable-sm p-datatable-hoverable-rows admin-detail-table"
-          data-cy="sheet-detail-table"
-          responsiveLayout="scroll"
-        >
-        <ng-template pTemplate="header">
-          <tr>
-            <th class="w-8">#</th>
-            <th>Cliente / Contacto</th>
-            <th>Detalle</th>
-            <th>Vencimiento</th>
-            <th class="text-right">Monto</th>
-            <th class="text-right">Mora</th>
-            <th>Estado</th>
-            <th></th>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-item>
-          <tr
-            [class.row-status-overdue]="item.installmentStatus === 'OVERDUE'"
-            [class.row-status-pending]="item.installmentStatus === 'PENDING'"
-            [class.row-status-partial]="item.installmentStatus === 'PARTIAL'"
-            [class.row-status-paid]="item.installmentStatus === 'PAID'"
-          >
-            <td class="text-xs" style="color: var(--ff-text-muted)">
-              {{ item.orderNumber }}
-            </td>
-            <td>
-              <div class="row-client-main">{{ item.customerName }}</div>
-              <div class="row-client-sub">
-                @if (item.customerPhone) {
-                  <span><i class="pi pi-phone mr-1"></i>{{ item.customerPhone }}</span>
-                }
-                @if (item.customerDni) {
-                  <span>DNI {{ item.customerDni }}</span>
-                }
-                @if (item.customerAddress) {
-                  <span><i class="pi pi-map-marker mr-1"></i>{{ item.customerAddress }}</span>
-                }
-              </div>
-            </td>
-            <td>
-              <p class="row-detail-main">{{ item.collectionReference }}</p>
-              @if (item.inclusionReason) {
-                <p class="row-detail-sub">{{ inclusionReasonLabel(item.inclusionReason) }}</p>
-              }
-            </td>
-            <td class="text-sm" style="color: var(--ff-text-secondary)">
-              {{ item.dueDate | date: "dd/MM/yyyy" }}
-            </td>
-            <td class="text-right ff-mono font-semibold text-sm">
-              @if (item.plannedAmount !== item.amountDue) {
-                <span
-                  class="text-xs line-through mr-1"
-                  style="color: var(--ff-text-muted)"
-                  [pTooltip]="'Monto al generar'"
-                >
-                  {{ item.plannedAmount | currencyArs: 2 }}
-                </span>
-              }
-              <span style="color: var(--ff-accent)">{{ item.amountDue | currencyArs: 2 }}</span>
-            </td>
-            <td class="text-right ff-mono text-sm">
-              @if (item.penaltyAmount > 0) {
-                <span style="color: var(--ff-danger)">{{ item.penaltyAmount | currencyArs: 2 }}</span>
-              } @else {
-                <span style="color: var(--ff-text-muted)">—</span>
-              }
-            </td>
-            <td>
-              <span
-                class="detail-status"
-                [class.detail-status--overdue]="item.installmentStatus === 'OVERDUE'"
-                [class.detail-status--pending]="item.installmentStatus === 'PENDING'"
-                [class.detail-status--partial]="item.installmentStatus === 'PARTIAL'"
-                [class.detail-status--paid]="item.installmentStatus === 'PAID'"
-              >
-                {{ installmentLabel(item.installmentStatus) }}
-              </span>
-            </td>
-            <td class="actions-cell">
-              <div class="sheet-action-links">
-                <button
-                  type="button"
-                  class="sheet-action-link sheet-action-link--history"
-                  (click)="toggleLog(item.installmentId)"
-                >
-                  <i
-                    class="pi"
-                    [class.pi-chevron-up]="isLogExpanded(item.installmentId)"
-                    [class.pi-history]="!isLogExpanded(item.installmentId)"
-                  ></i>
-                  {{ isLogExpanded(item.installmentId) ? 'Ocultar historial' : 'Ver historial' }}
-                </button>
-                <button
-                  type="button"
-                  class="sheet-action-link sheet-action-link--credit"
-                  [disabled]="!item.creditId"
-                  (click)="goToCredit(item.creditId)"
-                >
-                  <i class="pi pi-external-link"></i>
-                  Ver crédito
-                </button>
-              </div>
-            </td>
-          </tr>
-          @if (isLogExpanded(item.installmentId)) {
-            <tr>
-              <td colspan="8" class="!p-0">
-                <div class="sheet-log-wrap px-4 py-3">
-                  <p class="text-xs font-semibold mb-2" style="color: var(--ff-text-muted)">
-                    Historial de gestiones (más reciente primero)
-                  </p>
-                  @if (loadingLogItemId === item.installmentId && !managementLogs[item.installmentId]) {
-                    <div class="flex items-center gap-2 text-xs" style="color: var(--ff-text-muted)">
-                      <p-progressSpinner [style]="{ width: '16px', height: '16px' }" strokeWidth="4" />
-                      <span>Cargando...</span>
-                    </div>
-                  } @else if (managementLogs[item.installmentId] && managementLogs[item.installmentId].length === 0) {
-                    <p class="text-xs" style="color: var(--ff-text-muted)">Sin gestiones registradas para esta cuota.</p>
-                  } @else if (managementLogs[item.installmentId]) {
-                    <ul class="flex flex-col gap-2">
-                      @for (entry of managementLogs[item.installmentId]; track entry.eventId) {
-                        <li
-                          class="flex items-start gap-2 text-xs"
-                          [class.opacity-50]="!!entry.voidedAt"
-                          [class.line-through]="!!entry.voidedAt"
-                        >
-                          <p-tag
-                            [value]="eventTypeLabel(entry.eventType)"
-                            [severity]="entry.voidedAt ? 'secondary' : eventSeverity(entry.eventType)"
-                            styleClass="!text-[10px] !py-0.5"
-                          />
-                          <div class="flex-1 min-w-0">
-                            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                              <span style="color: var(--ff-text-secondary)">{{ entry.createdAt | date: "dd/MM/yyyy HH:mm" }}</span>
-                              @if (entry.collectorName) {
-                                <span style="color: var(--ff-text-muted)">· {{ entry.collectorName }}</span>
-                              }
-                              @if (entry.voidedAt) {
-                                <span class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-800" style="text-decoration: none">ANULADO</span>
-                              }
-                              @if (entry.eventType === 'PAYMENT' && entry.amount !== null) {
-                                <span class="font-semibold" style="color: #15803d">{{ entry.amount | currencyArs: 2 }}</span>
-                                @if (entry.paymentStatus) {
-                                  <span
-                                    class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded"
-                                    [class.bg-yellow-100]="entry.paymentStatus === 'PENDING'"
-                                    [class.text-yellow-800]="entry.paymentStatus === 'PENDING'"
-                                    [class.bg-green-100]="entry.paymentStatus === 'APPROVED'"
-                                    [class.text-green-800]="entry.paymentStatus === 'APPROVED'"
-                                    [class.bg-red-100]="entry.paymentStatus === 'REJECTED'"
-                                    [class.text-red-800]="entry.paymentStatus === 'REJECTED'"
-                                  >
-                                    {{ entry.paymentStatus === 'PENDING' ? 'PEND.' : entry.paymentStatus === 'APPROVED' ? 'APROB.' : 'RECH.' }}
-                                  </span>
-                                }
-                                @if (entry.isReversal) {
-                                  <span class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-800">REV.</span>
-                                }
-                                @if (entry.adminDirect) {
-                                  <span class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">ADMIN</span>
-                                }
-                              }
-                              @if (entry.nextVisitDate) {
-                                <span style="color: #6d28d9">→ próxima visita {{ entry.nextVisitDate | date: "dd/MM/yyyy" }}</span>
-                              }
-                            </div>
-                            @if (entry.reason) {
-                              <p class="mt-0.5" style="color: var(--ff-text-secondary)">{{ entry.reason }}</p>
-                            }
-                            @if (entry.notes) {
-                              <p class="mt-0.5 italic" style="color: var(--ff-text-muted)">"{{ entry.notes }}"</p>
-                            }
-                            @if (entry.rejectionReason) {
-                              <p class="mt-0.5 log-rejection-text">Rechazo: {{ entry.rejectionReason }}</p>
-                            }
-                            @if (entry.voidedAt) {
-                              <p class="mt-0.5" style="color: #b91c1c; text-decoration: none">
-                                Anulado el {{ entry.voidedAt | date: "dd/MM/yyyy HH:mm" }}
-                                @if (entry.voidedByName) {
-                                  por {{ entry.voidedByName }}
-                                }
-                              </p>
-                            }
-                          </div>
-                        </li>
-                      }
-                    </ul>
-                  }
-                </div>
-              </td>
-            </tr>
-          }
-        </ng-template>
-        </p-table>
-
-        <div class="flex flex-col gap-3 p-3 md:hidden" data-cy="sheet-detail-mobile-list">
-          @for (item of filteredItems; track item.installmentId) {
+        <!-- Desktop -->
+        <div class="hidden md:flex flex-col gap-3 p-4" data-cy="sheet-detail-table">
+          <div class="customer-grid customer-grid__head">
+            <span>#</span>
+            <span>Crédito</span>
+            <span>Vencimiento</span>
+            <span class="text-right">Monto</span>
+            <span class="text-right">Mora</span>
+            <span>Estado</span>
+            <span></span>
+          </div>
+          @for (group of customerGroups; track group.key) {
             <article
-              class="rounded-2xl border p-4"
-              style="border-color: var(--ff-border-subtle); background: var(--ff-panel)"
-              data-cy="sheet-detail-mobile-card"
+              class="customer-card"
+              data-cy="sheet-customer-card"
+              [attr.data-customer-key]="group.key"
             >
-              <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <p class="row-client-main truncate">{{ item.customerName }}</p>
-                  <p class="row-client-sub mt-0.5 truncate">
-                    @if (item.customerPhone) {
-                      <span><i class="pi pi-phone mr-1"></i>{{ item.customerPhone }}</span>
-                    }
-                  </p>
-                  <p class="row-client-sub mt-1">
-                    @if (item.customerDni) {
-                      <span>DNI {{ item.customerDni }}</span>
-                    }
-                    @if (item.customerAddress) {
-                      <span><i class="pi pi-map-marker mr-1"></i>{{ item.customerAddress }}</span>
-                    }
-                  </p>
-                </div>
-                <span
-                  class="detail-status shrink-0"
-                  [class.detail-status--overdue]="item.installmentStatus === 'OVERDUE'"
-                  [class.detail-status--pending]="item.installmentStatus === 'PENDING'"
-                  [class.detail-status--partial]="item.installmentStatus === 'PARTIAL'"
-                  [class.detail-status--paid]="item.installmentStatus === 'PAID'"
+              <ng-container *ngTemplateOutlet="customerHeader; context: { $implicit: group }" />
+              @for (item of group.items; track item.installmentId) {
+                <div
+                  class="customer-grid customer-credit-row"
+                  data-cy="sheet-credit-row"
+                  [attr.data-installment-id]="item.installmentId"
+                  [class.row-status-overdue]="item.installmentStatus === 'OVERDUE'"
+                  [class.row-status-pending]="item.installmentStatus === 'PENDING'"
+                  [class.row-status-partial]="item.installmentStatus === 'PARTIAL'"
+                  [class.row-status-paid]="item.installmentStatus === 'PAID'"
                 >
-                  {{ installmentLabel(item.installmentStatus) }}
-                </span>
-              </div>
-
-              <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
-                <div class="rounded-xl border p-3" style="border-color: var(--ff-border-subtle); background: var(--ff-bg)">
-                  <dt class="text-xs" style="color: var(--ff-text-muted)">Vencimiento</dt>
-                  <dd class="mt-1 font-semibold">{{ item.dueDate | date: "dd/MM/yyyy" }}</dd>
+                  <span class="text-xs" style="color: var(--ff-text-muted)">{{
+                    item.orderNumber
+                  }}</span>
+                  <div class="min-w-0">
+                    <p class="row-detail-main">{{ item.collectionReference }}</p>
+                    @if (item.inclusionReason) {
+                      <span
+                        class="reason-badge"
+                        data-cy="sheet-credit-reason"
+                        [style.background]="inclusionReasonBg(item.inclusionReason)"
+                        [style.color]="inclusionReasonFg(item.inclusionReason)"
+                      >
+                        {{ inclusionReasonLabel(item.inclusionReason) }}
+                      </span>
+                    }
+                  </div>
+                  <span class="text-sm" style="color: var(--ff-text-secondary)">
+                    {{ item.dueDate | date: 'dd/MM/yyyy' }}
+                  </span>
+                  <span class="text-right ff-mono font-semibold text-sm">
+                    @if (item.plannedAmount !== item.amountDue) {
+                      <span
+                        class="text-xs line-through mr-1"
+                        style="color: var(--ff-text-muted)"
+                        [pTooltip]="'Monto al generar'"
+                      >
+                        {{ item.plannedAmount | currencyArs: 2 }}
+                      </span>
+                    }
+                    <span style="color: var(--ff-accent)">{{
+                      item.amountDue | currencyArs: 2
+                    }}</span>
+                  </span>
+                  <span class="text-right ff-mono text-sm">
+                    @if (item.penaltyAmount > 0) {
+                      <span style="color: var(--ff-danger)">{{
+                        item.penaltyAmount | currencyArs: 2
+                      }}</span>
+                    } @else {
+                      <span style="color: var(--ff-text-muted)">—</span>
+                    }
+                  </span>
+                  <span>
+                    <ng-container *ngTemplateOutlet="statusBadge; context: { $implicit: item }" />
+                  </span>
+                  <div class="sheet-action-links">
+                    <button
+                      type="button"
+                      class="sheet-action-link sheet-action-link--history"
+                      (click)="toggleLog(item.installmentId)"
+                    >
+                      <i
+                        class="pi"
+                        [class.pi-chevron-up]="isLogExpanded(item.installmentId)"
+                        [class.pi-history]="!isLogExpanded(item.installmentId)"
+                      ></i>
+                      {{
+                        isLogExpanded(item.installmentId) ? 'Ocultar historial' : 'Ver historial'
+                      }}
+                    </button>
+                    <button
+                      type="button"
+                      class="sheet-action-link sheet-action-link--credit"
+                      [disabled]="!item.creditId"
+                      (click)="goToCredit(item.creditId)"
+                    >
+                      <i class="pi pi-external-link"></i>
+                      Ver crédito
+                    </button>
+                  </div>
                 </div>
-                <div class="rounded-xl border p-3" style="border-color: var(--ff-border-subtle); background: var(--ff-bg)">
-                  <dt class="text-xs" style="color: var(--ff-text-muted)">Monto</dt>
-                  <dd class="mt-1 font-mono font-semibold" style="color: var(--ff-accent)">
-                    {{ item.amountDue | currencyArs: 2 }}
-                  </dd>
-                </div>
-                @if (item.penaltyAmount > 0) {
-                  <div class="rounded-xl border p-3 col-span-2" style="border-color: var(--ff-border-subtle); background: var(--ff-bg)">
-                    <dt class="text-xs" style="color: var(--ff-text-muted)">Mora</dt>
-                    <dd class="mt-1 font-mono font-semibold" style="color: var(--ff-danger)">
-                      {{ item.penaltyAmount | currencyArs: 2 }}
-                    </dd>
+                @if (isLogExpanded(item.installmentId)) {
+                  <div class="sheet-log-wrap px-4 py-3">
+                    <ng-container *ngTemplateOutlet="logContent; context: { $implicit: item }" />
                   </div>
                 }
-              </dl>
-
-              <div class="mt-4 flex flex-col gap-2">
-                <button
-                  type="button"
-                  class="sheet-action-link sheet-action-link--history h-11 justify-center rounded-xl border"
-                  style="border-color: var(--ff-border-subtle)"
-                  data-cy="sheet-detail-mobile-history-action"
-                  (click)="toggleLog(item.installmentId)"
-                >
-                  <i
-                    class="pi"
-                    [class.pi-chevron-up]="isLogExpanded(item.installmentId)"
-                    [class.pi-history]="!isLogExpanded(item.installmentId)"
-                  ></i>
-                  {{ isLogExpanded(item.installmentId) ? 'Ocultar historial' : 'Ver historial' }}
-                </button>
-                <button
-                  type="button"
-                  class="sheet-action-link sheet-action-link--credit h-11 justify-center rounded-xl border"
-                  style="border-color: var(--ff-border-subtle)"
-                  [disabled]="!item.creditId"
-                  (click)="goToCredit(item.creditId)"
-                >
-                  <i class="pi pi-external-link"></i>
-                  Ver crédito
-                </button>
-              </div>
-
-              @if (isLogExpanded(item.installmentId)) {
-                <div class="sheet-log-wrap mt-3 px-3 py-3" data-cy="sheet-detail-mobile-log">
-                  <p class="text-xs font-semibold mb-2" style="color: var(--ff-text-muted)">
-                    Historial de gestiones (más reciente primero)
-                  </p>
-                  @if (loadingLogItemId === item.installmentId && !managementLogs[item.installmentId]) {
-                    <div class="flex items-center gap-2 text-xs" style="color: var(--ff-text-muted)">
-                      <p-progressSpinner [style]="{ width: '16px', height: '16px' }" strokeWidth="4" />
-                      <span>Cargando...</span>
-                    </div>
-                  } @else if (managementLogs[item.installmentId] && managementLogs[item.installmentId].length === 0) {
-                    <p class="text-xs" style="color: var(--ff-text-muted)">Sin gestiones registradas para esta cuota.</p>
-                  } @else if (managementLogs[item.installmentId]) {
-                    <ul class="flex flex-col gap-2">
-                      @for (entry of managementLogs[item.installmentId]; track entry.eventId) {
-                        <li class="flex items-start gap-2 text-xs" [class.opacity-50]="!!entry.voidedAt">
-                          <p-tag
-                            [value]="eventTypeLabel(entry.eventType)"
-                            [severity]="entry.voidedAt ? 'secondary' : eventSeverity(entry.eventType)"
-                            styleClass="!text-[10px] !py-0.5"
-                          />
-                          <span style="color: var(--ff-text-secondary)">{{ entry.createdAt | date: "dd/MM/yyyy HH:mm" }}</span>
-                        </li>
-                      }
-                    </ul>
-                  }
-                </div>
               }
             </article>
           }
         </div>
+
+        <!-- Mobile -->
+        <div class="flex flex-col gap-3 p-3 md:hidden" data-cy="sheet-detail-mobile-list">
+          @for (group of customerGroups; track group.key) {
+            <article
+              class="customer-card"
+              data-cy="sheet-detail-mobile-card"
+              [attr.data-customer-key]="group.key"
+            >
+              <div data-cy="sheet-customer-card">
+                <ng-container *ngTemplateOutlet="customerHeader; context: { $implicit: group }" />
+                @for (item of group.items; track item.installmentId) {
+                  <div
+                    class="customer-credit-mobile"
+                    data-cy="sheet-credit-row"
+                    [attr.data-installment-id]="item.installmentId"
+                  >
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <p class="row-detail-main">
+                          <span class="text-xs mr-1" style="color: var(--ff-text-muted)"
+                            >#{{ item.orderNumber }}</span
+                          >
+                          {{ item.collectionReference }}
+                        </p>
+                        @if (item.inclusionReason) {
+                          <span
+                            class="reason-badge"
+                            data-cy="sheet-credit-reason"
+                            [style.background]="inclusionReasonBg(item.inclusionReason)"
+                            [style.color]="inclusionReasonFg(item.inclusionReason)"
+                          >
+                            {{ inclusionReasonLabel(item.inclusionReason) }}
+                          </span>
+                        }
+                      </div>
+                      <span class="shrink-0">
+                        <ng-container
+                          *ngTemplateOutlet="statusBadge; context: { $implicit: item }"
+                        />
+                      </span>
+                    </div>
+
+                    <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                      <div
+                        class="rounded-xl border p-2.5"
+                        style="border-color: var(--ff-border-subtle); background: var(--ff-bg)"
+                      >
+                        <dt class="text-xs" style="color: var(--ff-text-muted)">Vencimiento</dt>
+                        <dd class="mt-1 font-semibold">{{ item.dueDate | date: 'dd/MM/yyyy' }}</dd>
+                      </div>
+                      <div
+                        class="rounded-xl border p-2.5"
+                        style="border-color: var(--ff-border-subtle); background: var(--ff-bg)"
+                      >
+                        <dt class="text-xs" style="color: var(--ff-text-muted)">Monto</dt>
+                        <dd class="mt-1 font-mono font-semibold" style="color: var(--ff-accent)">
+                          {{ item.amountDue | currencyArs: 2 }}
+                        </dd>
+                      </div>
+                      @if (item.penaltyAmount > 0) {
+                        <div
+                          class="rounded-xl border p-2.5 col-span-2"
+                          style="border-color: var(--ff-border-subtle); background: var(--ff-bg)"
+                        >
+                          <dt class="text-xs" style="color: var(--ff-text-muted)">Mora</dt>
+                          <dd class="mt-1 font-mono font-semibold" style="color: var(--ff-danger)">
+                            {{ item.penaltyAmount | currencyArs: 2 }}
+                          </dd>
+                        </div>
+                      }
+                    </dl>
+
+                    <div class="mt-3 grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        class="sheet-action-link sheet-action-link--history h-11 justify-center rounded-xl border"
+                        style="border-color: var(--ff-border-subtle)"
+                        data-cy="sheet-detail-mobile-history-action"
+                        (click)="toggleLog(item.installmentId)"
+                      >
+                        <i
+                          class="pi"
+                          [class.pi-chevron-up]="isLogExpanded(item.installmentId)"
+                          [class.pi-history]="!isLogExpanded(item.installmentId)"
+                        ></i>
+                        {{ isLogExpanded(item.installmentId) ? 'Ocultar' : 'Historial' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="sheet-action-link sheet-action-link--credit h-11 justify-center rounded-xl border"
+                        style="border-color: var(--ff-border-subtle)"
+                        [disabled]="!item.creditId"
+                        (click)="goToCredit(item.creditId)"
+                      >
+                        <i class="pi pi-external-link"></i>
+                        Ver crédito
+                      </button>
+                    </div>
+
+                    @if (isLogExpanded(item.installmentId)) {
+                      <div class="sheet-log-wrap mt-3 px-3 py-3" data-cy="sheet-detail-mobile-log">
+                        <ng-container
+                          *ngTemplateOutlet="logContent; context: { $implicit: item }"
+                        />
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            </article>
+          }
+        </div>
       }
-      <ff-back-top-fab [itemCount]="filteredItems.length" dataCy="sheet-detail-back-top-action" scrollContainerSelector="[data-cy='sheet-detail-scroll-container']" />
+      <ff-back-top-fab
+        [itemCount]="filteredItems.length"
+        dataCy="sheet-detail-back-top-action"
+        scrollContainerSelector="[data-cy='sheet-detail-scroll-container']"
+      />
     </div>
   }
 </div>
+
+<!-- Encabezado de la tarjeta: nombre, teléfono · domicilio una sola vez y aviso de deuda -->
+<ng-template #customerHeader let-group>
+  <header class="customer-card__header">
+    <div class="min-w-0">
+      <p class="row-client-main truncate">{{ group.items[0].customerName }}</p>
+      <p class="row-client-sub mt-0.5">
+        {{ customerContact(group.items[0]) }}
+        @if (group.items[0].customerDni) {
+          <span>DNI {{ group.items[0].customerDni }}</span>
+        }
+      </p>
+    </div>
+    @if (customerNotice(group); as notice) {
+      <span class="customer-notice" data-cy="sheet-customer-notice">{{ notice }}</span>
+    }
+  </header>
+</ng-template>
+
+<ng-template #statusBadge let-item>
+  <span
+    class="detail-status"
+    [class.detail-status--overdue]="item.installmentStatus === 'OVERDUE'"
+    [class.detail-status--pending]="item.installmentStatus === 'PENDING'"
+    [class.detail-status--partial]="item.installmentStatus === 'PARTIAL'"
+    [class.detail-status--paid]="item.installmentStatus === 'PAID'"
+  >
+    {{ installmentLabel(item.installmentStatus) }}
+  </span>
+</ng-template>
+
+<ng-template #logContent let-logItem>
+  <p class="text-xs font-semibold mb-2" style="color: var(--ff-text-muted)">
+    Historial de gestiones (más reciente primero)
+  </p>
+  @if (loadingLogItemId === logItem.installmentId && !managementLogs[logItem.installmentId]) {
+    <div class="flex items-center gap-2 text-xs" style="color: var(--ff-text-muted)">
+      <p-progressSpinner [style]="{ width: '16px', height: '16px' }" strokeWidth="4" />
+      <span>Cargando...</span>
+    </div>
+  } @else if (
+    managementLogs[logItem.installmentId] && managementLogs[logItem.installmentId].length === 0
+  ) {
+    <p class="text-xs" style="color: var(--ff-text-muted)">
+      Sin gestiones registradas para esta cuota.
+    </p>
+  } @else if (managementLogs[logItem.installmentId]) {
+    <ul class="flex flex-col gap-2">
+      @for (entry of managementLogs[logItem.installmentId]; track entry.eventId) {
+        <li
+          class="flex items-start gap-2 text-xs"
+          [class.opacity-50]="!!entry.voidedAt"
+          [class.line-through]="!!entry.voidedAt"
+        >
+          <p-tag
+            [value]="eventTypeLabel(entry.eventType)"
+            [severity]="entry.voidedAt ? 'secondary' : eventSeverity(entry.eventType)"
+            styleClass="!text-[10px] !py-0.5"
+          />
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span style="color: var(--ff-text-secondary)">{{
+                entry.createdAt | date: 'dd/MM/yyyy HH:mm'
+              }}</span>
+              @if (entry.collectorName) {
+                <span style="color: var(--ff-text-muted)">· {{ entry.collectorName }}</span>
+              }
+              @if (entry.voidedAt) {
+                <span
+                  class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-800"
+                  style="text-decoration: none"
+                  >ANULADO</span
+                >
+              }
+              @if (entry.eventType === 'PAYMENT' && entry.amount !== null) {
+                <span class="font-semibold" style="color: #15803d">{{
+                  entry.amount | currencyArs: 2
+                }}</span>
+                @if (entry.paymentStatus) {
+                  <span
+                    class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded"
+                    [class.bg-yellow-100]="entry.paymentStatus === 'PENDING'"
+                    [class.text-yellow-800]="entry.paymentStatus === 'PENDING'"
+                    [class.bg-green-100]="entry.paymentStatus === 'APPROVED'"
+                    [class.text-green-800]="entry.paymentStatus === 'APPROVED'"
+                    [class.bg-red-100]="entry.paymentStatus === 'REJECTED'"
+                    [class.text-red-800]="entry.paymentStatus === 'REJECTED'"
+                  >
+                    {{
+                      entry.paymentStatus === 'PENDING'
+                        ? 'PEND.'
+                        : entry.paymentStatus === 'APPROVED'
+                          ? 'APROB.'
+                          : 'RECH.'
+                    }}
+                  </span>
+                }
+                @if (entry.isReversal) {
+                  <span
+                    class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-800"
+                    >REV.</span
+                  >
+                }
+                @if (entry.adminDirect) {
+                  <span
+                    class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800"
+                    >ADMIN</span
+                  >
+                }
+              }
+              @if (entry.nextVisitDate) {
+                <span style="color: #6d28d9"
+                  >→ próxima visita {{ entry.nextVisitDate | date: 'dd/MM/yyyy' }}</span
+                >
+              }
+            </div>
+            @if (entry.reason) {
+              <p class="mt-0.5" style="color: var(--ff-text-secondary)">{{ entry.reason }}</p>
+            }
+            @if (entry.notes) {
+              <p class="mt-0.5 italic" style="color: var(--ff-text-muted)">"{{ entry.notes }}"</p>
+            }
+            @if (entry.rejectionReason) {
+              <p class="mt-0.5 log-rejection-text">Rechazo: {{ entry.rejectionReason }}</p>
+            }
+            @if (entry.voidedAt) {
+              <p class="mt-0.5" style="color: #b91c1c; text-decoration: none">
+                Anulado el {{ entry.voidedAt | date: 'dd/MM/yyyy HH:mm' }}
+                @if (entry.voidedByName) {
+                  por {{ entry.voidedByName }}
+                }
+              </p>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</ng-template>

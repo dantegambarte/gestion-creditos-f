@@ -379,6 +379,10 @@ export class SheetComponent implements OnInit, OnDestroy {
     return this.format.currency(value);
   }
 
+  /**
+   * Mapea el detalle de la planilla al modelo del PDF, incluyendo el cliente y su
+   * total de cuotas vencidas para agrupar por cliente (#197).
+   */
   mapDetailToResult(detail: CollectionSheetDetail): GeneratedPlanillaResult {
     const entries: PlanillaEntry[] = detail.items.map((item) => ({
       clientName: item.customerName,
@@ -394,6 +398,8 @@ export class SheetComponent implements OnInit, OnDestroy {
       paymentStatus: this.mapInstallmentStatus(item.installmentStatus),
       collectionReference: item.collectionReference,
       additionalInstallmentsCount: item.additionalInstallmentsCount,
+      customerId: item.customerId,
+      customerOverdueInstallmentsCount: item.customerOverdueInstallmentsCount,
     }));
     return {
       collectorId: detail.collectorId,

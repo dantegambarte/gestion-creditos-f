@@ -2,9 +2,7 @@ import { CommonModule } from '@angular/common';
 import { FfBackTopFabComponent } from './../components/back-top-fab/ff-back-top-fab.component';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, Subscription } from 'rxjs';
-import { debounceTime } from 'rxjs/operators';
+import { Router } from '@angular/router';
 
 import { MessageService } from 'primeng/api';
 import { DedupMessageService } from '../../core/services/dedup-message.service';
@@ -27,6 +25,7 @@ import { UsersService } from '../../features/admin/users/users.service';
 import { CustomersService } from '../../features/seller/clients/customers.service';
 import { Customer } from '../../features/seller/models/customer.model';
 import { AppRoutes } from '../models/enums/routes.enum';
+import { ListUrlFilters, UrlFilterParams } from '../utils/list-url-filters.util';
 import { Client } from '../models/interface/client';
 import { ClientCreateDialogComponent } from './client-create-dialog/client-create-dialog.component';
 import { ClientEditDialogComponent } from './client-edit-dialog/client-edit-dialog.component';
@@ -92,7 +91,8 @@ export class ClientsComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthServiceBase);
   private readonly header = inject(HeaderService);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
+  /** Búsqueda y riesgo en la URL, para volver del detalle sin perderlos (#198). */
+  private readonly urlFilters = new ListUrlFilters();
 
   clients: Client[] = [];
   loading = false;
@@ -107,9 +107,6 @@ export class ClientsComponent implements OnInit, OnDestroy {
 
   selectedFilter: string | null = null;
   searchTerm = '';
-  /** Teclas de la búsqueda: la URL se sincroniza con debounce (#198). */
-  private readonly searchSubject = new Subject<void>();
-  private searchSub?: Subscription;
   showCreateModal = false;
   showEditModal = false;
   showViewModal = false;
@@ -171,42 +168,33 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.restoreFiltersFromUrl();
     this.loadCollectors();
     this.loadClients();
-    this.searchSub = this.searchSubject
-      .pipe(debounceTime(300))
-      .subscribe(() => this.onFiltersChange());
   }
 
   /**
    * Cambio en la búsqueda: el listado filtra en el acto (es local) y la URL se
-   * actualiza 300 ms después de la última tecla, no en cada una.
+   * actualiza después de la última tecla (debounce del helper), no en cada una.
    */
   onSearchChange(): void {
-    this.searchSubject.next();
+    this.urlFilters.writeDebounced(this.filterParams());
   }
 
-  /**
-   * Guarda búsqueda y filtro en la URL (#198) para que, al volver del detalle
-   * del cliente con "atrás", la lista quede como estaba. replaceUrl evita
-   * apilar una entrada de historial por cada letra.
-   */
+  /** Cambio del riesgo: guarda búsqueda y filtro en la URL en el acto. */
   onFiltersChange(): void {
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { q: this.searchTerm.trim() || null, risk: this.selectedFilter || null },
-      replaceUrl: true,
-    });
+    this.urlFilters.write(this.filterParams());
+  }
+
+  /** Filtros tal como se guardan en la URL. */
+  private filterParams(): UrlFilterParams {
+    return { q: this.searchTerm, risk: this.selectedFilter };
   }
 
   /** Restaura búsqueda y filtro desde la URL; ignora un riesgo desconocido. */
   private restoreFiltersFromUrl(): void {
-    const params = this.route.snapshot.queryParamMap;
-    this.searchTerm = params.get('q') ?? '';
-    const risk = params.get('risk');
-    this.selectedFilter = this.filterOptions.some((o) => o.value && o.value === risk) ? risk : null;
+    this.searchTerm = this.urlFilters.text('q');
+    this.selectedFilter = this.urlFilters.option('risk', this.filterOptions);
   }
 
   ngOnDestroy(): void {
-    this.searchSub?.unsubscribe();
     this.header.reset();
   }
 

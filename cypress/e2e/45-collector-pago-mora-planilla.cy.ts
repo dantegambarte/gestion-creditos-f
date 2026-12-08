@@ -122,7 +122,13 @@ function stubSheet(item: ReturnType<typeof rawItem>): void {
 function openPaymentDialog(): void {
   cy.visit(`/collector/route/${SHEET_ID}`);
   cy.wait('@sheet');
-  cy.contains('button:visible', 'Registrar cobro').first().click();
+  // El botón puede quedar debajo del pliegue dentro de la tarjeta del cliente (#197):
+  // se elige el que tiene layout (no el del árbol oculto) y se scrollea hasta él.
+  cy.get('button')
+    .filter((_, el) => el.offsetParent !== null && /Registrar cobro/.test(el.textContent ?? ''))
+    .first()
+    .scrollIntoView()
+    .click();
   cy.get('.p-dialog:visible').should('contain.text', 'Registrar Cobro');
 }
 

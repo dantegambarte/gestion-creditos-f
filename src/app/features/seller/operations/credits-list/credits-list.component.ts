@@ -1,10 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CurrencyArsPipe } from '../../../../core/pipes/currency-ars.pipe';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, Subscription } from 'rxjs';
-import { debounceTime } from 'rxjs/operators';
+import { Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
 import { InputTextModule } from 'primeng/inputtext';
@@ -22,6 +20,7 @@ import { Credit, CreditListFilters, CreditStatus, CreditType } from '../../model
 import { CreditsService } from '../credits.service';
 import { AppRoutes } from '../../../../shared/models/enums/routes.enum';
 import { FfBackTopFabComponent } from '../../../../shared/components/back-top-fab/ff-back-top-fab.component';
+import { ListUrlFilters, UrlFilterParams } from '../../../../shared/utils/list-url-filters.util';
 
 @Component({
   selector: 'app-credits-list',
@@ -43,11 +42,10 @@ import { FfBackTopFabComponent } from '../../../../shared/components/back-top-fa
   templateUrl: './credits-list.component.html',
   styleUrl: './credits-list.component.scss',
 })
-export class CreditsListComponent implements OnInit, OnDestroy {
+export class CreditsListComponent implements OnInit {
   private readonly creditsService = inject(CreditsService);
   private readonly auth = inject(AuthServiceBase);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   private readonly header = inject(HeaderService);
 
   credits: Credit[] = [];
@@ -59,7 +57,7 @@ export class CreditsListComponent implements OnInit, OnDestroy {
   selectedStatus: CreditStatus | null = null;
   selectedType: CreditType | null = null;
 
-  readonly statusOptions = [
+  readonly statusOptions: { label: string; value: CreditStatus | null }[] = [
     { label: 'Todos', value: null },
     { label: 'Pendiente de aprobación', value: 'PENDING_APPROVAL' },
     { label: 'Activo', value: 'ACTIVE' },
@@ -70,7 +68,7 @@ export class CreditsListComponent implements OnInit, OnDestroy {
     { label: 'Castigado', value: 'WRITTEN_OFF' },
   ];
 
-  readonly typeOptions = [
+  readonly typeOptions: { label: string; value: CreditType }[] = [
     { label: 'Venta', value: 'SALE' },
     { label: 'Préstamo', value: 'LOAN' },
   ];
@@ -83,67 +81,40 @@ export class CreditsListComponent implements OnInit, OnDestroy {
     ]);
   }
 
-  /** Teclas de la búsqueda: la URL se sincroniza con debounce (#200). */
-  private readonly searchSubject = new Subject<void>();
-  private searchSub?: Subscription;
+  /** Búsqueda y filtros en la URL, para volver del detalle sin perderlos (#200). */
+  private readonly urlFilters = new ListUrlFilters();
 
   ngOnInit(): void {
     this.header.set([{ label: 'Operaciones' }]);
     this.restoreFiltersFromUrl();
     this.load();
-    this.searchSub = this.searchSubject
-      .pipe(debounceTime(300))
-      .subscribe(() => this.syncFiltersToUrl());
-  }
-
-  ngOnDestroy(): void {
-    this.searchSub?.unsubscribe();
   }
 
   /** Cambio de estado o tipo: guarda los filtros en la URL y recarga del back. */
   applyFilters(): void {
-    this.syncFiltersToUrl();
+    this.urlFilters.write(this.filterParams());
     this.load();
   }
 
   /**
    * Cambio en la búsqueda: filtra en el acto (es local) y actualiza la URL
-   * 300 ms después de la última tecla, no en cada una.
+   * después de la última tecla (debounce del helper), no en cada una.
    */
   onSearchChange(): void {
     this.applyClientFilters();
-    this.searchSubject.next();
+    this.urlFilters.writeDebounced(this.filterParams());
   }
 
-  /**
-   * Guarda búsqueda y filtros en la URL (#200) para que, al volver del detalle
-   * del crédito con "atrás", el listado quede como estaba. replaceUrl evita
-   * apilar una entrada de historial por cada cambio.
-   */
-  private syncFiltersToUrl(): void {
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: {
-        q: this.searchTerm.trim() || null,
-        status: this.selectedStatus,
-        type: this.selectedType,
-      },
-      replaceUrl: true,
-    });
+  /** Filtros tal como se guardan en la URL. */
+  private filterParams(): UrlFilterParams {
+    return { q: this.searchTerm, status: this.selectedStatus, type: this.selectedType };
   }
 
   /** Restaura búsqueda y filtros desde la URL; ignora valores desconocidos. */
   private restoreFiltersFromUrl(): void {
-    const params = this.route.snapshot.queryParamMap;
-    const status = params.get('status');
-    const type = params.get('type');
-    this.searchTerm = params.get('q') ?? '';
-    this.selectedStatus = this.statusOptions.some((o) => o.value !== null && o.value === status)
-      ? (status as CreditStatus)
-      : null;
-    this.selectedType = this.typeOptions.some((o) => o.value === type)
-      ? (type as CreditType)
-      : null;
+    this.searchTerm = this.urlFilters.text('q');
+    this.selectedStatus = this.urlFilters.option('status', this.statusOptions);
+    this.selectedType = this.urlFilters.option('type', this.typeOptions);
   }
 
   private applyClientFilters(): void {

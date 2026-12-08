@@ -12,10 +12,13 @@ import { ErrorStateComponent } from '../../../shared/states/error-state/error-st
 import { LoadingStateComponent } from '../../../shared/states/loading-state/loading-state.component';
 import { CollectionsService } from '../../collector/collections.service';
 import {
-  additionalDebtText,
   COLLECTION_FILTER_LABELS,
   CollectionSheetDetail,
   CollectionSheetItem,
+  CustomerItemGroup,
+  customerDebtText,
+  groupItemsByCustomer,
+  INCLUSION_REASON_LABELS,
 } from '../../collector/models/collection.model';
 import { InstallmentStatus } from '../../seller/models/installment.model';
 import {
@@ -89,11 +92,39 @@ export class AdminCollectionDetailComponent implements OnInit {
   }
 
   /**
-   * Texto "Además adeuda N cuotas más" del crédito (mismo criterio y wording
-   * que la planilla del cobrador). null si no hay cuotas adicionales.
+   * Items de la planilla agrupados en una tarjeta por cliente (#197), en el orden
+   * de la primera aparición de cada cliente.
    */
-  additionalDebtLabel(item: CollectionSheetItem): string | null {
-    return additionalDebtText(item.additionalInstallmentsCount);
+  get customerGroups(): CustomerItemGroup<CollectionSheetItem>[] {
+    return this.sheet ? groupItemsByCustomer(this.sheet.items) : [];
+  }
+
+  /**
+   * Aviso de la tarjeta: "Tiene N cuotas vencidas" (oculto con N = 0) o el
+   * "adeuda N más" anterior si el back no manda el total del cliente.
+   * @param group Tarjeta del cliente
+   * @returns el texto del aviso, o null si no corresponde mostrarlo
+   */
+  customerNotice(group: CustomerItemGroup<CollectionSheetItem>): string | null {
+    const first = group.items[0];
+    return first ? customerDebtText(first) : null;
+  }
+
+  /**
+   * Teléfono y domicilio del cliente unidos con " · ", para mostrarlos una sola vez.
+   * @param item Cualquier item del cliente
+   */
+  customerContact(item: CollectionSheetItem): string {
+    return [item.customerPhone, item.customerAddress].filter(Boolean).join(' · ');
+  }
+
+  /**
+   * Etiqueta del motivo de inclusión de la fila de crédito (visita programada, vencida, etc.).
+   * @param item Fila de crédito
+   * @returns la etiqueta, o null si el back no manda motivo
+   */
+  reasonLabel(item: CollectionSheetItem): string | null {
+    return item.inclusionReason ? (INCLUSION_REASON_LABELS[item.inclusionReason] ?? null) : null;
   }
 
   /**
