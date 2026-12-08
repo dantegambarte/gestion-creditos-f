@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Subject, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
@@ -22,6 +22,7 @@ import { UserRoleEnum } from '../../../../core/models/types/user-role';
 import { AppRoutes } from '../../../../shared/models/enums/routes.enum';
 import { FfBackTopFabComponent } from '../../../../shared/components/back-top-fab/ff-back-top-fab.component';
 import { UsersService } from '../../../admin/users/users.service';
+import { ListUrlFilters } from '../../../../shared/utils/list-url-filters.util';
 
 @Component({
   selector: 'app-clients-list',
@@ -47,7 +48,8 @@ export class ClientsListComponent implements OnInit, OnDestroy {
   private readonly usersService = inject(UsersService);
   private readonly auth = inject(AuthServiceBase);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
+  /** Búsqueda y filtros en la URL, para volver del detalle sin perderlos (#198). */
+  private readonly urlFilters = new ListUrlFilters();
   private readonly header = inject(HeaderService);
 
   customers: Customer[] = [];
@@ -59,7 +61,7 @@ export class ClientsListComponent implements OnInit, OnDestroy {
   selectedCollectorId: string | null = null;
   collectorOptions: { label: string; value: string }[] = [];
 
-  readonly statusOptions = [
+  readonly statusOptions: { label: string; value: CustomerStatus }[] = [
     { label: 'Activo', value: 'ACTIVE' },
     { label: 'Inactivo', value: 'INACTIVE' },
   ];
@@ -119,20 +121,12 @@ export class ClientsListComponent implements OnInit, OnDestroy {
     this.loadCustomers();
   }
 
-  /**
-   * Guarda búsqueda y filtros en la URL (#198) para que, al volver del detalle
-   * del cliente con "atrás", la lista quede como estaba. replaceUrl evita
-   * apilar una entrada de historial por cada cambio.
-   */
+  /** Guarda búsqueda y filtros en la URL. La búsqueda ya llega con debounce. */
   private syncFiltersToUrl(): void {
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: {
-        q: this.searchTerm.trim() || null,
-        status: this.selectedStatus,
-        collector: this.selectedCollectorId,
-      },
-      replaceUrl: true,
+    this.urlFilters.write({
+      q: this.searchTerm,
+      status: this.selectedStatus,
+      collector: this.selectedCollectorId,
     });
   }
 
@@ -141,13 +135,9 @@ export class ClientsListComponent implements OnInit, OnDestroy {
    * cobrador si el usuario no puede filtrar por cobrador (URL armada a mano).
    */
   private restoreFiltersFromUrl(): void {
-    const params = this.route.snapshot.queryParamMap;
-    this.searchTerm = params.get('q') ?? '';
-    const status = params.get('status');
-    this.selectedStatus = this.statusOptions.some((o) => o.value === status)
-      ? (status as CustomerStatus)
-      : null;
-    this.selectedCollectorId = this.canFilterByCollector ? params.get('collector') : null;
+    this.searchTerm = this.urlFilters.text('q');
+    this.selectedStatus = this.urlFilters.option('status', this.statusOptions);
+    this.selectedCollectorId = this.canFilterByCollector ? this.urlFilters.raw('collector') : null;
   }
 
   /**
