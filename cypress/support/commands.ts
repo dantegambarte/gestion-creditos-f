@@ -245,6 +245,16 @@ const REAL_ROLE_HOME: Record<InternalRole, string> = {
 };
 
 /**
+ * Pathname de una ruta de destino, sin query ni hash: location('pathname')
+ * nunca los trae, así que un destino como `/admin/clients?q=ana` no coincidiría.
+ * @param path Ruta de destino, con o sin query.
+ * @returns Pathname normalizado.
+ */
+function pathnameOf(path: string): string {
+  return normalizePath(path.split(/[?#]/)[0]);
+}
+
+/**
  * Normaliza pathname removiendo slash final para comparaciones estables.
  * @param path Ruta a normalizar.
  * @returns Pathname normalizado sin slash final (excepto raíz).
@@ -589,7 +599,7 @@ Cypress.Commands.add(
     cy.wait('@authRefreshReal', { timeout: 15000 })
       .its('response.statusCode')
       .should('eq', 200);
-    cy.location('pathname', { timeout: 15000 }).should('eq', targetPath);
+    cy.location('pathname', { timeout: 15000 }).should('eq', pathnameOf(targetPath));
   },
 );
 
@@ -705,7 +715,7 @@ Cypress.Commands.add('loginPortalReal', (destination?: string) => {
   cy.wait('@portalRefreshReal', { timeout: 15000 })
     .its('response.statusCode')
     .should('eq', 200);
-  cy.location('pathname', { timeout: 15000 }).should('eq', targetPath);
+  cy.location('pathname', { timeout: 15000 }).should('eq', pathnameOf(targetPath));
 });
 
 /** Limpia estado de auth y navega a /login */
