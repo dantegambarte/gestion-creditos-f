@@ -230,3 +230,53 @@ describe('CreditDetailComponent — cancelación anticipada', () => {
     expect(c.showSettlementDialog).toBeTrue();
   });
 });
+
+describe('CreditDetailComponent — vista previa antes de aprobar (#219)', () => {
+  function create(role: string): CreditDetailComponent {
+    const creditsSpy = jasmine.createSpyObj('CreditsService', ['getById']);
+    creditsSpy.getById.and.returnValue(NEVER);
+    TestBed.configureTestingModule({
+      imports: [CreditDetailComponent],
+      providers: [
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({})) } },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
+        { provide: CreditsService, useValue: creditsSpy },
+        { provide: PaymentsService, useValue: {} },
+        {
+          provide: HeaderService,
+          useValue: jasmine.createSpyObj('HeaderService', ['set', 'reset']),
+        },
+        {
+          provide: AuthServiceBase,
+          useValue: {
+            hasRole: (r: string) => r === role,
+            hasAnyRole: (rs: string[]) => rs.includes(role),
+          },
+        },
+        { provide: CashStatusService, useValue: { resolve: () => of('OPEN') } },
+      ],
+    }).overrideComponent(CreditDetailComponent, { set: { template: '' } });
+    return TestBed.createComponent(CreditDetailComponent).componentInstance;
+  }
+
+  it('el admin la ve en un crédito pendiente de aprobación', () => {
+    const c = create('ADMIN');
+    c.credit = { status: 'PENDING_APPROVAL', installments: [] } as never;
+    expect(c.showApprovalPreview).toBeTrue();
+  });
+
+  it('el admin no la ve en un crédito ya aprobado (vuelve el cronograma real)', () => {
+    const c = create('ADMIN');
+    c.credit = { status: 'ACTIVE', installments: [] } as never;
+    expect(c.showApprovalPreview).toBeFalse();
+  });
+
+  it('los demás roles no la ven, aunque el crédito esté pendiente', () => {
+    for (const role of ['SELLER', 'SELLER_COLLECTOR', 'COLLECTOR']) {
+      TestBed.resetTestingModule();
+      const c = create(role);
+      c.credit = { status: 'PENDING_APPROVAL', installments: [] } as never;
+      expect(c.showApprovalPreview).withContext(role).toBeFalse();
+    }
+  });
+});

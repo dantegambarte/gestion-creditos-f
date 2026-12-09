@@ -722,4 +722,52 @@ describe('CreditsService', () => {
       });
     });
   });
+  describe('getApprovalPreview (#219)', () => {
+    it('pide la vista previa del crédito y la mapea', () => {
+      let result: unknown;
+      service.getApprovalPreview('credit-1').subscribe((r) => (result = r));
+
+      const req = httpMock.expectOne(`${BASE}/credits/credit-1/approval-preview`);
+      expect(req.request.method).toBe('GET');
+      req.flush({
+        ok: true,
+        message: '',
+        data: {
+          type: 'SALE',
+          payment_condition: 'FINANCED',
+          payment_frequency: 'WEEKLY',
+          total_amount: 100000,
+          down_payment: 20000,
+          financed_amount: 80000,
+          products: [{ title: 'Heladera', amount: 100000 }],
+          prepaid_installments: 1,
+          installments_count: 2,
+          installment_amount: 50000,
+          total_to_return: 100000,
+          schedule: [
+            { installment_number: 1, due_date: '2026-12-09', amount: 50000, prepaid: true },
+            { installment_number: 2, due_date: '2026-12-16', amount: 50000, prepaid: false },
+          ],
+        },
+      });
+
+      expect(result).toEqual({
+        type: 'SALE',
+        paymentCondition: 'FINANCED',
+        paymentFrequency: 'WEEKLY',
+        totalAmount: 100000,
+        downPayment: 20000,
+        financedAmount: 80000,
+        products: [{ title: 'Heladera', amount: 100000 }],
+        prepaidInstallments: 1,
+        installmentsCount: 2,
+        installmentAmount: 50000,
+        totalToReturn: 100000,
+        schedule: [
+          { installmentNumber: 1, dueDate: '2026-12-09', amount: 50000, prepaid: true },
+          { installmentNumber: 2, dueDate: '2026-12-16', amount: 50000, prepaid: false },
+        ],
+      });
+    });
+  });
 });
