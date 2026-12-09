@@ -489,3 +489,45 @@ export interface CartUnit {
   price: number;
   variantId: string;
 }
+
+/** Cuota del plan que generaría la aprobación (#219). */
+export interface ApprovalPreviewRow {
+  installmentNumber: number;
+  /** Vencimiento YYYY-MM-DD. */
+  dueDate: string;
+  amount: number;
+  /** Adelantada: se cobra al aprobar (venta de contado o cuotas adelantadas). */
+  prepaid: boolean;
+}
+
+/** Cómo quedaría un crédito pendiente si se aprueba ahora (GET /credits/:id/approval-preview). */
+export interface ApprovalPreview {
+  type: CreditType;
+  paymentCondition: PaymentCondition | null;
+  paymentFrequency: PaymentFrequency;
+  totalAmount: number;
+  downPayment: number;
+  financedAmount: number;
+  /** Productos de la venta, al precio con el que se cargó. Vacío en préstamos. */
+  products: { title: string; amount: number }[];
+  prepaidInstallments: number;
+  installmentsCount: number;
+  installmentAmount: number;
+  totalToReturn: number;
+  schedule: ApprovalPreviewRow[];
+}
+
+export interface ApprovalPreviewRaw {
+  type: CreditType;
+  payment_condition: PaymentCondition | null;
+  payment_frequency: PaymentFrequency;
+  total_amount: number;
+  down_payment: number;
+  financed_amount: number;
+  products: { title: string; amount: number }[];
+  prepaid_installments: number;
+  installments_count: number;
+  installment_amount: number;
+  total_to_return: number;
+  schedule: { installment_number: number; due_date: string; amount: number; prepaid: boolean }[];
+}

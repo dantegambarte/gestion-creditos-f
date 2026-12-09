@@ -537,15 +537,19 @@
 
     <!-- Right: installment schedule + payments -->
     <div class="flex flex-col flex-1 p-4">
-      <app-credit-schedule-panel
-        [credit]="credit"
-        [canActOnInstallments]="canActOnInstallments"
-        [canScheduleVisits]="canScheduleVisits"
-        [canPreloadPayments]="canPreloadPayments"
-        [owedAmount]="settlementTotalAmount"
-        (installmentPatched)="updateInstallmentInList($event)"
-        (reloadNeeded)="load()"
-      />
+      @if (showApprovalPreview) {
+        <app-approval-preview [creditId]="credit.id" />
+      } @else {
+        <app-credit-schedule-panel
+          [credit]="credit"
+          [canActOnInstallments]="canActOnInstallments"
+          [canScheduleVisits]="canScheduleVisits"
+          [canPreloadPayments]="canPreloadPayments"
+          [owedAmount]="settlementTotalAmount"
+          (installmentPatched)="updateInstallmentInList($event)"
+          (reloadNeeded)="load()"
+        />
+      }
     </div>
   </div>
 }

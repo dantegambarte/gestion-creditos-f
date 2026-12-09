@@ -1,0 +1,90 @@
+<div class="ff-panel flex flex-col gap-4 p-4" data-cy="approval-preview">
+  <div>
+    <h3 class="text-base font-semibold">Así quedaría el crédito</h3>
+    <p class="text-xs" style="color: var(--ff-text-muted)">
+      Resumen antes de aprobar, con las tasas vigentes.
+    </p>
+  </div>
+
+  @if (loading) {
+    <div class="flex flex-col gap-2" data-cy="approval-preview-loading">
+      <p-skeleton height="1.25rem" width="60%" />
+      <p-skeleton height="1.25rem" width="40%" />
+      <p-skeleton height="8rem" />
+    </div>
+  } @else if (error) {
+    <p class="text-sm" style="color: var(--ff-danger)" data-cy="approval-preview-error">
+      {{ error.message }}
+    </p>
+  } @else if (preview) {
+    <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+      <div data-cy="approval-preview-operation">
+        <dt class="text-xs" style="color: var(--ff-text-muted)">Operación</dt>
+        <dd class="font-semibold">{{ operationLabel }}</dd>
+      </div>
+      @if (preview.products.length > 0) {
+        <div data-cy="approval-preview-products">
+          <dt class="text-xs" style="color: var(--ff-text-muted)">Producto</dt>
+          @for (p of preview.products; track p.title) {
+            <dd class="font-semibold">{{ p.title }}</dd>
+          }
+        </div>
+      }
+      <div data-cy="approval-preview-amount">
+        <dt class="text-xs" style="color: var(--ff-text-muted)">Monto</dt>
+        <dd class="font-semibold ff-mono">{{ preview.totalAmount | currencyArs }}</dd>
+      </div>
+      @if (preview.downPayment > 0) {
+        <div data-cy="approval-preview-down-payment">
+          <dt class="text-xs" style="color: var(--ff-text-muted)">Enganche · financiado</dt>
+          <dd class="font-semibold ff-mono">
+            {{ preview.downPayment | currencyArs }} · {{ preview.financedAmount | currencyArs }}
+          </dd>
+        </div>
+      }
+      <div data-cy="approval-preview-installments">
+        <dt class="text-xs" style="color: var(--ff-text-muted)">Cuotas</dt>
+        <dd class="font-semibold">
+          @if (isCashSale) {
+            Un pago de {{ preview.totalToReturn | currencyArs }}, al aprobar
+          } @else {
+            {{ preview.installmentsCount }} cuotas {{ frequencyLabel }} de
+            <span class="ff-mono">{{ preview.installmentAmount | currencyArs }}</span>
+          }
+        </dd>
+      </div>
+      <div data-cy="approval-preview-total">
+        <dt class="text-xs" style="color: var(--ff-text-muted)">Total a pagar en cuotas</dt>
+        <dd class="font-semibold ff-mono">{{ preview.totalToReturn | currencyArs }}</dd>
+      </div>
+    </dl>
+
+    <table class="w-full text-sm" data-cy="approval-preview-schedule">
+      <thead>
+        <tr class="text-left text-xs" style="color: var(--ff-text-muted)">
+          <th class="py-1 pr-2 font-medium">Nº</th>
+          <th class="py-1 pr-2 font-medium">Vencimiento</th>
+          <th class="py-1 text-right font-medium">Monto</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of preview.schedule; track row.installmentNumber) {
+          <tr
+            class="border-t"
+            style="border-color: var(--ff-border)"
+            data-cy="approval-preview-row"
+          >
+            <td class="py-1.5 pr-2">{{ row.installmentNumber }}</td>
+            <td class="py-1.5 pr-2 ff-mono">
+              {{ row.dueDate | date: 'dd/MM/yyyy' }}
+              @if (row.prepaid) {
+                <p-tag value="Adelantada" severity="success" styleClass="ml-2 text-xs" />
+              }
+            </td>
+            <td class="py-1.5 text-right ff-mono">{{ row.amount | currencyArs }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>

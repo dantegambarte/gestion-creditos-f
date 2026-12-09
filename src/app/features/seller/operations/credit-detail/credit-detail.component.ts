@@ -28,6 +28,7 @@ import { Installment } from '../../models/installment.model';
 import { CreditsService } from '../credits.service';
 import { ApproveDialogComponent } from './approve-dialog/approve-dialog.component';
 import { WriteOffDialogComponent } from './write-off-dialog/write-off-dialog.component';
+import { ApprovalPreviewComponent } from './approval-preview/approval-preview.component';
 import { CreditSchedulePanelComponent } from './credit-schedule-panel/credit-schedule-panel.component';
 import { PlanChangeDialogComponent } from './plan-change-dialog/plan-change-dialog.component';
 import { RefinanceDialogComponent } from './refinance-dialog/refinance-dialog.component';
@@ -59,6 +60,7 @@ import { SettlementDialogComponent } from './settlement-dialog/settlement-dialog
     PlanChangeDialogComponent,
     WriteOffDialogComponent,
     SettlementDialogComponent,
+    ApprovalPreviewComponent,
     CreditSchedulePanelComponent,
     BackButtonComponent,
   ],
@@ -253,6 +255,14 @@ export class CreditDetailComponent implements OnInit, OnDestroy {
    */
   get isAdmin(): boolean {
     return this.auth.hasRole('ADMIN');
+  }
+
+  /**
+   * Antes de aprobar, el admin ve cómo quedaría el crédito en lugar del
+   * cronograma, que todavía está vacío (#219). Al aprobar vuelve el cronograma.
+   */
+  get showApprovalPreview(): boolean {
+    return this.isAdmin && this.credit?.status === 'PENDING_APPROVAL';
   }
 
   /**

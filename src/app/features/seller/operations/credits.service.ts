@@ -4,6 +4,8 @@ import { map } from 'rxjs/operators';
 import { ApiHttpService } from '../../../core/http/api-http.service';
 import { toDisbursementBody } from '../../../shared/utils/loan-disbursement.util';
 import {
+  ApprovalPreview,
+  ApprovalPreviewRaw,
   ApprovePayload,
   Credit,
   CreditCreatePayload,
@@ -43,6 +45,33 @@ import {
  * @param raw
  * @returns
  */
+/**
+ * Mapea la vista previa de la aprobación del backend al modelo del front.
+ * @param raw - respuesta de GET /credits/:id/approval-preview
+ * @returns vista previa en camelCase
+ */
+function toApprovalPreview(raw: ApprovalPreviewRaw): ApprovalPreview {
+  return {
+    type: raw.type,
+    paymentCondition: raw.payment_condition,
+    paymentFrequency: raw.payment_frequency,
+    totalAmount: raw.total_amount,
+    downPayment: raw.down_payment,
+    financedAmount: raw.financed_amount,
+    products: raw.products.map((p) => ({ title: p.title, amount: p.amount })),
+    prepaidInstallments: raw.prepaid_installments,
+    installmentsCount: raw.installments_count,
+    installmentAmount: raw.installment_amount,
+    totalToReturn: raw.total_to_return,
+    schedule: raw.schedule.map((r) => ({
+      installmentNumber: r.installment_number,
+      dueDate: r.due_date,
+      amount: r.amount,
+      prepaid: r.prepaid,
+    })),
+  };
+}
+
 function toCredit(raw: CreditRaw): Credit {
   return {
     id: raw.id,
@@ -512,6 +541,18 @@ export class CreditsService {
    * @param id - ID del crédito ACTIVE.
    * @returns Simulación con saldo recalculado y cuotas afectadas.
    */
+  /**
+   * Cómo quedaría un crédito pendiente si se aprueba ahora (solo ADMIN, #219).
+   * Sale del mismo cálculo que la aprobación en el backend.
+   * @param id - ID del crédito PENDING_APPROVAL.
+   * @returns Operación, productos, montos y cronograma.
+   */
+  getApprovalPreview(id: string): Observable<ApprovalPreview> {
+    return this.api
+      .get<ApprovalPreviewRaw>(`credits/${id}/approval-preview`)
+      .pipe(map(toApprovalPreview));
+  }
+
   simulatePlanChange(id: string): Observable<PlanChangeSimulation> {
     return this.api.get<PlanChangeSimulation>(`credits/${id}/plan-change/simulate`);
   }

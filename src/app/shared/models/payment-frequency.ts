@@ -24,6 +24,14 @@ export const FREQUENCY_UNIT_LABELS: Record<PaymentFrequency, string> = {
   MONTHLY: '/mes',
 };
 
+/** Adjetivo plural para hablar de las cuotas (ej. "12 cuotas semanales"). */
+export const FREQUENCY_INSTALLMENTS_LABELS: Record<PaymentFrequency, string> = {
+  DAILY: 'diarias',
+  WEEKLY: 'semanales',
+  BIWEEKLY: 'quincenales',
+  MONTHLY: 'mensuales',
+};
+
 /** Etiqueta corta para tablas/listados compactos. */
 export const FREQUENCY_SHORT_LABELS: Record<PaymentFrequency, string> = {
   DAILY: 'Diar.',
