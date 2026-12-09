@@ -1,6 +1,6 @@
-// Segmented control: unselected options stay neutral; only the selected one is filled.
-// The global primary .p-button rule in styles.scss uses a long :not() chain with !important;
-// the :not(#_) pair raises specificity above it without touching the global rule.
+// Control segmentado: las opciones no elegidas quedan neutras; solo la elegida se rellena.
+// La regla global .p-button primaria de styles.scss usa una cadena larga de :not() con !important;
+// el par :not(#_) sube la especificidad por encima sin tocar la regla global.
 :host ::ng-deep .ff-disbursement-method.p-selectbutton {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -45,7 +45,7 @@
     }
   }
 
-  // Mobile: icon above the label so "Transferencia" fits in a third of the width.
+  // Mobile: ícono arriba del texto para que "Transferencia" entre en un tercio del ancho.
   @media (max-width: 639px) {
     gap: 0.375rem;
 

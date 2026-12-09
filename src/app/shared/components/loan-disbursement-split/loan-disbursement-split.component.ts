@@ -98,10 +98,10 @@ export class LoanDisbursementSplitComponent implements OnChanges {
     if (!changes['total'] || changes['total'].firstChange || !this.group) return;
     if (!this.isMixed) return;
     if (!this.hasTotal) return;
-    // Nothing typed yet: the amounts stay empty until the seller splits them.
+    // Todavía no cargó nada: los montos quedan vacíos hasta que el vendedor los reparta.
     if (!this.splitEdited) return;
-    // The total updates on every keystroke (7, 70, 700...): never trim the cash
-    // against a partial total, only recompute the transfer.
+    // El total cambia con cada tecla (7, 70, 700...): nunca recortar el efectivo
+    // contra un total a medio escribir, solo recalcular la transferencia.
     const cash = this.group.controls.cash.value ?? 0;
     this.setAmounts(cash, remainderOf(this.total, cash));
   }
@@ -111,7 +111,7 @@ export class LoanDisbursementSplitComponent implements OnChanges {
     this.wiring.unsubscribe();
     this.wiring = new Subscription();
     const { method, cash, transfer } = group.controls;
-    // A group that already arrives mixed with amounts (approval) keeps its split.
+    // Un grupo que ya llega mixto con montos (aprobación) conserva su reparto.
     this.splitEdited = method.value === 'MIXED' && cash.value !== null;
 
     this.wiring.add(
@@ -139,7 +139,6 @@ export class LoanDisbursementSplitComponent implements OnChanges {
     );
   }
 
-  /** El método elegido es mixto: se muestran los dos montos. */
   /** Hay monto total cargado: sin él no se puede repartir y los montos quedan de solo lectura. */
   get hasTotal(): boolean {
     return this.total > 0;
@@ -165,6 +164,7 @@ export class LoanDisbursementSplitComponent implements OnChanges {
     return !((cash.value ?? 0) > 0) || !((transfer.value ?? 0) > 0);
   }
 
+  /** El método elegido es mixto: se muestran los dos montos. */
   get isMixed(): boolean {
     return this.group.controls.method.value === 'MIXED';
   }
