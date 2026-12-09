@@ -121,6 +121,17 @@ describe('AdminPaymentsComponent — filtros por cliente y administrador (#217)'
       expect(component.filteredPayments.map((p) => p.id)).toEqual(['p2']);
     });
 
+    it('busca por DNI escrito con puntos', () => {
+      component.filterCustomer = '30.111.222';
+      expect(component.filteredPayments.map((p) => p.id)).toEqual(['p1', 'p3']);
+    });
+
+    it('al cambiar el buscador o el estado la tabla vuelve a la primera página', () => {
+      component.tableFirst = 30;
+      component.onListFilterChange();
+      expect(component.tableFirst).toBe(0);
+    });
+
     it('se combina con el filtro de estado', () => {
       component.filterCustomer = 'pérez';
       component.filterStatus = 'PENDING';
