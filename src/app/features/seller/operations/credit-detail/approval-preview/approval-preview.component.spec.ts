@@ -114,6 +114,8 @@ describe('ApprovalPreviewComponent (#219)', () => {
     expect(text('operation')).toContain('Venta de contado');
     expect(text('installments')).toContain('Un pago de');
     expect(text('installments')).not.toContain('cuotas');
+    expect(text('total')).toContain('100.000');
+    expect(text('total')).not.toContain('cuotas');
   });
 
   it('mientras carga muestra el esqueleto', () => {
