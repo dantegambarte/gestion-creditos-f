@@ -106,6 +106,15 @@ export class UsersService {
   }
 
   /**
+   * Lista quienes pueden figurar como cobrador de un cobro: los que cobran
+   * (COLLECTOR + SELLER_COLLECTOR) más los admins, que quedan como cobrador
+   * en sus cobros directos. Solo activos.
+   */
+  listCollectorsAndAdmins(): Observable<User[]> {
+    return this.list({ roles: 'COLLECTOR,SELLER_COLLECTOR,ADMIN', status: 'ACTIVE' });
+  }
+
+  /**
    * Obtiene un usuario por su ID.
    * @param id
    * @returns

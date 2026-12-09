@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 
 import { HeaderService } from '../../../core/services/header.service';
 import { PaymentsService } from '../../collector/payments.service';
+import { User } from '../users/user.model';
 import { UsersService } from '../users/users.service';
 import { AdminPaymentsComponent } from './admin-payments.component';
 
@@ -59,7 +60,7 @@ describe('AdminPaymentsComponent — filtros por cliente y administrador (#217)'
       of([
         { id: 'u-col', fullName: 'Ana Cobradora', role: 'COLLECTOR' },
         { id: 'u-adm', fullName: 'Beto Admin', role: 'ADMIN' },
-      ] as never),
+      ] as User[]),
     );
     payments = jasmine.createSpyObj('PaymentsService', ['list']);
     payments.list.and.returnValue(of([]));
