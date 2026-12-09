@@ -203,4 +203,54 @@ describe('LoanDisbursementSplitComponent (#215)', () => {
     group.controls.cash.setValue(100000);
     expect(group.controls.transfer.value).toBeNull();
   });
+  describe('volver a mixto recupera el reparto', () => {
+    const declaredMixed = () =>
+      createLoanDisbursementGroup({
+        method: 'MIXED',
+        cash: 100000,
+        transfer: 300000,
+        reference: null,
+      });
+
+    it('si el admin toca efectivo y vuelve a mixto, quedan los montos del vendedor', async () => {
+      await render(400000, declaredMixed());
+
+      group.controls.method.setValue('CASH');
+      group.controls.method.setValue('MIXED');
+
+      expect(group.controls.cash.value).toBe(100000);
+      expect(group.controls.transfer.value).toBe(300000);
+    });
+
+    it('pasando por efectivo y transferencia también los recupera', async () => {
+      await render(400000, declaredMixed());
+
+      group.controls.method.setValue('CASH');
+      group.controls.method.setValue('TRANSFER');
+      group.controls.method.setValue('MIXED');
+
+      expect(group.controls.cash.value).toBe(100000);
+      expect(group.controls.transfer.value).toBe(300000);
+    });
+
+    it('el reparto recuperado sigue autocompletando', async () => {
+      await render(400000, declaredMixed());
+      group.controls.method.setValue('CASH');
+      group.controls.method.setValue('MIXED');
+
+      group.controls.cash.setValue(150000);
+      expect(group.controls.transfer.value).toBe(250000);
+    });
+
+    it('si el total cambió mientras no era mixto, arranca vacío', async () => {
+      await render(400000, declaredMixed());
+      group.controls.method.setValue('CASH');
+      setTotal(500000);
+
+      group.controls.method.setValue('MIXED');
+
+      expect(group.controls.cash.value).toBeNull();
+      expect(group.controls.transfer.value).toBeNull();
+    });
+  });
 });
