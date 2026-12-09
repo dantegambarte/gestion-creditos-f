@@ -75,6 +75,8 @@ export class AdminPaymentsComponent implements OnInit {
   filterCollectorId: string | null = null;
   /** Nombre o DNI del cliente: se filtra sobre la lista ya cargada, como el estado. */
   filterCustomer = '';
+  /** Primera fila visible de la tabla paginada; vuelve a 0 al cambiar un filtro local. */
+  tableFirst = 0;
   // Rango de fechas: se aplica en el BACKEND (sobre approved_at) al recargar, no
   // client-side, para no traer todo el historial de cobros.
   filterDateFrom: Date | null = null;
@@ -110,13 +112,23 @@ export class AdminPaymentsComponent implements OnInit {
    */
   get filteredPayments(): Payment[] {
     const customer = this.normalizeText(this.filterCustomer);
+    // El DNI se compara solo por dígitos: "30.111.222" encuentra "30111222".
+    const dniDigits = this.onlyDigits(this.filterCustomer);
     return this.payments.filter(
       (p) =>
         (!this.filterStatus || p.status === this.filterStatus) &&
         (!customer ||
           this.normalizeText(p.customerName).includes(customer) ||
-          (p.customerDni ?? '').includes(customer)),
+          (!!dniDigits && this.onlyDigits(p.customerDni).includes(dniDigits))),
     );
+  }
+
+  /**
+   * Vuelve la tabla a la primera página al cambiar el buscador o el estado; si
+   * no, desde una página avanzada un resultado corto deja la tabla vacía.
+   */
+  onListFilterChange(): void {
+    this.tableFirst = 0;
   }
 
   /**
@@ -284,6 +296,14 @@ export class AdminPaymentsComponent implements OnInit {
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .trim();
+  }
+
+  /**
+   * Deja solo los dígitos de un texto.
+   * @param value texto a limpiar
+   */
+  private onlyDigits(value: string | null | undefined): string {
+    return (value ?? '').replace(/\D/g, '');
   }
 
   private load(): void {
