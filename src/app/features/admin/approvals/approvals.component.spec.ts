@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
+import { CreditDetail } from '../../seller/models/credit.model';
 import { MessageService } from 'primeng/api';
 import { ApprovalsComponent } from './approvals.component';
 import { CashRegisterService } from '../cash-register/cash-register.service';
@@ -264,6 +265,84 @@ describe('ApprovalsComponent', () => {
     expect(component.insufficientCashMessage).toBeNull();
   });
 
+  describe('préstamo en efectivo, transferencia o mixto (#215)', () => {
+    const LOAN_DETAIL = {
+      ...MOCK_CREDITS[1],
+      disbursementMethod: 'MIXED',
+      disbursementCash: 5000,
+      disbursementTransfer: 10000,
+      disbursementTransferReference: 'OP-1',
+    };
+
+    beforeEach(() => {
+      creditsSvc.getById.and.returnValue(of(LOAN_DETAIL as any));
+      component.onApprove(MOCK_CREDITS[1]);
+    });
+
+    it('el diálogo arranca con lo que declaró el vendedor', () => {
+      expect(component.disbursementGroup?.getRawValue()).toEqual({
+        method: 'MIXED',
+        cash: 5000,
+        transfer: 10000,
+        reference: 'OP-1',
+      });
+    });
+
+    it('aprueba con el desglose del diálogo', () => {
+      component.confirmApprove();
+
+      expect(creditsSvc.approve).toHaveBeenCalledWith('CR002', {
+        disbursement: { method: 'MIXED', cash: 5000, transfer: 10000, reference: 'OP-1' },
+      });
+    });
+
+    it('si el admin lo cambia, manda el cambio', () => {
+      component.disbursementGroup!.controls.method.setValue('TRANSFER');
+      component.confirmApprove();
+
+      expect(creditsSvc.approve).toHaveBeenCalledWith(
+        'CR002',
+        jasmine.objectContaining({
+          disbursement: jasmine.objectContaining({ method: 'TRANSFER' }),
+        }),
+      );
+    });
+
+    it('no deja confirmar si el mixto no suma el monto', () => {
+      expect(component.isDisbursementValid).toBeTrue();
+      component.disbursementGroup!.controls.cash.setValue(1000, { emitEvent: false });
+
+      expect(component.isDisbursementValid).toBeFalse();
+      component.confirmApprove();
+      expect(creditsSvc.approve).not.toHaveBeenCalled();
+    });
+
+    it('INSUFFICIENT_TRANSFER: no cierra el diálogo y ofrece traer fondos', () => {
+      creditsSvc.approve.and.returnValue(
+        throwError(() => ({
+          status: 409,
+          code: 'INSUFFICIENT_TRANSFER',
+          message:
+            'La transferencia del préstamo supera la transferencia disponible en caja ($0.00).',
+        })),
+      );
+
+      component.confirmApprove();
+
+      expect(component.showApproveDialog).toBeTrue();
+      expect(component.insufficientCashMessage).toContain('transferencia disponible');
+    });
+
+    it('una venta no lleva desglose de entrega', () => {
+      creditsSvc.getById.and.returnValue(of(MOCK_CREDITS[0] as any));
+      component.onApprove(MOCK_CREDITS[0]);
+
+      expect(component.disbursementGroup).toBeNull();
+      component.confirmApprove();
+      expect(creditsSvc.approve).toHaveBeenCalledWith('CR001', {});
+    });
+  });
+
   it('confirmReject bloquea un motivo de solo espacios', () => {
     component.rejectingRow = MOCK_CREDITS[1];
     component.rejectReason = '     ';
@@ -307,5 +386,49 @@ describe('ApprovalsComponent', () => {
     expect(f.componentInstance.loadError).toBeFalse();
     expect(f.componentInstance.approvals.length).toBe(2);
     expect(el.querySelector('[data-cy="admin-approvals-error"]')).toBeNull();
+  });
+  describe('préstamo: mientras el detalle no llega o si falla (#215)', () => {
+    const LOAN_DETAIL = {
+      ...MOCK_CREDITS[1],
+      disbursementMethod: 'TRANSFER',
+      disbursementCash: 0,
+      disbursementTransfer: 15000,
+      disbursementTransferReference: null,
+    } as unknown as CreditDetail;
+
+    it('no deja confirmar hasta tener lo que declaró el vendedor', () => {
+      const detail$ = new Subject<CreditDetail>();
+      creditsSvc.getById.and.returnValue(detail$);
+      component.onApprove(MOCK_CREDITS[1]);
+
+      expect(component.isDisbursementValid).toBeFalse();
+      component.confirmApprove();
+      expect(creditsSvc.approve).not.toHaveBeenCalled();
+
+      detail$.next(LOAN_DETAIL);
+      expect(component.isDisbursementValid).toBeTrue();
+      expect(component.disbursementGroup?.controls.method.value).toBe('TRANSFER');
+    });
+
+    it('el grupo es uno solo desde que llega el detalle (no se reemplaza)', () => {
+      const detail$ = new Subject<CreditDetail>();
+      creditsSvc.getById.and.returnValue(detail$);
+      component.onApprove(MOCK_CREDITS[1]);
+      detail$.next(LOAN_DETAIL);
+      const group = component.disbursementGroup;
+
+      detail$.next(LOAN_DETAIL);
+      expect(component.disbursementGroup).toBe(group);
+    });
+
+    it('si el detalle falla, aprueba sin desglose y el back conserva lo declarado', () => {
+      creditsSvc.getById.and.returnValue(throwError(() => ({ status: 500 })));
+      component.onApprove(MOCK_CREDITS[1]);
+
+      expect(component.disbursementGroup).toBeNull();
+      expect(component.disbursementUnavailable).toBeTrue();
+      component.confirmApprove();
+      expect(creditsSvc.approve).toHaveBeenCalledWith('CR002', {});
+    });
   });
 });

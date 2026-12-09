@@ -32,6 +32,8 @@ import {
   findProductRate,
   rateToPercent,
 } from '../../utils/financial-calculator.util';
+import { isLoanDisbursementValid } from '../../utils/loan-disbursement.util';
+import { createLoanDisbursementGroup } from '../../components/loan-disbursement-split/loan-disbursement-split.component';
 import {
   CatalogProduct,
   CatalogVariant,
@@ -91,6 +93,8 @@ export class OperationFormService {
     cashSaleTransfer: this.fb.control<number | null>(null, [Validators.min(0)]),
     cashSaleTransferReference: this.fb.control<string | null>(null),
     totalAmount: this.fb.control<number | null>(null),
+    // Cómo se entrega el préstamo (#215): efectivo por defecto.
+    loanDisbursement: createLoanDisbursementGroup(),
     initialPaymentType: this.fb.control<'NONE' | 'DOWN_PAYMENT' | 'ADVANCED_INSTALLMENTS'>('NONE'),
     downPayment: this.fb.control<number | null>(null, [Validators.min(0)]),
     downPaymentMethod: this.fb.control<'CASH' | 'TRANSFER' | 'MIXED' | null>(null),
@@ -448,7 +452,9 @@ export class OperationFormService {
     if (step === 0) return this.isClientStepValid();
     if (step === 1) {
       const type = this.operationForm.controls.operationType.value;
-      if (type === 'LOAN') return this.operationForm.controls.totalAmount.valid;
+      if (type === 'LOAN') {
+        return this.operationForm.controls.totalAmount.valid && this.isLoanDisbursementValid();
+      }
       if (type === 'SALE') return this.cartLines().length > 0;
       return false;
     }
@@ -572,6 +578,16 @@ export class OperationFormService {
     return Math.round(this.valorCuota * count * 100) / 100;
   }
 
+  /**
+   * Valida cómo se entrega el préstamo (#215): en mixto, los montos suman el capital.
+   */
+  isLoanDisbursementValid(): boolean {
+    return isLoanDisbursementValid(
+      this.operationForm.controls.loanDisbursement.getRawValue(),
+      this.prestamoTotal,
+    );
+  }
+
   /** Valida que el desglose mixto coincida con el total esperado. */
   isSplitMatchingTotal(cash: number | null, transfer: number | null, total: number): boolean {
     if ((cash ?? 0) <= 0 || (transfer ?? 0) <= 0) return false;
@@ -647,177 +663,177 @@ export class OperationFormService {
     this.operationForm.controls.operationType.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((type) => {
-      this.resetSimulationResult();
-      // La condición de pago solo aplica a ventas; al cambiar de tipo se vuelve
-      // a FINANCED y se restauran las validaciones de frecuencia.
-      if (this.operationForm.controls.paymentCondition.value === 'CASH') {
-        this.operationForm.controls.paymentCondition.setValue('FINANCED', {
-          emitEvent: false,
-        });
-        this.operationForm.controls.cashSaleMethod.setValue('CASH', {
-          emitEvent: false,
-        });
-        this.operationForm.controls.cashSaleCash.setValue(null, {
-          emitEvent: false,
-        });
-        this.operationForm.controls.cashSaleTransfer.setValue(null, {
-          emitEvent: false,
-        });
-        this.operationForm.controls.cashSaleTransferReference.setValue(null, {
-          emitEvent: false,
-        });
-        this.operationForm.controls.paymentFrequency.setValidators([Validators.required]);
-      }
-      const totalAmountControl = this.operationForm.controls.totalAmount;
-      const installmentsControl = this.operationForm.controls.installmentsCount;
-      if (type) this.setOperationType(type);
+        this.resetSimulationResult();
+        // La condición de pago solo aplica a ventas; al cambiar de tipo se vuelve
+        // a FINANCED y se restauran las validaciones de frecuencia.
+        if (this.operationForm.controls.paymentCondition.value === 'CASH') {
+          this.operationForm.controls.paymentCondition.setValue('FINANCED', {
+            emitEvent: false,
+          });
+          this.operationForm.controls.cashSaleMethod.setValue('CASH', {
+            emitEvent: false,
+          });
+          this.operationForm.controls.cashSaleCash.setValue(null, {
+            emitEvent: false,
+          });
+          this.operationForm.controls.cashSaleTransfer.setValue(null, {
+            emitEvent: false,
+          });
+          this.operationForm.controls.cashSaleTransferReference.setValue(null, {
+            emitEvent: false,
+          });
+          this.operationForm.controls.paymentFrequency.setValidators([Validators.required]);
+        }
+        const totalAmountControl = this.operationForm.controls.totalAmount;
+        const installmentsControl = this.operationForm.controls.installmentsCount;
+        if (type) this.setOperationType(type);
 
-      if (type === 'LOAN') {
-        totalAmountControl.setValidators([Validators.required, Validators.min(1)]);
-        installmentsControl.setValidators([Validators.required]);
-        this.clearCart();
-        this.operationForm.controls.initialPaymentType.setValue('NONE');
-        this.operationForm.controls.downPayment.setValue(null);
-        this.operationForm.controls.downPaymentMethod.setValue(null);
-        this.operationForm.controls.downPaymentCash.setValue(null);
-        this.operationForm.controls.downPaymentTransfer.setValue(null);
-        this.operationForm.controls.downPaymentTransferReference.setValue(null);
-        this.operationForm.controls.advancedInstallmentsCount.setValue(null);
-        this.operationForm.controls.advancedInstallmentsMethod.setValue(null);
-        this.operationForm.controls.advancedInstallmentsCash.setValue(null);
-        this.operationForm.controls.advancedInstallmentsTransfer.setValue(null);
-        this.operationForm.controls.advancedInstallmentsTransferReference.setValue(null);
-      } else {
-        totalAmountControl.clearValidators();
-        totalAmountControl.setValue(null);
-        installmentsControl.clearValidators();
-        installmentsControl.setValue(null, { emitEvent: false });
-      }
-      this.operationForm.controls.paymentFrequency.setValue(null);
-      this.operationForm.controls.installmentsCount.setValue(null);
-      this.operationForm.controls.firstPaymentDateMode.setValue('APPROVAL_DATE', {
-        emitEvent: false,
+        if (type === 'LOAN') {
+          totalAmountControl.setValidators([Validators.required, Validators.min(1)]);
+          installmentsControl.setValidators([Validators.required]);
+          this.clearCart();
+          this.operationForm.controls.initialPaymentType.setValue('NONE');
+          this.operationForm.controls.downPayment.setValue(null);
+          this.operationForm.controls.downPaymentMethod.setValue(null);
+          this.operationForm.controls.downPaymentCash.setValue(null);
+          this.operationForm.controls.downPaymentTransfer.setValue(null);
+          this.operationForm.controls.downPaymentTransferReference.setValue(null);
+          this.operationForm.controls.advancedInstallmentsCount.setValue(null);
+          this.operationForm.controls.advancedInstallmentsMethod.setValue(null);
+          this.operationForm.controls.advancedInstallmentsCash.setValue(null);
+          this.operationForm.controls.advancedInstallmentsTransfer.setValue(null);
+          this.operationForm.controls.advancedInstallmentsTransferReference.setValue(null);
+        } else {
+          totalAmountControl.clearValidators();
+          totalAmountControl.setValue(null);
+          installmentsControl.clearValidators();
+          installmentsControl.setValue(null, { emitEvent: false });
+        }
+        this.operationForm.controls.paymentFrequency.setValue(null);
+        this.operationForm.controls.installmentsCount.setValue(null);
+        this.operationForm.controls.firstPaymentDateMode.setValue('APPROVAL_DATE', {
+          emitEvent: false,
+        });
+        this.operationForm.controls.firstPaymentDate.setValue(null, {
+          emitEvent: false,
+        });
+        totalAmountControl.updateValueAndValidity({ emitEvent: false });
+        installmentsControl.updateValueAndValidity({ emitEvent: false });
+        this.loadTypeDataOnDemand(type);
+        this.ensureValidFrequencySelection();
+        this.ensureValidInstallmentsSelection();
+        this.calculateDynamicRate();
       });
-      this.operationForm.controls.firstPaymentDate.setValue(null, {
-        emitEvent: false,
-      });
-      totalAmountControl.updateValueAndValidity({ emitEvent: false });
-      installmentsControl.updateValueAndValidity({ emitEvent: false });
-      this.loadTypeDataOnDemand(type);
-      this.ensureValidFrequencySelection();
-      this.ensureValidInstallmentsSelection();
-      this.calculateDynamicRate();
-    });
 
     this.operationForm.controls.paymentFrequency.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-      this.resetSimulationResult();
-      this.operationForm.controls.installmentsCount.setValue(null, {
-        emitEvent: false,
+        this.resetSimulationResult();
+        this.operationForm.controls.installmentsCount.setValue(null, {
+          emitEvent: false,
+        });
+        this.ensureValidSaleLineInstallments();
+        this.ensureValidInstallmentsSelection();
+        this.refreshInstallmentsUX();
+        this.calculateDynamicRate();
+        this.syncFirstPaymentDateWithMode();
       });
-      this.ensureValidSaleLineInstallments();
-      this.ensureValidInstallmentsSelection();
-      this.refreshInstallmentsUX();
-      this.calculateDynamicRate();
-      this.syncFirstPaymentDateWithMode();
-    });
 
     this.operationForm.controls.firstPaymentDateMode.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-      this.resetSimulationResult();
-      this.syncFirstPaymentDateWithMode();
-    });
+        this.resetSimulationResult();
+        this.syncFirstPaymentDateWithMode();
+      });
 
     this.operationForm.controls.totalAmount.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-      this.resetSimulationResult();
-      this.calculateDynamicRate();
+        this.resetSimulationResult();
+        this.calculateDynamicRate();
 
-      this.ensureValidFrequencySelection();
-      this.ensureValidInstallmentsSelection();
-    });
+        this.ensureValidFrequencySelection();
+        this.ensureValidInstallmentsSelection();
+      });
 
     this.operationForm.controls.installmentsCount.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((count) => {
-      this.resetSimulationResult();
-      this.calculateDynamicRate();
-      // Si el plan baja a < 2 cuotas, "Cuotas adelantadas" deja de tener
-      // sentido. Resetear a NONE evita que quede un valor invalido en el
-      // form y nos permite ocultar la opcion en el template (eliminando
-      // el warning de Angular sobre [disabled] en reactive forms).
-      const n = Number(count ?? 0);
-      if (
-        n < 2 &&
-        this.operationForm.controls.initialPaymentType.value === 'ADVANCED_INSTALLMENTS'
-      ) {
-        this.operationForm.controls.initialPaymentType.setValue('NONE');
-      }
-    });
+        this.resetSimulationResult();
+        this.calculateDynamicRate();
+        // Si el plan baja a < 2 cuotas, "Cuotas adelantadas" deja de tener
+        // sentido. Resetear a NONE evita que quede un valor invalido en el
+        // form y nos permite ocultar la opcion en el template (eliminando
+        // el warning de Angular sobre [disabled] en reactive forms).
+        const n = Number(count ?? 0);
+        if (
+          n < 2 &&
+          this.operationForm.controls.initialPaymentType.value === 'ADVANCED_INSTALLMENTS'
+        ) {
+          this.operationForm.controls.initialPaymentType.setValue('NONE');
+        }
+      });
 
     this.operationForm.controls.downPaymentMethod.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((method) => {
-      if (method !== 'MIXED') {
-        this.operationForm.controls.downPaymentCash.setValue(null);
-        this.operationForm.controls.downPaymentTransfer.setValue(null);
-      }
-      if (method !== 'TRANSFER' && method !== 'MIXED') {
-        this.operationForm.controls.downPaymentTransferReference.setValue(null);
-      }
-    });
+        if (method !== 'MIXED') {
+          this.operationForm.controls.downPaymentCash.setValue(null);
+          this.operationForm.controls.downPaymentTransfer.setValue(null);
+        }
+        if (method !== 'TRANSFER' && method !== 'MIXED') {
+          this.operationForm.controls.downPaymentTransferReference.setValue(null);
+        }
+      });
 
     this.operationForm.controls.advancedInstallmentsMethod.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((method) => {
-      if (method !== 'MIXED') {
-        this.operationForm.controls.advancedInstallmentsCash.setValue(null);
-        this.operationForm.controls.advancedInstallmentsTransfer.setValue(null);
-      }
-      if (method !== 'TRANSFER' && method !== 'MIXED') {
-        this.operationForm.controls.advancedInstallmentsTransferReference.setValue(null);
-      }
-    });
+        if (method !== 'MIXED') {
+          this.operationForm.controls.advancedInstallmentsCash.setValue(null);
+          this.operationForm.controls.advancedInstallmentsTransfer.setValue(null);
+        }
+        if (method !== 'TRANSFER' && method !== 'MIXED') {
+          this.operationForm.controls.advancedInstallmentsTransferReference.setValue(null);
+        }
+      });
 
     this.operationForm.controls.firstPaymentDate.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-      this.resetSimulationResult();
-    });
+        this.resetSimulationResult();
+      });
 
     this.operationForm.controls.downPayment.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-      this.resetSimulationResult();
-    });
+        this.resetSimulationResult();
+      });
 
     this.operationForm.controls.initialPaymentType.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-      this.resetSimulationResult();
-    });
+        this.resetSimulationResult();
+      });
 
     this.operationForm.controls.advancedInstallmentsCount.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((count) => {
-      this.resetSimulationResult();
-      const maxAllowed = Math.max(this.getSaleMaxInstallments() - 1, 0);
-      if (count == null) return;
-      if (maxAllowed <= 0) {
-        this.operationForm.controls.advancedInstallmentsCount.setValue(null, {
-          emitEvent: false,
-        });
-        return;
-      }
-      if (count > maxAllowed) {
-        this.operationForm.controls.advancedInstallmentsCount.setValue(maxAllowed, {
-          emitEvent: false,
-        });
-      }
-    });
+        this.resetSimulationResult();
+        const maxAllowed = Math.max(this.getSaleMaxInstallments() - 1, 0);
+        if (count == null) return;
+        if (maxAllowed <= 0) {
+          this.operationForm.controls.advancedInstallmentsCount.setValue(null, {
+            emitEvent: false,
+          });
+          return;
+        }
+        if (count > maxAllowed) {
+          this.operationForm.controls.advancedInstallmentsCount.setValue(maxAllowed, {
+            emitEvent: false,
+          });
+        }
+      });
   }
 
   // ── HTTP loaders ──────────────────────────────────────────────────────────
@@ -1844,6 +1860,7 @@ export class OperationFormService {
             type,
             totalAmount: this.prestamoTotal,
             downPayment: 0,
+            disbursement: this.operationForm.controls.loanDisbursement.getRawValue(),
             installmentsCount,
             interestRate: this.interestRate,
             firstPaymentDate: firstPaymentDateApi,

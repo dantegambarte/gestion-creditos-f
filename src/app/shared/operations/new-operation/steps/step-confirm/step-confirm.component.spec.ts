@@ -128,4 +128,33 @@ describe('StepConfirmComponent', () => {
       ]);
     });
   });
+  describe('cómo se entrega el préstamo (#215)', () => {
+    const loanForm = (disbursement: Record<string, unknown>) => {
+      const fb = TestBed.inject(FormBuilder);
+      component.form = fb.group({
+        operationType: ['LOAN'],
+        totalAmount: [400000],
+        loanDisbursement: fb.group(disbursement),
+      });
+    };
+
+    it('mixto muestra una línea por medio con su monto', () => {
+      loanForm({ method: 'MIXED', cash: 150000, transfer: 250000, reference: null });
+
+      expect(component.loanDisbursementLines).toEqual([
+        { label: 'Efectivo', amount: 150000 },
+        { label: 'Transferencia', amount: 250000 },
+      ]);
+    });
+
+    it('transferencia muestra todo el monto en transferencia', () => {
+      loanForm({ method: 'TRANSFER', cash: null, transfer: null, reference: null });
+
+      expect(component.loanDisbursementLines).toEqual([{ label: 'Transferencia', amount: 400000 }]);
+    });
+
+    it('una venta no muestra entrega', () => {
+      expect(component.loanDisbursementLines).toEqual([]);
+    });
+  });
 });

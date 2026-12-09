@@ -540,6 +540,86 @@ describe('CreditsService', () => {
     });
   });
 
+  describe('préstamo en efectivo, transferencia o mixto (#215)', () => {
+    it('create manda el desglose mixto del préstamo', () => {
+      service
+        .create({
+          customerId: 'cust-1',
+          type: 'LOAN',
+          totalAmount: 400000,
+          installmentsCount: 4,
+          paymentFrequency: 'WEEKLY',
+          disbursement: { method: 'MIXED', cash: 150000, transfer: 250000, reference: 'OP-1' },
+        })
+        .subscribe();
+
+      const req = httpMock.expectOne(`${BASE}/credits`);
+      expect(req.request.body).toEqual(
+        jasmine.objectContaining({
+          total_amount: 400000,
+          disbursement_cash: 150000,
+          disbursement_transfer: 250000,
+          disbursement_transfer_reference: 'OP-1',
+        }),
+      );
+      expect(req.request.body['disbursement_method']).toBeUndefined();
+      req.flush({ ok: true, data: { id: 'new-id', status: 'PENDING_APPROVAL' }, message: '' });
+    });
+
+    it('create sin desglose no manda campos de entrega (el back asume efectivo)', () => {
+      service
+        .create({
+          customerId: 'cust-1',
+          type: 'LOAN',
+          totalAmount: 400000,
+          installmentsCount: 4,
+          paymentFrequency: 'WEEKLY',
+        })
+        .subscribe();
+
+      const req = httpMock.expectOne(`${BASE}/credits`);
+      expect(Object.keys(req.request.body).some((k) => k.startsWith('disbursement_'))).toBeFalse();
+      req.flush({ ok: true, data: { id: 'new-id', status: 'PENDING_APPROVAL' }, message: '' });
+    });
+
+    it('approve manda el desglose que eligió el admin', () => {
+      service
+        .approve('credit-1', {
+          disbursement: { method: 'TRANSFER', cash: null, transfer: null, reference: 'OP-9' },
+        })
+        .subscribe();
+
+      const req = httpMock.expectOne(`${BASE}/credits/credit-1/approve`);
+      expect(req.request.body).toEqual({
+        disbursement_method: 'TRANSFER',
+        disbursement_transfer_reference: 'OP-9',
+      });
+      req.flush({ ok: true, data: mockDetailRaw, message: '' });
+    });
+
+    it('getById mapea cómo se entrega el préstamo', () => {
+      let detail: any;
+      service.getById('credit-1').subscribe((d) => (detail = d));
+      httpMock.expectOne(`${BASE}/credits/credit-1`).flush({
+        ok: true,
+        data: {
+          ...mockDetailRaw,
+          type: 'LOAN',
+          disbursement_method: 'MIXED',
+          disbursement_cash: 150000,
+          disbursement_transfer: 250000,
+          disbursement_transfer_reference: 'OP-1',
+        },
+        message: '',
+      });
+
+      expect(detail.disbursementMethod).toBe('MIXED');
+      expect(detail.disbursementCash).toBe(150000);
+      expect(detail.disbursementTransfer).toBe(250000);
+      expect(detail.disbursementTransferReference).toBe('OP-1');
+    });
+  });
+
   describe('approve', () => {
     it('sends PATCH with empty body when no installmentsCount', () => {
       service.approve('credit-1', {}).subscribe();

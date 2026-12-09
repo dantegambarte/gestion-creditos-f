@@ -415,6 +415,27 @@
       </p>
     </div>
 
+    @if (disbursementGroup && approvingRow) {
+      <div
+        class="rounded-lg p-3"
+        style="background: var(--ff-secondary); border: 1px solid var(--ff-border)"
+        data-cy="admin-approvals-disbursement"
+      >
+        <app-loan-disbursement-split
+          [group]="disbursementGroup"
+          [total]="approvingRow.totalAmount"
+        />
+      </div>
+    } @else if (disbursementUnavailable) {
+      <p
+        class="text-xs px-1"
+        style="color: #f5a524"
+        data-cy="admin-approvals-disbursement-unavailable"
+      >
+        ⚠ No se pudo cargar cómo se entrega el préstamo. Se aprobará como lo declaró el vendedor.
+      </p>
+    }
+
     @if (insufficientCashMessage) {
       <div
         class="flex flex-col gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3"
@@ -454,7 +475,13 @@
         data-cy="admin-approvals-confirm-approve"
         (onClick)="confirmApprove()"
         [loading]="processingApprove"
-        [disabled]="isCashClosed || isCashUnknown || processingApprove || showChangeSeller"
+        [disabled]="
+          isCashClosed ||
+          isCashUnknown ||
+          processingApprove ||
+          showChangeSeller ||
+          !isDisbursementValid
+        "
         [pTooltip]="
           isCashClosed
             ? 'La caja está cerrada'

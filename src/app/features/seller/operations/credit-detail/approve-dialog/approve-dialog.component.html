@@ -88,6 +88,16 @@
       </p>
     </div>
 
+    @if (disbursementGroup && credit) {
+      <div
+        class="rounded-lg p-3"
+        style="background: var(--ff-secondary); border: 1px solid var(--ff-border)"
+        data-cy="approve-disbursement"
+      >
+        <app-loan-disbursement-split [group]="disbursementGroup" [total]="credit.totalAmount" />
+      </div>
+    }
+
     @if (insufficientCashMessage) {
       <div
         class="flex flex-col gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3"
@@ -126,7 +136,7 @@
         styleClass="w-full h-11 px-5 rounded-xl justify-center"
         (onClick)="confirm()"
         [loading]="processing"
-        [disabled]="isCashClosed || processing || showChangeSeller"
+        [disabled]="isCashClosed || processing || showChangeSeller || !isDisbursementValid"
         [pTooltip]="isCashClosed ? 'La caja está cerrada' : ''"
         tooltipPosition="top"
       />

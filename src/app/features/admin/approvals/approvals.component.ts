@@ -26,7 +26,16 @@ import { CardModule } from 'primeng/card';
 import { DropdownModule } from 'primeng/dropdown';
 import { MessageModule } from 'primeng/message';
 import { DateService } from '../../../core/services/date.service';
-import { Credit, CreditType } from '../../seller/models/credit.model';
+import { Credit, CreditDetail, CreditType } from '../../seller/models/credit.model';
+import {
+  LoanDisbursementGroup,
+  LoanDisbursementSplitComponent,
+  createLoanDisbursementGroup,
+} from '../../../shared/components/loan-disbursement-split/loan-disbursement-split.component';
+import {
+  disbursementFromCredit,
+  isLoanDisbursementValid,
+} from '../../../shared/utils/loan-disbursement.util';
 import { CreditsService } from '../../seller/operations/credits.service';
 import { CashStatus, CashStatusService } from '../cash-register/cash-status.service';
 import { ErrorStateComponent } from '../../../shared/states/error-state/error-state.component';
@@ -58,6 +67,7 @@ import { CashSessionFundingDialogComponent } from '../cash-register/cash-session
     FfBackTopFabComponent,
     ErrorStateComponent,
     CashSessionFundingDialogComponent,
+    LoanDisbursementSplitComponent,
   ],
   providers: [{ provide: MessageService, useClass: DedupMessageService }],
   templateUrl: './approvals.component.html',
@@ -190,9 +200,36 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
     this.auth.patchCurrentUser({ pending_approvals_count: count });
   }
 
-  /** Mensaje del 409 INSUFFICIENT_CASH al aprobar un préstamo (back #128). */
+  /** Mensaje del 409 INSUFFICIENT_CASH / INSUFFICIENT_TRANSFER al aprobar un préstamo (back #128, #214). */
   insufficientCashMessage: string | null = null;
   showFundingDialog = false;
+
+  /**
+   * Cómo se entrega el préstamo en aprobación (#215). Se crea una sola vez,
+   * cuando llega el detalle con lo que declaró el vendedor, y el admin lo puede
+   * cambiar. null en una venta, mientras el detalle no llega o si falló.
+   */
+  disbursementGroup: LoanDisbursementGroup | null = null;
+
+  /**
+   * El detalle del préstamo no se pudo cargar: se aprueba sin desglose y el back
+   * conserva lo que declaró el vendedor.
+   */
+  disbursementUnavailable = false;
+
+  /**
+   * Se puede confirmar en cuanto a la entrega: una venta siempre; un préstamo
+   * recién cuando llegó lo declarado (o falló el detalle) y, en mixto, si suma.
+   */
+  get isDisbursementValid(): boolean {
+    if (this.approvingRow?.type !== 'LOAN') return true;
+    if (this.disbursementUnavailable) return true;
+    if (!this.disbursementGroup) return false;
+    return isLoanDisbursementValid(
+      this.disbursementGroup.getRawValue(),
+      this.approvingRow.totalAmount,
+    );
+  }
 
   /** Tras traer fondos, el admin puede volver a confirmar la aprobación. */
   onFunded(): void {
@@ -211,6 +248,8 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
     this.insufficientCashMessage = null;
     this.showChangeSeller = false;
     this.selectedSellerId = null;
+    this.disbursementGroup = null;
+    this.disbursementUnavailable = false;
     this.showApproveDialog = true;
     this.credits
       .getById(row.id)
@@ -218,9 +257,22 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (detail) => {
           this.approvingDetail = detail;
+          if (detail.type !== 'LOAN') return;
+          const declared = disbursementFromCredit(detail as CreditDetail);
+          // Un solo grupo por diálogo: el selector queda enganchado a este.
+          // Sin emitir: pasar a mixto dispararía el autocompletado y pisaría los montos.
+          if (this.disbursementGroup)
+            this.disbursementGroup.setValue(
+              { ...declared, method: declared.method ?? 'CASH' },
+              { emitEvent: false },
+            );
+          else this.disbursementGroup = createLoanDisbursementGroup(declared);
         },
         error: () => {
           this.approvingDetail = row;
+          // Sin detalle no se sabe lo declarado: no se manda desglose y el
+          // back entrega como lo declaró el vendedor.
+          if (row.type === 'LOAN') this.disbursementUnavailable = true;
         },
       });
   }
@@ -231,7 +283,7 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
    * Toma processingId al empezar para que un doble clic no dispare dos aprobaciones.
    */
   confirmApprove(): void {
-    if (!this.approvingRow || this.processingId) return;
+    if (!this.approvingRow || this.processingId || !this.isDisbursementValid) return;
     this.processingId = this.approvingRow.id;
 
     this.cashStatusSvc
@@ -274,8 +326,12 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
     this.processingApprove = true;
     const row = this.approvingRow;
 
+    const payload = this.disbursementGroup
+      ? { disbursement: this.disbursementGroup.getRawValue() }
+      : {};
+
     this.credits
-      .approve(row.id, {})
+      .approve(row.id, payload)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: () => {
@@ -296,10 +352,11 @@ export class ApprovalsComponent implements OnInit, OnDestroy {
         error: (err: { status?: number; message?: string; code?: string }) => {
           this.processingApprove = false;
           this.processingId = null;
-          // Préstamo sin efectivo en la caja: se ofrece traer fondos de Caja
-          // General sin cerrar el diálogo, para confirmar de nuevo (back #128).
-          if (err.code === 'INSUFFICIENT_CASH') {
-            this.insufficientCashMessage = err.message ?? 'No alcanza el efectivo de la caja.';
+          // Préstamo sin efectivo o sin transferencia en la caja: se ofrece
+          // traer fondos de Caja General sin cerrar el diálogo, para confirmar
+          // de nuevo (back #128, #214).
+          if (err.code === 'INSUFFICIENT_CASH' || err.code === 'INSUFFICIENT_TRANSFER') {
+            this.insufficientCashMessage = err.message ?? 'No alcanza el saldo de la caja.';
             return;
           }
           this.showRequestError(err, 'No se pudo aprobar. Intentá nuevamente.');
