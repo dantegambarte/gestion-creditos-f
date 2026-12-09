@@ -41,11 +41,6 @@ import {
 } from '../models/credit.model';
 
 /**
- * Convierte un CreditRaw (formato recibido de la API) a un Credit (formato usado en la app).
- * @param raw
- * @returns
- */
-/**
  * Mapea la vista previa de la aprobación del backend al modelo del front.
  * @param raw - respuesta de GET /credits/:id/approval-preview
  * @returns vista previa en camelCase
@@ -72,6 +67,11 @@ function toApprovalPreview(raw: ApprovalPreviewRaw): ApprovalPreview {
   };
 }
 
+/**
+ * Convierte un CreditRaw (formato recibido de la API) a un Credit (formato usado en la app).
+ * @param raw
+ * @returns
+ */
 function toCredit(raw: CreditRaw): Credit {
   return {
     id: raw.id,
@@ -536,12 +536,6 @@ export class CreditsService {
   }
 
   /**
-   * Simula un cambio de plan (solo lectura). El plan destino lo determina el
-   * backend (cuotas_pagadas + 1); no recibe parámetros además del id.
-   * @param id - ID del crédito ACTIVE.
-   * @returns Simulación con saldo recalculado y cuotas afectadas.
-   */
-  /**
    * Cómo quedaría un crédito pendiente si se aprueba ahora (solo ADMIN, #219).
    * Sale del mismo cálculo que la aprobación en el backend.
    * @param id - ID del crédito PENDING_APPROVAL.
@@ -553,6 +547,12 @@ export class CreditsService {
       .pipe(map(toApprovalPreview));
   }
 
+  /**
+   * Simula un cambio de plan (solo lectura). El plan destino lo determina el
+   * backend (cuotas_pagadas + 1); no recibe parámetros además del id.
+   * @param id - ID del crédito ACTIVE.
+   * @returns Simulación con saldo recalculado y cuotas afectadas.
+   */
   simulatePlanChange(id: string): Observable<PlanChangeSimulation> {
     return this.api.get<PlanChangeSimulation>(`credits/${id}/plan-change/simulate`);
   }
