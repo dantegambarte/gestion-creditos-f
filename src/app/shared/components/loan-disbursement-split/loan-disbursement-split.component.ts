@@ -11,6 +11,7 @@ import {
   DisbursementMethod,
   LoanDisbursement,
   disbursementDifference,
+  isLoanDisbursementValid,
   remainderOf,
 } from '../../utils/loan-disbursement.util';
 
@@ -116,11 +117,11 @@ export class LoanDisbursementSplitComponent implements OnChanges {
 
     this.wiring.add(
       method.valueChanges.subscribe((value) => {
-        // Al pasar a mixto arranca con todo en efectivo: la suma ya cierra y el
-        // vendedor solo mueve la parte que va por transferencia.
         if (value !== 'MIXED') return;
-        this.splitEdited = false;
-        this.setAmounts(null, null);
+        // Volver a mixto recupera el reparto anterior (si se tocó otro medio por
+        // error); si ya no cierra con el total, arranca vacío.
+        this.splitEdited = this.hasRestorableSplit();
+        if (!this.splitEdited) this.setAmounts(null, null);
       }),
     );
     this.wiring.add(
@@ -182,6 +183,19 @@ export class LoanDisbursementSplitComponent implements OnChanges {
   /** Lo que falta o sobra, sin signo, para mostrarlo en pesos. */
   get absDifference(): number {
     return Math.abs(this.difference);
+  }
+
+  /**
+   * Los montos que quedaron en el grupo forman un mixto válido para el total
+   * actual. Al salir de mixto no se borran (fuera de mixto el envío los ignora),
+   * así que son el reparto que había antes de cambiar de medio.
+   */
+  private hasRestorableSplit(): boolean {
+    const { cash, transfer } = this.group.controls;
+    return isLoanDisbursementValid(
+      { method: 'MIXED', cash: cash.value, transfer: transfer.value, reference: null },
+      this.total,
+    );
   }
 
   /** Fija los dos montos sin disparar el autocompletado. */
