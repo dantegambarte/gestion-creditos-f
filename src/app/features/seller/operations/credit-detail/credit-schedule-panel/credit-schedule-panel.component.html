@@ -714,6 +714,7 @@
               }
               @if (canScheduleVisits && canScheduleVisit(selectedInstallment)) {
                 <p-button
+                  data-cy="installment-detail-schedule-visit"
                   label="Programar visita"
                   icon="pi pi-calendar-plus"
                   severity="info"

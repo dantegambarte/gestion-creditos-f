@@ -102,9 +102,30 @@ export class CreditSchedulePanelComponent implements OnChanges, OnDestroy {
    */
   private readonly PRELOADABLE_STATUSES = ['PENDING', 'PARTIAL', 'OVERDUE'];
 
-  /** True si la cuota admite programar una visita (no pagada / no terminal). */
+  /**
+   * True si la cuota admite programar una visita: no pagada / no terminal y sin
+   * pre-cargas pendientes que cubran todo su saldo (#222). Ese cobro ya está en
+   * camino: la visita se programa cuando el admin lo apruebe o lo rechace (el
+   * back responde 409 igual). Con una pre-carga parcial la cuota sigue debiendo
+   * y la visita se puede programar o cambiar.
+   */
   canScheduleVisit(inst: CreditDetail['installments'][number]): boolean {
-    return this.SCHEDULABLE_STATUSES.includes(inst.status);
+    return this.SCHEDULABLE_STATUSES.includes(inst.status) && !this.pendingCoversBalance(inst);
+  }
+
+  /** True si las pre-cargas pendientes cubren todo el saldo de la cuota. */
+  private pendingCoversBalance(inst: CreditDetail['installments'][number]): boolean {
+    return this.hasPendingPrecarga(inst) && this.freeCents(inst) <= 0;
+  }
+
+  /**
+   * Saldo de la cuota que todavía no cubren las pre-cargas pendientes, en
+   * centavos: comparar en centavos evita que un resto de décimas de centavo deje
+   * el botón visible y el back responda 409. amountDue ya incluye la mora.
+   */
+  private freeCents(inst: CreditDetail['installments'][number]): number {
+    const cents = (x: number) => Math.round(x * 100);
+    return cents(inst.amountDue) - cents(inst.amountPaid) - cents(inst.pendingPrecargaAmount);
   }
 
   get paidCount(): number {
@@ -221,8 +242,7 @@ export class CreditSchedulePanelComponent implements OnChanges, OnDestroy {
    * pendientes no cubren ya su saldo (misma cuenta que el backend al crearla).
    */
   canPreload(inst: CreditDetail['installments'][number]): boolean {
-    const free = inst.amountDue - inst.amountPaid - inst.pendingPrecargaAmount;
-    return this.PRELOADABLE_STATUSES.includes(inst.status) && free > 0;
+    return this.PRELOADABLE_STATUSES.includes(inst.status) && this.freeCents(inst) > 0;
   }
 
   /** True si la cuota tiene precargas de cobro esperando aprobación. */

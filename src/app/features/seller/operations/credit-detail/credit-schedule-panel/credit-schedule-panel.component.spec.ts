@@ -147,6 +147,88 @@ describe('CreditSchedulePanelComponent', () => {
     expect(mobileCard.querySelector('[data-cy="installment-direct-payment"]')).toBeNull();
   });
 
+  describe('visita con pre-carga pendiente (#222)', () => {
+    type Inst = CreditDetail['installments'][number];
+
+    /** Renderiza el crédito con una sola cuota modificada. */
+    const withInstallment = (overrides: Partial<Inst>) => {
+      component.credit = {
+        ...credit,
+        installments: [{ ...credit.installments[0], ...overrides }],
+      };
+      fixture.detectChanges();
+    };
+    /** Renderiza la cuota con pre-cargas pendientes por `amount` (el saldo es 57000). */
+    const withPrecarga = (amount: number) => withInstallment({ pendingPrecargaAmount: amount });
+
+    /** Botones "Programar visita" de la tabla y de la card mobile. */
+    const listButtons = (): number =>
+      fixture.nativeElement.querySelectorAll('[data-cy="installment-schedule-visit"]').length;
+
+    /** Abre el detalle de la cuota y devuelve su botón "Programar visita". */
+    const detailButton = (): HTMLElement | null => {
+      component.selectInstallment(component.credit!.installments[0]);
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('[data-cy="installment-detail-schedule-visit"]');
+    };
+
+    it('no la ofrece en la tabla, la card ni el detalle si la pre-carga cubre todo el saldo', () => {
+      withPrecarga(57000);
+
+      expect(component.canScheduleVisit(component.credit!.installments[0])).toBeFalse();
+      expect(listButtons()).toBe(0);
+      expect(detailButton()).toBeNull();
+    });
+
+    it('la ofrece en la tabla, la card y el detalle con una pre-carga parcial', () => {
+      withPrecarga(10000);
+
+      expect(component.canScheduleVisit(component.credit!.installments[0])).toBeTrue();
+      expect(listButtons()).toBe(2);
+      expect(detailButton()).toBeTruthy();
+    });
+
+    it('la ofrece de nuevo cuando la pre-carga ya no está pendiente', () => {
+      withPrecarga(0);
+
+      expect(listButtons()).toBe(2);
+      expect(detailButton()).toBeTruthy();
+    });
+
+    it('PARTIAL con pago previo y pre-carga igual a lo que falta: no la ofrece', () => {
+      withInstallment({ status: 'PARTIAL', amountPaid: 20000, pendingPrecargaAmount: 37000 });
+
+      expect(listButtons()).toBe(0);
+      expect(detailButton()).toBeNull();
+    });
+
+    it('OVERDUE con pre-carga que cubre el saldo (mora incluida en amountDue): no la ofrece', () => {
+      withInstallment({
+        status: 'OVERDUE',
+        amountDue: 59850,
+        penaltyAmount: 2850,
+        pendingPrecargaAmount: 59850,
+      });
+
+      expect(listButtons()).toBe(0);
+      expect(detailButton()).toBeNull();
+    });
+
+    it('PAID con pre-carga: no la ofrece', () => {
+      withInstallment({ status: 'PAID', amountPaid: 57000, pendingPrecargaAmount: 1000 });
+
+      expect(listButtons()).toBe(0);
+      expect(detailButton()).toBeNull();
+    });
+
+    it('compara en centavos: un resto de décimas de centavo no deja el botón visible', () => {
+      withInstallment({ amountDue: 57000.004, pendingPrecargaAmount: 57000 });
+
+      expect(component.canScheduleVisit(component.credit!.installments[0])).toBeFalse();
+      expect(component.canPreload(component.credit!.installments[0])).toBeFalse();
+    });
+  });
+
   describe('cobro como precarga (vendedor-cobrador, #195)', () => {
     beforeEach(() => {
       component.canActOnInstallments = false;
