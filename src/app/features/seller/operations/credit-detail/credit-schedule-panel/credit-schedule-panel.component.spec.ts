@@ -156,13 +156,22 @@ describe('CreditSchedulePanelComponent', () => {
       fixture.detectChanges();
     };
 
-    it('no ofrece "Programar visita" en una cuota con pre-carga pendiente', () => {
-      withPrecarga(10000);
+    it('no ofrece "Programar visita" si la pre-carga pendiente cubre todo el saldo', () => {
+      withPrecarga(57000);
 
       expect(component.canScheduleVisit(component.credit!.installments[0])).toBeFalse();
       expect(
         fixture.nativeElement.querySelector('[data-cy="installment-schedule-visit"]'),
       ).toBeNull();
+    });
+
+    it('la ofrece con una pre-carga parcial: la cuota sigue debiendo', () => {
+      withPrecarga(10000);
+
+      expect(component.canScheduleVisit(component.credit!.installments[0])).toBeTrue();
+      expect(
+        fixture.nativeElement.querySelector('[data-cy="installment-schedule-visit"]'),
+      ).toBeTruthy();
     });
 
     it('la ofrece de nuevo cuando la pre-carga ya no está pendiente', () => {
