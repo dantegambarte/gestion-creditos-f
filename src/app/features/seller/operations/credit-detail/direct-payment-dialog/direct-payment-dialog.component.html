@@ -219,6 +219,11 @@
           placeholder="Seleccioná una fecha..."
         />
       </div>
+
+      <app-visit-coverage-notice
+        [installmentId]="installment?.id ?? null"
+        [visitDate]="nextVisitDate"
+      />
     }
 
     <div class="flex flex-col gap-1">

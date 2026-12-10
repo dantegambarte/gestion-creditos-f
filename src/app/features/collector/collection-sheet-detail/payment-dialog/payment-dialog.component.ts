@@ -26,6 +26,7 @@ import { CollectionSheetItem, CollectionSheetItemLive } from '../../models/colle
 import { ItemAmounts, itemAvailableBalance } from '../../models/collection-sheet-item-amounts';
 import { PaymentCreatePayload, PaymentMethod } from '../../models/payment.model';
 import { PaymentsService } from '../../payments.service';
+import { VisitCoverageNoticeComponent } from '../../visit-coverage-notice/visit-coverage-notice.component';
 import { CollectionDialogSuccess } from '../sheet-dialog.model';
 
 /**
@@ -53,6 +54,7 @@ export type PaymentDialogItem = Pick<
     InputTextareaModule,
     CurrencyAmountInputDirective,
     CurrencyArsPipe,
+    VisitCoverageNoticeComponent,
   ],
   templateUrl: './payment-dialog.component.html',
 })

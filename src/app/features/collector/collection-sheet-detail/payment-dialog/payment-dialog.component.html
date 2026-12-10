@@ -152,6 +152,11 @@
           inputStyleClass="native-date-input h-11"
         />
       </div>
+
+      <app-visit-coverage-notice
+        [installmentId]="item?.installmentId ?? null"
+        [visitDate]="paymentNextVisitDate"
+      />
     }
 
     <div class="flex flex-col gap-1">

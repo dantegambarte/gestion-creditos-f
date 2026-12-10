@@ -18,6 +18,7 @@ import { AppError } from '../../../../../core/models/app-error';
 import { CurrencyArsPipe } from '../../../../../core/pipes/currency-ars.pipe';
 import { DateService } from '../../../../../core/services/date.service';
 import { CollectionAttemptsService } from '../../../../collector/collection-attempts.service';
+import { VisitCoverageNoticeComponent } from '../../../../collector/visit-coverage-notice/visit-coverage-notice.component';
 import { CreditDetail } from '../../../models/credit.model';
 
 /**
@@ -38,6 +39,7 @@ import { CreditDetail } from '../../../models/credit.model';
     CalendarModule,
     DialogModule,
     InputTextareaModule,
+    VisitCoverageNoticeComponent,
   ],
   templateUrl: './schedule-visit-dialog.component.html',
 })

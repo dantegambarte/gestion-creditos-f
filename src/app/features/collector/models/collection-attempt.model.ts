@@ -1,7 +1,4 @@
-export type CollectionAttemptType =
-  | 'NO_PAYMENT'
-  | 'NOT_FOUND'
-  | 'SCHEDULED_VISIT';
+export type CollectionAttemptType = 'NO_PAYMENT' | 'NOT_FOUND' | 'SCHEDULED_VISIT';
 
 export interface CollectionAttemptCreatePayload {
   installmentId: string;
@@ -35,6 +32,22 @@ export interface CollectionAttemptRaw {
   next_visit_date: string | null;
   notes: string | null;
   created_at: string;
+}
+
+/**
+ * Cuántas otras cuotas vencidas del cliente toman la fecha de una visita (#224),
+ * y en cuántos créditos están. Las que todavía no vencen no se cuentan.
+ */
+export interface VisitCoverage {
+  visitDate: string;
+  overdueInstallments: number;
+  creditsCount: number;
+}
+
+export interface VisitCoverageRaw {
+  visit_date: string;
+  overdue_installments: number;
+  credits_count: number;
 }
 
 export const ATTEMPT_TYPE_LABELS: Record<CollectionAttemptType, string> = {
