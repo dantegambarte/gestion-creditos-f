@@ -17,32 +17,33 @@ const coverage = (overrides: Partial<VisitCoverage> = {}): VisitCoverage => ({
 });
 
 describe('buildVisitCoverageMessage (#224)', () => {
-  it('vencidas y por vencer en varios créditos', () => {
-    expect(
-      buildVisitCoverageMessage(
-        coverage({ overdueInstallments: 3, upcomingInstallments: 1, creditsCount: 2 }),
-      ),
-    ).toBe(
-      'El cliente tiene 3 cuotas vencidas y 1 más que vence hasta el 15/12, en 2 créditos. ' +
-        'La visita del 15/12 se aplica a todas: ese día el cobrador lo visita por todas.',
+  it('vencidas en varios créditos', () => {
+    expect(buildVisitCoverageMessage(coverage({ overdueInstallments: 3, creditsCount: 2 }))).toBe(
+      'El cliente tiene 3 cuotas vencidas más, en 2 créditos. ' +
+        'La visita del 15/12 se aplica también a esas cuotas: ese día el cobrador lo visita por todas.',
     );
   });
 
-  it('solo una vencida en un crédito', () => {
+  it('una vencida en un crédito', () => {
     expect(buildVisitCoverageMessage(coverage({ overdueInstallments: 1, creditsCount: 1 }))).toBe(
       'El cliente tiene 1 cuota vencida más. ' +
         'La visita del 15/12 se aplica también a esa cuota: ese día el cobrador lo visita por todas.',
     );
   });
 
-  it('solo cuotas por vencer', () => {
-    expect(buildVisitCoverageMessage(coverage({ upcomingInstallments: 2, creditsCount: 1 }))).toBe(
-      'El cliente tiene 2 cuotas más que vencen hasta el 15/12. ' +
+  it('las cuotas que todavía no vencen no se mencionan', () => {
+    expect(
+      buildVisitCoverageMessage(
+        coverage({ overdueInstallments: 2, upcomingInstallments: 1, creditsCount: 1 }),
+      ),
+    ).toBe(
+      'El cliente tiene 2 cuotas vencidas más. ' +
         'La visita del 15/12 se aplica también a esas cuotas: ese día el cobrador lo visita por todas.',
     );
   });
 
-  it('sin otras cuotas no hay aviso', () => {
+  it('sin vencidas no hay aviso, aunque haya cuotas por vencer', () => {
+    expect(buildVisitCoverageMessage(coverage({ upcomingInstallments: 2 }))).toBe('');
     expect(buildVisitCoverageMessage(coverage())).toBe('');
     expect(buildVisitCoverageMessage(null)).toBe('');
   });
@@ -76,13 +77,11 @@ describe('VisitCoverageNoticeComponent (#224)', () => {
     fixture.nativeElement.querySelector('[data-cy="visit-coverage-notice"]');
 
   it('consulta la cobertura y muestra el aviso', () => {
-    svc.getVisitCoverage.and.returnValue(
-      of(coverage({ overdueInstallments: 2, upcomingInstallments: 1, creditsCount: 2 })),
-    );
+    svc.getVisitCoverage.and.returnValue(of(coverage({ overdueInstallments: 2, creditsCount: 2 })));
     setInputs('inst-1', '2026-12-15');
 
     expect(svc.getVisitCoverage).toHaveBeenCalledWith('inst-1', '2026-12-15');
-    expect(notice()?.textContent).toContain('2 cuotas vencidas y 1 más');
+    expect(notice()?.textContent).toContain('2 cuotas vencidas más, en 2 créditos');
   });
 
   it('sin fecha no consulta ni muestra nada', () => {
