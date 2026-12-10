@@ -11,7 +11,6 @@ import {
 const coverage = (overrides: Partial<VisitCoverage> = {}): VisitCoverage => ({
   visitDate: '2026-12-15',
   overdueInstallments: 0,
-  upcomingInstallments: 0,
   creditsCount: 0,
   ...overrides,
 });
@@ -31,19 +30,7 @@ describe('buildVisitCoverageMessage (#224)', () => {
     );
   });
 
-  it('las cuotas que todavía no vencen no se mencionan', () => {
-    expect(
-      buildVisitCoverageMessage(
-        coverage({ overdueInstallments: 2, upcomingInstallments: 1, creditsCount: 1 }),
-      ),
-    ).toBe(
-      'El cliente tiene 2 cuotas vencidas más. ' +
-        'La visita del 15/12 se aplica también a esas cuotas: ese día el cobrador lo visita por todas.',
-    );
-  });
-
-  it('sin vencidas no hay aviso, aunque haya cuotas por vencer', () => {
-    expect(buildVisitCoverageMessage(coverage({ upcomingInstallments: 2 }))).toBe('');
+  it('sin vencidas no hay aviso (las cuotas por vencer no se mencionan)', () => {
     expect(buildVisitCoverageMessage(coverage())).toBe('');
     expect(buildVisitCoverageMessage(null)).toBe('');
   });

@@ -1,7 +1,6 @@
 /**
  * #224 — Aviso al cargar una visita: debajo de la fecha, el diálogo informa a
- * cuántas otras cuotas del cliente se aplica (vencidas y las que vencen hasta
- * la visita, en todos sus créditos). Endpoint de cobertura stubbeado.
+ * cuántas otras cuotas vencidas del cliente se aplica, en todos sus créditos. Endpoint de cobertura stubbeado.
  * Cubre "Programar visita" del detalle del crédito (admin) y el cobro parcial de
  * la planilla del cobrador, en desktop (1280x900) y mobile (375x667), sin
  * scroll horizontal.
@@ -79,7 +78,6 @@ const COVERAGE = {
   data: {
     visit_date: isoFromToday(10),
     overdue_installments: 2,
-    upcoming_installments: 1,
     credits_count: 2,
   },
 };
@@ -215,10 +213,40 @@ VIEWPORTS.forEach((vp) => {
       cy.wait('@coverage').its('request.query.installment_id').should('eq', 'inst-224-1');
       notice()
         .should('be.visible')
-        .and('contain.text', 'El cliente tiene 2 cuotas vencidas y 1 más que vence hasta el')
-        .and('contain.text', 'en 2 créditos')
+        .and('contain.text', 'El cliente tiene 2 cuotas vencidas más, en 2 créditos')
         .and('contain.text', 'ese día el cobrador lo visita por todas');
       expectNoHorizontalScroll();
+    });
+
+    it('crédito sin vencidas: programar la última cuota no muestra aviso', () => {
+      const noOverdue = {
+        ...ACTIVE_CREDIT,
+        installments: [
+          rawInstallment(1, isoFromToday(2), 'PENDING'),
+          rawInstallment(2, isoFromToday(9), 'PENDING'),
+          rawInstallment(3, isoFromToday(16), 'PENDING'),
+        ],
+      };
+      cy.intercept('GET', new RegExp(`/api/credits/${CREDIT_ID}$`), {
+        statusCode: 200,
+        body: { ok: true, data: noOverdue },
+      }).as('getCredit');
+      cy.intercept('GET', '**/api/collection-attempts/visit-coverage*', {
+        ok: true,
+        data: { visit_date: isoFromToday(20), overdue_installments: 0, credits_count: 0 },
+      }).as('coverage');
+      cy.loginAs('ADMIN', `/admin/operations/${CREDIT_ID}`);
+      cy.wait('@getCredit');
+
+      const scheduleBtn =
+        vp.width < 768
+          ? '[data-cy="credit-schedule-mobile-card"] [data-cy="installment-schedule-visit"]'
+          : 'tr [data-cy="installment-schedule-visit"]';
+      cy.get(scheduleBtn).last().scrollIntoView().click();
+      pickVisitDate();
+      cy.wait('@coverage').its('request.query.installment_id').should('eq', 'inst-224-3');
+      cy.get('.p-dialog:visible').should('contain.text', 'Programar visita');
+      notice().should('not.exist');
     });
 
     it('cobro parcial del cobrador muestra el aviso debajo de la próxima visita', () => {
@@ -240,7 +268,7 @@ VIEWPORTS.forEach((vp) => {
       cy.wait('@coverage').its('request.query.installment_id').should('eq', 'inst-s1');
       notice()
         .should('be.visible')
-        .and('contain.text', 'El cliente tiene 2 cuotas vencidas y 1 más');
+        .and('contain.text', 'El cliente tiene 2 cuotas vencidas más');
       expectNoHorizontalScroll();
     });
   });

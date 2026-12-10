@@ -14,43 +14,28 @@ function shortDate(iso: string): string {
 }
 
 /**
- * Arma el texto del aviso de cobertura de una visita (#224). Vacío si la visita
- * no alcanza a otras cuotas del cliente.
+ * Arma el texto del aviso de cobertura de una visita (#224): habla solo de las
+ * otras cuotas vencidas del cliente, que toman la fecha de la visita. Vacío si no
+ * hay vencidas: de las que todavía no vencen no se dice nada.
  */
 export function buildVisitCoverageMessage(c: VisitCoverage | null): string {
-  if (!c) return '';
-  const overdue = c.overdueInstallments;
-  const upcoming = c.upcomingInstallments;
-  if (overdue + upcoming === 0) return '';
+  const overdue = c?.overdueInstallments ?? 0;
+  if (!c || overdue === 0) return '';
 
   const date = shortDate(c.visitDate);
   const credits = c.creditsCount > 1 ? `, en ${c.creditsCount} créditos` : '';
-  const cuotas = (n: number) => (n === 1 ? 'cuota' : 'cuotas');
-  const closing = 'ese día el cobrador lo visita por todas.';
-
-  if (overdue > 0 && upcoming > 0) {
-    const vencidas = overdue === 1 ? 'vencida' : 'vencidas';
-    const vence = upcoming === 1 ? 'vence' : 'vencen';
-    return (
-      `El cliente tiene ${overdue} ${cuotas(overdue)} ${vencidas} y ${upcoming} más que ` +
-      `${vence} hasta el ${date}${credits}. La visita del ${date} se aplica a todas: ${closing}`
-    );
-  }
-
-  const total = overdue + upcoming;
-  const those = total === 1 ? 'esa cuota' : 'esas cuotas';
-  const what =
-    overdue > 0
-      ? `${overdue} ${cuotas(overdue)} ${overdue === 1 ? 'vencida' : 'vencidas'} más`
-      : `${upcoming} ${cuotas(upcoming)} más que ${upcoming === 1 ? 'vence' : 'vencen'} hasta el ${date}`;
-  return `El cliente tiene ${what}${credits}. La visita del ${date} se aplica también a ${those}: ${closing}`;
+  const what = overdue === 1 ? '1 cuota vencida' : `${overdue} cuotas vencidas`;
+  const those = overdue === 1 ? 'esa cuota' : 'esas cuotas';
+  return (
+    `El cliente tiene ${what} más${credits}. La visita del ${date} se aplica también a ` +
+    `${those}: ese día el cobrador lo visita por todas.`
+  );
 }
 
 /**
  * Aviso informativo al cargar una próxima visita (#224): a cuántas otras cuotas
- * del cliente se aplica la fecha, según la regla de la visita del cliente (todo
- * lo que vence hasta esa fecha, en cualquiera de sus créditos). No bloquea nada:
- * si no hay otras cuotas o la consulta falla, no muestra nada.
+ * vencidas del cliente se aplica la fecha, en cualquiera de sus créditos. No
+ * bloquea nada: si no hay otras vencidas o la consulta falla, no muestra nada.
  */
 @Component({
   selector: 'app-visit-coverage-notice',

@@ -34,7 +34,6 @@ describe('Aviso de cobertura en los diálogos de visita (#224)', () => {
               of({
                 visitDate: DATE,
                 overdueInstallments: 0,
-                upcomingInstallments: 0,
                 creditsCount: 0,
               }),
           },

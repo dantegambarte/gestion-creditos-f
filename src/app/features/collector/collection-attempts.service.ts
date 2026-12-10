@@ -48,8 +48,8 @@ export class CollectionAttemptsService {
   }
 
   /**
-   * Aviso al cargar una visita (#224): cuántas otras cuotas del cliente cubriría
-   * una visita en esa fecha.
+   * Aviso al cargar una visita (#224): cuántas otras cuotas vencidas del cliente
+   * toman la fecha de la visita.
    * @param installmentId cuota que se gestiona
    * @param date fecha de la visita, 'YYYY-MM-DD'
    */
@@ -63,7 +63,6 @@ export class CollectionAttemptsService {
         map((raw) => ({
           visitDate: raw.visit_date,
           overdueInstallments: raw.overdue_installments,
-          upcomingInstallments: raw.upcoming_installments,
           creditsCount: raw.credits_count,
         })),
       );

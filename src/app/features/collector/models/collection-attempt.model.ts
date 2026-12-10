@@ -35,20 +35,18 @@ export interface CollectionAttemptRaw {
 }
 
 /**
- * Cuántas otras cuotas del cliente cubriría una visita en una fecha (#224):
- * vencidas, las que vencen hasta la visita, y en cuántos créditos están.
+ * Cuántas otras cuotas vencidas del cliente toman la fecha de una visita (#224),
+ * y en cuántos créditos están. Las que todavía no vencen no se cuentan.
  */
 export interface VisitCoverage {
   visitDate: string;
   overdueInstallments: number;
-  upcomingInstallments: number;
   creditsCount: number;
 }
 
 export interface VisitCoverageRaw {
   visit_date: string;
   overdue_installments: number;
-  upcoming_installments: number;
   credits_count: number;
 }
 
