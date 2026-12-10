@@ -102,9 +102,13 @@ export class CreditSchedulePanelComponent implements OnChanges, OnDestroy {
    */
   private readonly PRELOADABLE_STATUSES = ['PENDING', 'PARTIAL', 'OVERDUE'];
 
-  /** True si la cuota admite programar una visita (no pagada / no terminal). */
+  /**
+   * True si la cuota admite programar una visita: no pagada / no terminal y sin
+   * pre-carga pendiente (#222). Con un cobro en camino, la visita se programa
+   * cuando el admin lo apruebe o lo rechace; el back responde 409 igual.
+   */
   canScheduleVisit(inst: CreditDetail['installments'][number]): boolean {
-    return this.SCHEDULABLE_STATUSES.includes(inst.status);
+    return this.SCHEDULABLE_STATUSES.includes(inst.status) && !this.hasPendingPrecarga(inst);
   }
 
   get paidCount(): number {
