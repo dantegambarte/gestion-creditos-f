@@ -158,6 +158,7 @@ describe('CreditSchedulePanelComponent', () => {
       };
       fixture.detectChanges();
     };
+    /** Renderiza la cuota con pre-cargas pendientes por `amount` (el saldo es 57000). */
     const withPrecarga = (amount: number) => withInstallment({ pendingPrecargaAmount: amount });
 
     /** Botones "Programar visita" de la tabla y de la card mobile. */
@@ -217,6 +218,7 @@ describe('CreditSchedulePanelComponent', () => {
       withInstallment({ status: 'PAID', amountPaid: 57000, pendingPrecargaAmount: 1000 });
 
       expect(listButtons()).toBe(0);
+      expect(detailButton()).toBeNull();
     });
 
     it('compara en centavos: un resto de décimas de centavo no deja el botón visible', () => {
