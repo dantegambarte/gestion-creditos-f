@@ -92,9 +92,7 @@ export class UsersService {
     if (filters?.roles) params['roles'] = filters.roles;
     if (filters?.status) params['status'] = filters.status;
     if (filters?.search) params['search'] = filters.search;
-    return this.api
-      .get<UserRaw[]>('users', params)
-      .pipe(map((items) => items.map(toUser)));
+    return this.api.get<UserRaw[]>('users', params).pipe(map((items) => items.map(toUser)));
   }
 
   /**
@@ -105,6 +103,15 @@ export class UsersService {
    */
   listCollectors(): Observable<User[]> {
     return this.list({ roles: 'COLLECTOR,SELLER_COLLECTOR', status: 'ACTIVE' });
+  }
+
+  /**
+   * Lista quienes pueden figurar como cobrador de un cobro: los que cobran
+   * (COLLECTOR + SELLER_COLLECTOR) más los admins, que quedan como cobrador
+   * en sus cobros directos. Solo activos.
+   */
+  listCollectorsAndAdmins(): Observable<User[]> {
+    return this.list({ roles: 'COLLECTOR,SELLER_COLLECTOR,ADMIN', status: 'ACTIVE' });
   }
 
   /**
@@ -121,17 +128,13 @@ export class UsersService {
    * @param payload
    * @returns
    */
-  create(
-    payload: UserCreatePayload,
-  ): Observable<{ user: UserDetail; tempPassword: string }> {
-    return this.api
-      .post<CreateResponseRaw>('users', fromCreatePayload(payload))
-      .pipe(
-        map((raw) => ({
-          user: toUserDetail(raw.user),
-          tempPassword: raw.tempPassword,
-        })),
-      );
+  create(payload: UserCreatePayload): Observable<{ user: UserDetail; tempPassword: string }> {
+    return this.api.post<CreateResponseRaw>('users', fromCreatePayload(payload)).pipe(
+      map((raw) => ({
+        user: toUserDetail(raw.user),
+        tempPassword: raw.tempPassword,
+      })),
+    );
   }
 
   /**
@@ -152,9 +155,7 @@ export class UsersService {
    * @returns
    */
   deactivate(id: string): Observable<void> {
-    return this.api
-      .patch<void>(`users/${id}/deactivate`)
-      .pipe(map(() => undefined));
+    return this.api.patch<void>(`users/${id}/deactivate`).pipe(map(() => undefined));
   }
 
   /**
@@ -163,9 +164,7 @@ export class UsersService {
    * @returns
    */
   activate(id: string): Observable<void> {
-    return this.api
-      .patch<void>(`users/${id}/activate`)
-      .pipe(map(() => undefined));
+    return this.api.patch<void>(`users/${id}/activate`).pipe(map(() => undefined));
   }
 
   /**
@@ -174,9 +173,7 @@ export class UsersService {
    * @returns
    */
   resetPassword(id: string): Observable<{ tempPassword: string }> {
-    return this.api.patch<{ tempPassword: string }>(
-      `users/${id}/reset-password`,
-    );
+    return this.api.patch<{ tempPassword: string }>(`users/${id}/reset-password`);
   }
 
   /**
@@ -185,8 +182,6 @@ export class UsersService {
    * @returns
    */
   unlock(id: string): Observable<void> {
-    return this.api
-      .patch<void>(`users/${id}/unlock`)
-      .pipe(map(() => undefined));
+    return this.api.patch<void>(`users/${id}/unlock`).pipe(map(() => undefined));
   }
 }

@@ -8,6 +8,7 @@ import { ButtonModule } from 'primeng/button';
 import { CalendarModule } from 'primeng/calendar';
 import { CardModule } from 'primeng/card';
 import { DropdownModule } from 'primeng/dropdown';
+import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
@@ -45,6 +46,7 @@ import { PAYMENT_METHOD_LABELS } from '../../../shared/models/payment-method-lab
     TableModule,
     TagModule,
     DropdownModule,
+    InputTextModule,
     SkeletonModule,
     ToastModule,
     TooltipModule,
@@ -71,6 +73,10 @@ export class AdminPaymentsComponent implements OnInit {
 
   filterStatus: PaymentStatus | null = null;
   filterCollectorId: string | null = null;
+  /** Nombre o DNI del cliente: se filtra sobre la lista ya cargada, como el estado. */
+  filterCustomer = '';
+  /** Primera fila visible de la tabla paginada; vuelve a 0 al cambiar un filtro local. */
+  tableFirst = 0;
   // Rango de fechas: se aplica en el BACKEND (sobre approved_at) al recargar, no
   // client-side, para no traer todo el historial de cobros.
   filterDateFrom: Date | null = null;
@@ -89,18 +95,58 @@ export class AdminPaymentsComponent implements OnInit {
   ];
 
   /**
-   * Devuelve las opciones de cobradores para el filtro.
+   * Devuelve las opciones de cobradores para el filtro. Incluye a los admins
+   * (marcados con "(Admin)"): sus cobros directos los tienen como cobrador.
    */
   get collectorOptions(): { label: string; value: string }[] {
-    return this.collectors.map((c) => ({ label: c.fullName, value: c.id }));
+    return this.collectors.map((c) => ({
+      label: c.role === 'ADMIN' ? `${c.fullName} (Admin)` : c.fullName,
+      value: c.id,
+    }));
   }
 
   /**
-   * Devuelve la lista de cobros filtrada por estado. El cobrador se filtra en el
-   * backend por id (collector_id), así dos cobradores homónimos no se mezclan.
+   * Devuelve la lista de cobros filtrada por estado y cliente (nombre o DNI).
+   * El cobrador se filtra en el backend por id (collector_id), así dos
+   * cobradores homónimos no se mezclan.
    */
   get filteredPayments(): Payment[] {
-    return this.payments.filter((p) => !this.filterStatus || p.status === this.filterStatus);
+    const customer = this.normalizeText(this.filterCustomer);
+    // Se busca por DNI solo si el texto es un DNI (dígitos, puntos y espacios), y
+    // se compara por dígitos: "30.111.222" encuentra "30111222". Un nombre con
+    // número ("Perez 2") busca solo por nombre.
+    const dniDigits = /^[\d.\s]+$/.test(this.filterCustomer.trim())
+      ? this.onlyDigits(this.filterCustomer)
+      : '';
+    return this.payments.filter(
+      (p) =>
+        (!this.filterStatus || p.status === this.filterStatus) &&
+        (!customer ||
+          this.normalizeText(p.customerName).includes(customer) ||
+          (!!dniDigits && this.onlyDigits(p.customerDni).includes(dniDigits))),
+    );
+  }
+
+  /**
+   * Texto de la lista vacía: con algún filtro activo, que ninguno coincide (si no,
+   * parece que no hay cobros); sin filtros, que no hay cobros.
+   */
+  get emptyMessage(): string {
+    const filtered =
+      !!this.filterStatus ||
+      !!this.filterCustomer.trim() ||
+      !!this.filterCollectorId ||
+      !!this.filterDateFrom ||
+      !!this.filterDateTo;
+    return filtered ? 'Ningún cobro coincide con el filtro.' : 'Sin cobros registrados.';
+  }
+
+  /**
+   * Vuelve la tabla a la primera página al cambiar el buscador o el estado; si
+   * no, desde una página avanzada un resultado corto deja la tabla vacía.
+   */
+  onListFilterChange(): void {
+    this.tableFirst = 0;
   }
 
   /**
@@ -176,13 +222,18 @@ export class AdminPaymentsComponent implements OnInit {
     return p.concepto === this.CONCEPT_CASH_SALE ? p.concepto : `Cuota ${p.installmentNumber}`;
   }
 
-  /** Recarga desde el backend cuando cambia el rango de fechas. */
+  /** Recarga desde el backend cuando cambia el rango de fechas, desde la página 1. */
   onDateFilterChange(): void {
+    this.tableFirst = 0;
     this.load();
   }
 
-  /** Recarga desde el backend cuando cambia el cobrador (filtro por id). */
+  /**
+   * Recarga desde el backend cuando cambia el cobrador (filtro por id), desde la
+   * página 1: un admin con pocos cobros dejaría vacía una página avanzada.
+   */
   onCollectorFilterChange(): void {
+    this.tableFirst = 0;
     this.load();
   }
 
@@ -217,7 +268,7 @@ export class AdminPaymentsComponent implements OnInit {
 
   ngOnInit(): void {
     this.header.set([{ label: 'Cobros' }]);
-    this.usersService.listCollectors().subscribe((c) => (this.collectors = c));
+    this.usersService.listCollectorsAndAdmins().subscribe((c) => (this.collectors = c));
     this.load();
   }
 
@@ -256,6 +307,26 @@ export class AdminPaymentsComponent implements OnInit {
    */
   onReloaded(): void {
     this.load();
+  }
+
+  /**
+   * Normaliza un texto para buscar sin distinguir mayúsculas ni tildes.
+   * @param value texto a normalizar
+   */
+  private normalizeText(value: string | null | undefined): string {
+    return (value ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  /**
+   * Deja solo los dígitos de un texto.
+   * @param value texto a limpiar
+   */
+  private onlyDigits(value: string | null | undefined): string {
+    return (value ?? '').replace(/\D/g, '');
   }
 
   private load(): void {

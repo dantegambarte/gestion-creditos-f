@@ -1,8 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import {
-  HttpClientTestingModule,
-  HttpTestingController,
-} from '@angular/common/http/testing';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { UsersService } from './users.service';
 import { environment } from '../../../../environments/environment';
 
@@ -51,9 +48,7 @@ describe('UsersService', () => {
   });
 
   it('list() con role y status — envía ambos params', (done) => {
-    service
-      .list({ role: 'COLLECTOR', status: 'ACTIVE' })
-      .subscribe(() => done());
+    service.list({ role: 'COLLECTOR', status: 'ACTIVE' }).subscribe(() => done());
 
     const req = http.expectOne((r) => r.url === BASE);
     expect(req.request.params.get('role')).toBe('COLLECTOR');
@@ -114,17 +109,13 @@ describe('UsersService', () => {
   });
 
   it('create() — error 409 por DNI se propaga con message del backend', (done) => {
-    service
-      .create({ fullName: 'Test', dni: '87654321', role: 'SELLER' })
-      .subscribe({
-        error: (err) => {
-          expect(err.status).toBe(409);
-          expect(err.message).toBe(
-            'Ya existe un usuario registrado con ese DNI.',
-          );
-          done();
-        },
-      });
+    service.create({ fullName: 'Test', dni: '87654321', role: 'SELLER' }).subscribe({
+      error: (err) => {
+        expect(err.status).toBe(409);
+        expect(err.message).toBe('Ya existe un usuario registrado con ese DNI.');
+        done();
+      },
+    });
 
     const req = http.expectOne(BASE);
     req.flush(
@@ -145,5 +136,16 @@ describe('UsersService', () => {
       message: 'ok',
       data: { tempPassword: 'Reset9999!' },
     });
+  });
+  it('listCollectorsAndAdmins() — suma los admins a los que cobran (#217)', (done) => {
+    service.listCollectorsAndAdmins().subscribe((users) => {
+      expect(users.length).toBe(1);
+      done();
+    });
+
+    const req = http.expectOne((r) => r.url === BASE);
+    expect(req.request.params.get('roles')).toBe('COLLECTOR,SELLER_COLLECTOR,ADMIN');
+    expect(req.request.params.get('status')).toBe('ACTIVE');
+    req.flush({ ok: true, message: 'ok', data: [rawUser] });
   });
 });
