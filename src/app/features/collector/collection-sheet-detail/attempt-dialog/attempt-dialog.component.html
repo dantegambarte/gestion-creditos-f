@@ -60,6 +60,11 @@
       >
         Esta fecha aplica a todas las cuotas vencidas del cliente
       </div>
+
+      <app-visit-coverage-notice
+        [installmentId]="item?.installmentId ?? null"
+        [visitDate]="attemptNextVisitDate"
+      />
     } @else {
       <div
         class="rounded-lg border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-3 text-sm text-[var(--ff-text-secondary)]"

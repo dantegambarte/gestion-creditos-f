@@ -1,4 +1,12 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  Input,
+  OnChanges,
+  Output,
+  SimpleChanges,
+  inject,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -15,6 +23,7 @@ import { DateService } from '../../../../../core/services/date.service';
 import { CurrencyAmountInputDirective } from '../../../../../shared/directives/currency-amount-input.directive';
 import { CashStatusService } from '../../../../admin/cash-register/cash-status.service';
 import { PaymentsService } from '../../../../collector/payments.service';
+import { VisitCoverageNoticeComponent } from '../../../../collector/visit-coverage-notice/visit-coverage-notice.component';
 import { CreditDetail } from '../../../models/credit.model';
 import * as overpayment from '../../../../../shared/utils/overpayment.util';
 import { PaymentAttemptKeys } from '../../../../../shared/utils/payment-attempt-key.util';
@@ -33,6 +42,7 @@ import { PaymentAttemptKeys } from '../../../../../shared/utils/payment-attempt-
     InputTextareaModule,
     RadioButtonModule,
     CurrencyAmountInputDirective,
+    VisitCoverageNoticeComponent,
   ],
   templateUrl: './direct-payment-dialog.component.html',
 })
@@ -110,7 +120,9 @@ export class DirectPaymentDialogComponent implements OnChanges {
    */
   private shouldReset(changes: SimpleChanges): boolean {
     const visible = changes['visible'];
-    return !!changes['installment'] || (!!visible && !visible.previousValue && !!visible.currentValue);
+    return (
+      !!changes['installment'] || (!!visible && !visible.previousValue && !!visible.currentValue)
+    );
   }
 
   /**

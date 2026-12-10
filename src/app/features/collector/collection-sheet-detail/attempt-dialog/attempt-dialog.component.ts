@@ -18,6 +18,7 @@ import { InputTextareaModule } from 'primeng/inputtextarea';
 import { AppError } from '../../../../core/models/app-error';
 import { DateService } from '../../../../core/services/date.service';
 import { CollectionAttemptsService } from '../../collection-attempts.service';
+import { VisitCoverageNoticeComponent } from '../../visit-coverage-notice/visit-coverage-notice.component';
 import {
   CollectionAttemptCreatePayload,
   CollectionAttemptType,
@@ -35,6 +36,7 @@ import { CollectionDialogSuccess } from '../sheet-dialog.model';
     DialogModule,
     InputTextModule,
     InputTextareaModule,
+    VisitCoverageNoticeComponent,
   ],
   templateUrl: './attempt-dialog.component.html',
 })
