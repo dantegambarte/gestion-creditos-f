@@ -118,6 +118,30 @@ describe('ApprovalPreviewComponent (#219)', () => {
     expect(text('total')).not.toContain('cuotas');
   });
 
+  it('dos productos con el mismo título se muestran los dos', () => {
+    render(
+      of({
+        ...SALE,
+        products: [
+          { title: 'Silla Plástica', amount: 10000 },
+          { title: 'Silla Plástica', amount: 10000 },
+        ],
+      }),
+    );
+    expect(el('products')?.querySelectorAll('dd').length ?? 0).toBe(2);
+  });
+
+  it('con el cronograma vacío no muestra una tabla sin filas', () => {
+    render(of({ ...LOAN, schedule: [] }));
+    expect(el('schedule')).toBeNull();
+    expect(text('empty-schedule')).toBe('Sin cuotas para mostrar.');
+  });
+
+  it('si el error no trae mensaje, muestra uno por defecto', () => {
+    render(throwError(() => ({ status: 500 })));
+    expect(text('error')).toBe('No se pudo armar la vista previa.');
+  });
+
   it('mientras carga muestra el esqueleto', () => {
     render(new Subject<ApprovalPreview>());
     expect(el('loading')).not.toBeNull();

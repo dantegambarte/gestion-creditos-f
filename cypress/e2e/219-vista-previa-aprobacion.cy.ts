@@ -89,6 +89,33 @@ const CASH_PREVIEW = {
   schedule: [{ installment_number: 1, due_date: '2026-12-09', amount: 100000, prepaid: true }],
 };
 
+const APPROVED_SALE = {
+  ...PENDING_CREDIT,
+  type: 'SALE',
+  status: 'ACTIVE',
+  approved_at: '2026-12-09T15:00:00Z',
+  approved_by: 'QA Admin',
+  installments: [
+    {
+      id: 'inst-219-1',
+      installment_number: 1,
+      due_date: '2027-03-01',
+      original_due_date: null,
+      amount_due: 30000,
+      amount_paid: 0,
+      penalty_amount: 0,
+      status: 'PENDING',
+      paid_at: null,
+      generation_type: null,
+      paid_method: null,
+      paid_by_name: null,
+      next_visit_date: null,
+      next_visit_scheduled_by_name: null,
+      pending_precarga_amount: 0,
+    },
+  ],
+};
+
 const VIEWPORTS = [
   { name: 'Desktop', width: 1280, height: 900 },
   { name: 'Mobile', width: 375, height: 667 },
@@ -102,10 +129,12 @@ const rows = () => cy.get('[data-cy="approval-preview-row"]');
  * Abre el detalle del crédito pendiente como admin con la vista previa stubbeada.
  * @param previewResponse - respuesta del endpoint (body + status)
  * @param creditType - LOAN o SALE, para el detalle
+ * @param cashSession - caja activa (null = cerrada; Aprobar queda deshabilitado)
  */
 function openPendingCredit(
   previewResponse: { statusCode: number; body: object },
   creditType: 'LOAN' | 'SALE' = 'LOAN',
+  cashSession: object | null = null,
 ): void {
   cy.intercept('GET', new RegExp(`/api/credits/${CREDIT_ID}$`), {
     statusCode: 200,
@@ -121,7 +150,7 @@ function openPendingCredit(
   });
   cy.intercept('GET', '**/api/cash-sessions/active', {
     statusCode: 200,
-    body: { ok: true, data: null },
+    body: { ok: true, data: cashSession },
   });
   cy.loginAs('ADMIN', `/admin/operations/${CREDIT_ID}`);
   cy.wait(['@getCredit', '@getPreview']);
@@ -132,10 +161,11 @@ function openPendingCredit(
 const ok = (data: object) => ({ statusCode: 200, body: { ok: true, message: '', data } });
 
 /** La página no se puede correr de costado. */
-function expectNoHorizontalScroll(): void {
+function expectNoHorizontalScroll(withPanel = true): void {
   cy.document().then((doc) => {
     expect(doc.documentElement.scrollWidth, 'page').to.be.lte(doc.documentElement.clientWidth);
   });
+  if (!withPanel) return;
   preview().then(($p) => {
     expect($p[0].scrollWidth, 'panel').to.be.lte($p[0].clientWidth + 1);
   });
@@ -201,6 +231,31 @@ VIEWPORTS.forEach((vp) => {
       field('error').should('contain.text', 'No existe tasa de interés activa');
       rows().should('not.exist');
       expectNoHorizontalScroll();
+    });
+
+    it('al aprobar desaparece la vista previa y vuelve el cronograma', () => {
+      cy.intercept('PATCH', `**/api/credits/${CREDIT_ID}/approve`, {
+        statusCode: 200,
+        body: { ok: true, message: '', data: APPROVED_SALE },
+      }).as('approve');
+      // Caja abierta: sin ella el botón Aprobar queda deshabilitado.
+      openPendingCredit(ok(SALE_PREVIEW), 'SALE', {
+        id: 'cs-219',
+        business_day_id: 'bd-219',
+        status: 'OPEN',
+        opening_amount: 100000,
+        opened_at: '2026-12-09T13:00:00.000Z',
+        opened_by: 'admin-001',
+        owner_name: 'QA Admin',
+      });
+
+      cy.contains('button', 'Aprobar').scrollIntoView().click();
+      cy.contains('.p-dialog:visible .p-dialog-footer button', 'Confirmar').click();
+      cy.wait('@approve');
+
+      preview().should('not.exist');
+      cy.get('app-credit-schedule-panel').should('exist');
+      expectNoHorizontalScroll(false);
     });
   });
 });
