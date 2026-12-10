@@ -147,6 +147,34 @@ describe('CreditSchedulePanelComponent', () => {
     expect(mobileCard.querySelector('[data-cy="installment-direct-payment"]')).toBeNull();
   });
 
+  describe('visita con pre-carga pendiente (#222)', () => {
+    const withPrecarga = (amount: number) => {
+      component.credit = {
+        ...credit,
+        installments: [{ ...credit.installments[0], pendingPrecargaAmount: amount }],
+      };
+      fixture.detectChanges();
+    };
+
+    it('no ofrece "Programar visita" en una cuota con pre-carga pendiente', () => {
+      withPrecarga(10000);
+
+      expect(component.canScheduleVisit(component.credit!.installments[0])).toBeFalse();
+      expect(
+        fixture.nativeElement.querySelector('[data-cy="installment-schedule-visit"]'),
+      ).toBeNull();
+    });
+
+    it('la ofrece de nuevo cuando la pre-carga ya no está pendiente', () => {
+      withPrecarga(0);
+
+      expect(component.canScheduleVisit(component.credit!.installments[0])).toBeTrue();
+      expect(
+        fixture.nativeElement.querySelector('[data-cy="installment-schedule-visit"]'),
+      ).toBeTruthy();
+    });
+  });
+
   describe('cobro como precarga (vendedor-cobrador, #195)', () => {
     beforeEach(() => {
       component.canActOnInstallments = false;
