@@ -1,6 +1,6 @@
 import { SimpleChange } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { CollectionAttemptsService } from '../collection-attempts.service';
 import { VisitCoverage } from '../models/collection-attempt.model';
 import {
@@ -17,22 +17,40 @@ const coverage = (overrides: Partial<VisitCoverage> = {}): VisitCoverage => ({
 
 describe('buildVisitCoverageMessage (#224)', () => {
   it('vencidas en varios créditos', () => {
-    expect(buildVisitCoverageMessage(coverage({ overdueInstallments: 3, creditsCount: 2 }))).toBe(
+    expect(
+      buildVisitCoverageMessage(
+        coverage({ overdueInstallments: 3, creditsCount: 2 }),
+        '2026-12-15',
+      ),
+    ).toBe(
       'El cliente tiene 3 cuotas vencidas más, en 2 créditos. ' +
         'La visita del 15/12 se aplica también a esas cuotas: ese día el cobrador lo visita por todas.',
     );
   });
 
-  it('una vencida en un crédito', () => {
-    expect(buildVisitCoverageMessage(coverage({ overdueInstallments: 1, creditsCount: 1 }))).toBe(
-      'El cliente tiene 1 cuota vencida más. ' +
-        'La visita del 15/12 se aplica también a esa cuota: ese día el cobrador lo visita por todas.',
+  it('una sola vencida: sin "por todas"', () => {
+    expect(
+      buildVisitCoverageMessage(
+        coverage({ overdueInstallments: 1, creditsCount: 1 }),
+        '2026-12-15',
+      ),
+    ).toBe(
+      'El cliente tiene 1 cuota vencida más. La visita del 15/12 se aplica también a esa cuota.',
     );
   });
 
+  it('la fecha sale del input, no de la respuesta del back', () => {
+    expect(
+      buildVisitCoverageMessage(
+        coverage({ visitDate: '2026-12-15T00:00:00Z', overdueInstallments: 2, creditsCount: 1 }),
+        '2026-12-15',
+      ),
+    ).toContain('La visita del 15/12 se aplica');
+  });
+
   it('sin vencidas no hay aviso (las cuotas por vencer no se mencionan)', () => {
-    expect(buildVisitCoverageMessage(coverage())).toBe('');
-    expect(buildVisitCoverageMessage(null)).toBe('');
+    expect(buildVisitCoverageMessage(coverage(), '2026-12-15')).toBe('');
+    expect(buildVisitCoverageMessage(null, '2026-12-15')).toBe('');
   });
 });
 
@@ -77,6 +95,19 @@ describe('VisitCoverageNoticeComponent (#224)', () => {
     expect(notice()).toBeNull();
   });
 
+  it('sin cuota no consulta ni muestra nada', () => {
+    setInputs(null, '2026-12-15');
+    expect(svc.getVisitCoverage).not.toHaveBeenCalled();
+    expect(notice()).toBeNull();
+  });
+
+  it('con la fecha mal formada no consulta ni muestra nada', () => {
+    setInputs('inst-1', '2026-1-5');
+    setInputs('inst-1', '15/12/2026');
+    expect(svc.getVisitCoverage).not.toHaveBeenCalled();
+    expect(notice()).toBeNull();
+  });
+
   it('si la consulta falla no muestra nada', () => {
     svc.getVisitCoverage.and.returnValue(throwError(() => ({ status: 500 })));
     setInputs('inst-1', '2026-12-15');
@@ -91,5 +122,24 @@ describe('VisitCoverageNoticeComponent (#224)', () => {
     svc.getVisitCoverage.and.returnValue(of(coverage({ visitDate: '2026-12-10' })));
     setInputs('inst-1', '2026-12-10');
     expect(notice()).toBeNull();
+  });
+
+  it('descarta la respuesta de una fecha anterior si llega después del cambio', () => {
+    const forA = new Subject<VisitCoverage>();
+    const forB = new Subject<VisitCoverage>();
+    svc.getVisitCoverage.and.callFake((_id: string, date: string) =>
+      date === '2026-12-15' ? forA : forB,
+    );
+
+    setInputs('inst-1', '2026-12-15');
+    setInputs('inst-1', '2026-12-20');
+    forA.next(coverage({ overdueInstallments: 5, creditsCount: 3 }));
+    fixture.detectChanges();
+    expect(notice()).toBeNull();
+
+    forB.next(coverage({ visitDate: '2026-12-20', overdueInstallments: 2, creditsCount: 1 }));
+    fixture.detectChanges();
+    expect(notice()?.textContent).toContain('2 cuotas vencidas más');
+    expect(notice()?.textContent).toContain('20/12');
   });
 });

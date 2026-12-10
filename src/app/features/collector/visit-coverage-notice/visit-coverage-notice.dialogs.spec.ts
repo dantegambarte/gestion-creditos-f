@@ -76,7 +76,7 @@ describe('Aviso de cobertura en los diálogos de visita (#224)', () => {
     expect(notice(fixture)?.visitDate).toBe(DATE);
   });
 
-  it('No pagó (planilla del cobrador)', () => {
+  it('No pagó (planilla del cobrador), sin el texto fijo repetido', () => {
     const fixture = render(AttemptDialogComponent, (c) => {
       c.visible = true;
       c.attemptType = 'NO_PAYMENT';
@@ -86,6 +86,10 @@ describe('Aviso de cobertura en los diálogos de visita (#224)', () => {
 
     expect(notice(fixture)?.installmentId).toBe('inst-1');
     expect(notice(fixture)?.visitDate).toBe(DATE);
+    // Un solo texto: el aviso reemplaza a "Esta fecha aplica a todas las cuotas vencidas".
+    expect(
+      fixture.nativeElement.querySelector('[data-cy="attempt-visit-customer-info"]'),
+    ).toBeNull();
   });
 
   it('No encontrado no muestra el aviso (la visita es mañana, automática)', () => {

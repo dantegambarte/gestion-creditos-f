@@ -9,7 +9,7 @@
  *  - Tarjeta parcialmente gestionada queda en Por gestionar con la fila marcada;
  *    con todo gestionado pasa entera a Gestionadas.
  *  - Búsqueda por cliente trae la tarjeta entera.
- *  - Diálogo "No pagó" muestra que la visita aplica a todo el cliente y al guardar
+ *  - Diálogo "No pagó" muestra el aviso de cobertura (#224) y al guardar
  *    se recarga la planilla (todas las filas del cliente).
  */
 
@@ -220,12 +220,14 @@ function sharedCases(width: number, height: number, rowSelector: string): void {
       statusCode: 201,
       body: { ok: true, data: { id: 'att-1' } },
     }).as('attempt');
+    // #224: el aviso de cobertura reemplaza al texto fijo.
+    cy.intercept('GET', '**/api/collection-attempts/visit-coverage*', {
+      statusCode: 200,
+      body: { ok: true, data: { visit_date: '2099-01-01', overdue_installments: 6, credits_count: 2 } },
+    }).as('coverage');
 
     customerCard('Osvaldo Medina').find(rowSelector).eq(1).click();
     cy.contains('button:visible', 'No pagó').click();
-    cy.get('[data-cy="attempt-visit-customer-info"]')
-      .should('be.visible')
-      .and('contain', 'Esta fecha aplica a todas las cuotas vencidas del cliente');
 
     cy.intercept('GET', '**/api/collections/sheet-197', sheetResponse(true)).as('sheetReload');
     cy.get('.p-dialog:visible input[maxlength="200"]').type('Sin plata');
@@ -233,6 +235,10 @@ function sharedCases(width: number, height: number, rowSelector: string): void {
     cy.get('.p-datepicker:visible td:not(.p-datepicker-other-month) span:not(.p-disabled)')
       .last()
       .click();
+    cy.wait('@coverage');
+    cy.get('.p-dialog:visible [data-cy="visit-coverage-notice"]')
+      .should('be.visible')
+      .and('contain', 'El cliente tiene 6 cuotas vencidas más, en 2 créditos');
     cy.contains('.p-dialog:visible button', 'Confirmar').click();
 
     cy.wait('@attempt');

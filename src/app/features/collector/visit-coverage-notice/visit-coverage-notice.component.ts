@@ -18,7 +18,8 @@ function shortDate(iso: string): string {
  * otras cuotas vencidas del cliente, que toman la fecha de la visita. Vacío si no
  * hay vencidas: de las que todavía no vencen no se dice nada.
  */
-export function buildVisitCoverageMessage(c: VisitCoverage | null): string {
+export function buildVisitCoverageMessage(c: VisitCoverage | null, inputDate = ''): string {
+  void inputDate;
   const overdue = c?.overdueInstallments ?? 0;
   if (!c || overdue === 0) return '';
 
@@ -69,7 +70,7 @@ export class VisitCoverageNoticeComponent implements OnChanges {
         switchMap((req) =>
           req
             ? this.attemptsSvc.getVisitCoverage(req.id, req.date).pipe(
-                map(buildVisitCoverageMessage),
+                map((c) => buildVisitCoverageMessage(c)),
                 catchError(() => of('')),
               )
             : of(''),
