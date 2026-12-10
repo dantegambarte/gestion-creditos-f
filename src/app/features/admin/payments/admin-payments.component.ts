@@ -123,6 +123,11 @@ export class AdminPaymentsComponent implements OnInit {
     );
   }
 
+  /** Texto de la lista vacía. */
+  get emptyMessage(): string {
+    return 'Sin cobros registrados.';
+  }
+
   /**
    * Vuelve la tabla a la primera página al cambiar el buscador o el estado; si
    * no, desde una página avanzada un resultado corto deja la tabla vacía.

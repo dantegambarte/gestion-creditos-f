@@ -97,6 +97,18 @@ describe('AdminPaymentsComponent — filtros por cliente y administrador (#217)'
     expect(payments.list).toHaveBeenCalledWith(jasmine.objectContaining({ collectorId: 'u-adm' }));
   });
 
+  it('cambiar la fecha o el cobrador vuelve la tabla a la primera página', () => {
+    component.ngOnInit();
+
+    component.tableFirst = 30;
+    component.onDateFilterChange();
+    expect(component.tableFirst).toBe(0);
+
+    component.tableFirst = 30;
+    component.onCollectorFilterChange();
+    expect(component.tableFirst).toBe(0);
+  });
+
   describe('buscador de cliente', () => {
     beforeEach(() => {
       component.payments = [
@@ -126,6 +138,17 @@ describe('AdminPaymentsComponent — filtros por cliente y administrador (#217)'
       expect(component.filteredPayments.map((p) => p.id)).toEqual(['p1', 'p3']);
     });
 
+    it('un nombre con número no busca por DNI: "Perez 2" no trae todo DNI con un 2', () => {
+      component.payments = [...component.payments, payment('p4', 'Perez 2 Hermanos', '11111111')];
+      component.filterCustomer = 'Perez 2';
+      expect(component.filteredPayments.map((p) => p.id)).toEqual(['p4']);
+    });
+
+    it('busca por DNI solo con dígitos, puntos y espacios', () => {
+      component.filterCustomer = ' 28 999 ';
+      expect(component.filteredPayments.map((p) => p.id)).toEqual(['p2']);
+    });
+
     it('al cambiar el buscador o el estado la tabla vuelve a la primera página', () => {
       component.tableFirst = 30;
       component.onListFilterChange();
@@ -136,6 +159,19 @@ describe('AdminPaymentsComponent — filtros por cliente y administrador (#217)'
       component.filterCustomer = 'pérez';
       component.filterStatus = 'PENDING';
       expect(component.filteredPayments.map((p) => p.id)).toEqual(['p3']);
+    });
+
+    it('sin resultados por un filtro dice que ninguno coincide; sin filtros, que no hay cobros', () => {
+      component.filterCustomer = 'nadie';
+      expect(component.filteredPayments.length).toBe(0);
+      expect(component.emptyMessage).toBe('Ningún cobro coincide con el filtro.');
+
+      component.filterCustomer = '';
+      component.payments = [];
+      expect(component.emptyMessage).toBe('Sin cobros registrados.');
+
+      component.filterCollectorId = 'u-adm';
+      expect(component.emptyMessage).toBe('Ningún cobro coincide con el filtro.');
     });
 
     it('no recarga del back: filtra la lista ya cargada', () => {
