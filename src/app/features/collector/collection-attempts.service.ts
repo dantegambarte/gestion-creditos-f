@@ -6,6 +6,8 @@ import {
   CollectionAttempt,
   CollectionAttemptCreatePayload,
   CollectionAttemptRaw,
+  VisitCoverage,
+  VisitCoverageRaw,
 } from './models/collection-attempt.model';
 
 /**
@@ -42,9 +44,29 @@ export class CollectionAttemptsService {
     if (payload.reason) body['reason'] = payload.reason;
     if (payload.nextVisitDate) body['next_visit_date'] = payload.nextVisitDate;
     if (payload.notes) body['notes'] = payload.notes;
+    return this.api.post<CollectionAttemptRaw>('collection-attempts', body).pipe(map(toAttempt));
+  }
+
+  /**
+   * Aviso al cargar una visita (#224): cuántas otras cuotas del cliente cubriría
+   * una visita en esa fecha.
+   * @param installmentId cuota que se gestiona
+   * @param date fecha de la visita, 'YYYY-MM-DD'
+   */
+  getVisitCoverage(installmentId: string, date: string): Observable<VisitCoverage> {
     return this.api
-      .post<CollectionAttemptRaw>('collection-attempts', body)
-      .pipe(map(toAttempt));
+      .get<VisitCoverageRaw>('collection-attempts/visit-coverage', {
+        installment_id: installmentId,
+        date,
+      })
+      .pipe(
+        map((raw) => ({
+          visitDate: raw.visit_date,
+          overdueInstallments: raw.overdue_installments,
+          upcomingInstallments: raw.upcoming_installments,
+          creditsCount: raw.credits_count,
+        })),
+      );
   }
 
   /**
