@@ -219,6 +219,22 @@ VIEWPORTS.forEach((vp) => {
       expectNoHorizontalScroll();
     });
 
+    it('con el cronograma vacío muestra un aviso en lugar de una tabla sin filas', () => {
+      openPendingCredit(ok({ ...LOAN_PREVIEW, schedule: [] }));
+
+      field('empty-schedule').should('be.visible').and('contain.text', 'Sin cuotas para mostrar.');
+      field('schedule').should('not.exist');
+      expectNoHorizontalScroll();
+    });
+
+    it('si el error no trae mensaje muestra uno por defecto', () => {
+      openPendingCredit({ statusCode: 500, body: { ok: false } });
+
+      field('error').should('be.visible').and('contain.text', 'No se pudo armar la vista previa.');
+      rows().should('not.exist');
+      expectNoHorizontalScroll();
+    });
+
     it('si el back no puede armarla (409) muestra su mensaje', () => {
       openPendingCredit({
         statusCode: 409,

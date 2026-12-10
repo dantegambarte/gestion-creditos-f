@@ -14,7 +14,7 @@
     </div>
   } @else if (error) {
     <p class="text-sm" style="color: var(--ff-danger)" data-cy="approval-preview-error">
-      {{ error.message || 'No se pudo armar la vista previa.' }}
+      {{ errorMessage }}
     </p>
   } @else if (preview) {
     <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">

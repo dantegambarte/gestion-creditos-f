@@ -53,6 +53,17 @@ export class ApprovalPreviewComponent implements OnChanges {
       });
   }
 
+  /**
+   * Texto del error: el mensaje de negocio del back (4xx, ej. sin tasa) o uno por
+   * defecto. Un 5xx sin mensaje del back trae el texto técnico de HTTP de Angular,
+   * que no se muestra.
+   */
+  get errorMessage(): string {
+    const fallback = 'No se pudo armar la vista previa.';
+    if (!this.error || this.error.status >= 500) return fallback;
+    return this.error.message || fallback;
+  }
+
   /** Venta de contado: un solo pago en el acto, sin cuotas. */
   get isCashSale(): boolean {
     return this.preview?.type === 'SALE' && this.preview.paymentCondition === 'CASH';

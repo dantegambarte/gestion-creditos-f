@@ -142,6 +142,17 @@ describe('ApprovalPreviewComponent (#219)', () => {
     expect(text('error')).toBe('No se pudo armar la vista previa.');
   });
 
+  it('un error del servidor (5xx) no muestra el texto técnico de HTTP', () => {
+    render(
+      throwError(() => ({
+        status: 500,
+        message:
+          'Http failure response for /api/credits/CR1/approval-preview: 500 Internal Server Error',
+      })),
+    );
+    expect(text('error')).toBe('No se pudo armar la vista previa.');
+  });
+
   it('mientras carga muestra el esqueleto', () => {
     render(new Subject<ApprovalPreview>());
     expect(el('loading')).not.toBeNull();
