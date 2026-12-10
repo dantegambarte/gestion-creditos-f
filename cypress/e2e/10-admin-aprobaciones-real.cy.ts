@@ -174,9 +174,17 @@ describe('Admin Aprobaciones real', () => {
         const creditId = match?.[1];
         expect(creditId, 'id de crédito aprobado').to.be.a('string').and.not.be.empty;
 
-        // El body va vacío — se aprueba siempre con las cuotas ya definidas
-        // en la pre-operación, nunca con un installmentsCount ajustado.
-        expect(interception.request.body, 'body de approve sin installmentsCount').to.deep.equal({});
+        // Se aprueba siempre con las cuotas ya definidas en la pre-operación:
+        // el body nunca lleva cuotas. Desde #215 un préstamo puede mandar su
+        // desglose de entrega (disbursement_*), y eso es lo único permitido.
+        const body = (interception.request.body ?? {}) as Record<string, unknown>;
+        expect(body, 'body de approve sin installmentsCount').to.not.have.any.keys(
+          'installmentsCount',
+          'installments_count',
+        );
+        Object.keys(body).forEach((key) => {
+          expect(key, 'solo campos del desglose de entrega').to.match(/^disbursement_/);
+        });
 
         // 409 esperado solo por motivos de caja (sin caja abierta o fondos
         // insuficientes para el desembolso del préstamo) — nunca por cuotas.
