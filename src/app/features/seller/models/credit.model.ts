@@ -517,6 +517,7 @@ export interface ApprovalPreview {
   schedule: ApprovalPreviewRow[];
 }
 
+/** Respuesta cruda de GET /credits/:id/approval-preview (snake_case del back). */
 export interface ApprovalPreviewRaw {
   type: CreditType;
   payment_condition: PaymentCondition | null;

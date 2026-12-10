@@ -14,7 +14,7 @@
     </div>
   } @else if (error) {
     <p class="text-sm" style="color: var(--ff-danger)" data-cy="approval-preview-error">
-      {{ error.message }}
+      {{ error.message || 'No se pudo armar la vista previa.' }}
     </p>
   } @else if (preview) {
     <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -61,35 +61,45 @@
       </div>
     </dl>
 
-    <table class="w-full text-sm" data-cy="approval-preview-schedule">
-      <thead>
-        <tr class="text-left text-xs" style="color: var(--ff-text-muted)">
-          <th class="py-1 pr-2 font-medium">Nº</th>
-          <th class="py-1 pr-2 font-medium">Vencimiento</th>
-          <th class="py-1 text-right font-medium">Monto</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of preview.schedule; track row.installmentNumber) {
-          <tr
-            class="border-t"
-            style="border-color: var(--ff-border)"
-            data-cy="approval-preview-row"
-          >
-            <td class="py-1.5 pr-2">{{ row.installmentNumber }}</td>
-            <td class="py-1.5 pr-2 ff-mono">
-              <!-- En mobile la etiqueta baja debajo de la fecha en vez de ensanchar la tabla. -->
-              <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                {{ row.dueDate | date: 'dd/MM/yyyy' }}
-                @if (row.prepaid) {
-                  <p-tag value="Adelantada" severity="success" styleClass="text-xs" />
-                }
-              </span>
-            </td>
-            <td class="py-1.5 text-right ff-mono">{{ row.amount | currencyArs }}</td>
+    @if (preview.schedule.length > 0) {
+      <table class="w-full text-sm" data-cy="approval-preview-schedule">
+        <thead>
+          <tr class="text-left text-xs" style="color: var(--ff-text-muted)">
+            <th class="py-1 pr-2 font-medium">Nº</th>
+            <th class="py-1 pr-2 font-medium">Vencimiento</th>
+            <th class="py-1 text-right font-medium">Monto</th>
           </tr>
-        }
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          @for (row of preview.schedule; track row.installmentNumber) {
+            <tr
+              class="border-t"
+              style="border-color: var(--ff-border)"
+              data-cy="approval-preview-row"
+            >
+              <td class="py-1.5 pr-2">{{ row.installmentNumber }}</td>
+              <td class="py-1.5 pr-2 ff-mono">
+                <!-- En mobile la etiqueta baja debajo de la fecha en vez de ensanchar la tabla. -->
+                <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {{ row.dueDate | date: 'dd/MM/yyyy' }}
+                  @if (row.prepaid) {
+                    <p-tag value="Adelantada" severity="success" styleClass="text-xs" />
+                  }
+                </span>
+              </td>
+              <td class="py-1.5 text-right ff-mono">{{ row.amount | currencyArs }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p
+        class="text-sm"
+        style="color: var(--ff-text-muted)"
+        data-cy="approval-preview-empty-schedule"
+      >
+        Sin cuotas para mostrar.
+      </p>
+    }
   }
 </div>
