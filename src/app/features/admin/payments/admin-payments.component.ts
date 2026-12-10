@@ -112,8 +112,12 @@ export class AdminPaymentsComponent implements OnInit {
    */
   get filteredPayments(): Payment[] {
     const customer = this.normalizeText(this.filterCustomer);
-    // El DNI se compara solo por dígitos: "30.111.222" encuentra "30111222".
-    const dniDigits = this.onlyDigits(this.filterCustomer);
+    // Se busca por DNI solo si el texto es un DNI (dígitos, puntos y espacios), y
+    // se compara por dígitos: "30.111.222" encuentra "30111222". Un nombre con
+    // número ("Perez 2") busca solo por nombre.
+    const dniDigits = /^[\d.\s]+$/.test(this.filterCustomer.trim())
+      ? this.onlyDigits(this.filterCustomer)
+      : '';
     return this.payments.filter(
       (p) =>
         (!this.filterStatus || p.status === this.filterStatus) &&
@@ -123,9 +127,18 @@ export class AdminPaymentsComponent implements OnInit {
     );
   }
 
-  /** Texto de la lista vacía. */
+  /**
+   * Texto de la lista vacía: con algún filtro activo, que ninguno coincide (si no,
+   * parece que no hay cobros); sin filtros, que no hay cobros.
+   */
   get emptyMessage(): string {
-    return 'Sin cobros registrados.';
+    const filtered =
+      !!this.filterStatus ||
+      !!this.filterCustomer.trim() ||
+      !!this.filterCollectorId ||
+      !!this.filterDateFrom ||
+      !!this.filterDateTo;
+    return filtered ? 'Ningún cobro coincide con el filtro.' : 'Sin cobros registrados.';
   }
 
   /**
@@ -209,13 +222,18 @@ export class AdminPaymentsComponent implements OnInit {
     return p.concepto === this.CONCEPT_CASH_SALE ? p.concepto : `Cuota ${p.installmentNumber}`;
   }
 
-  /** Recarga desde el backend cuando cambia el rango de fechas. */
+  /** Recarga desde el backend cuando cambia el rango de fechas, desde la página 1. */
   onDateFilterChange(): void {
+    this.tableFirst = 0;
     this.load();
   }
 
-  /** Recarga desde el backend cuando cambia el cobrador (filtro por id). */
+  /**
+   * Recarga desde el backend cuando cambia el cobrador (filtro por id), desde la
+   * página 1: un admin con pocos cobros dejaría vacía una página avanzada.
+   */
   onCollectorFilterChange(): void {
+    this.tableFirst = 0;
     this.load();
   }
 
