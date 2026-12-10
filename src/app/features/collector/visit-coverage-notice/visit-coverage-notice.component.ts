@@ -17,19 +17,22 @@ function shortDate(iso: string): string {
  * Arma el texto del aviso de cobertura de una visita (#224): habla solo de las
  * otras cuotas vencidas del cliente, que toman la fecha de la visita. Vacío si no
  * hay vencidas: de las que todavía no vencen no se dice nada.
+ * @param c cobertura que devuelve el back
+ * @param visitDate fecha del input, 'YYYY-MM-DD' ya validada: el texto no depende
+ *   del formato con que el back devuelva visit_date
  */
-export function buildVisitCoverageMessage(c: VisitCoverage | null, inputDate = ''): string {
-  void inputDate;
+export function buildVisitCoverageMessage(c: VisitCoverage | null, visitDate: string): string {
   const overdue = c?.overdueInstallments ?? 0;
   if (!c || overdue === 0) return '';
 
-  const date = shortDate(c.visitDate);
+  const date = shortDate(visitDate);
   const credits = c.creditsCount > 1 ? `, en ${c.creditsCount} créditos` : '';
-  const what = overdue === 1 ? '1 cuota vencida' : `${overdue} cuotas vencidas`;
-  const those = overdue === 1 ? 'esa cuota' : 'esas cuotas';
+  if (overdue === 1) {
+    return `El cliente tiene 1 cuota vencida más${credits}. La visita del ${date} se aplica también a esa cuota.`;
+  }
   return (
-    `El cliente tiene ${what} más${credits}. La visita del ${date} se aplica también a ` +
-    `${those}: ese día el cobrador lo visita por todas.`
+    `El cliente tiene ${overdue} cuotas vencidas más${credits}. La visita del ${date} se ` +
+    `aplica también a esas cuotas: ese día el cobrador lo visita por todas.`
   );
 }
 
@@ -70,7 +73,7 @@ export class VisitCoverageNoticeComponent implements OnChanges {
         switchMap((req) =>
           req
             ? this.attemptsSvc.getVisitCoverage(req.id, req.date).pipe(
-                map((c) => buildVisitCoverageMessage(c)),
+                map((c) => buildVisitCoverageMessage(c, req.date)),
                 catchError(() => of('')),
               )
             : of(''),
