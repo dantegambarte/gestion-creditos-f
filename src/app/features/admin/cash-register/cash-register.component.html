@@ -1061,7 +1061,16 @@
                         <td class="px-5 py-4">
                           <p class="font-semibold text-[var(--ff-text-primary)]">
                             {{ movement.concepto }}
-                            @if (movement.creditId) {
+                            @if (movement.paymentId) {
+                              <button
+                                type="button"
+                                data-cy="movement-payment-link"
+                                class="ml-2 text-xs font-medium text-blue-400 hover:underline"
+                                (click)="openMovementPayment(movement)"
+                              >
+                                Ver cobro
+                              </button>
+                            } @else if (movement.creditId) {
                               <button
                                 type="button"
                                 data-cy="movement-credit-link"
@@ -1126,7 +1135,16 @@
                       <div class="min-w-0">
                         <p class="truncate text-sm font-semibold text-[var(--ff-text-primary)]">
                           {{ movement.concepto }}
-                          @if (movement.creditId) {
+                          @if (movement.paymentId) {
+                            <button
+                              type="button"
+                              data-cy="movement-payment-link"
+                              class="ml-2 text-xs font-medium text-blue-400 hover:underline"
+                              (click)="openMovementPayment(movement)"
+                            >
+                              Ver cobro
+                            </button>
+                          } @else if (movement.creditId) {
                             <button
                               type="button"
                               data-cy="movement-credit-link"
@@ -1333,7 +1351,16 @@
                 <td class="px-5 py-4">
                   <p class="font-semibold text-[var(--ff-text-primary)]">
                     {{ movement.concepto }}
-                    @if (movement.creditId) {
+                    @if (movement.paymentId) {
+                      <button
+                        type="button"
+                        data-cy="movement-payment-link"
+                        class="ml-2 text-xs font-medium text-blue-400 hover:underline"
+                        (click)="openMovementPayment(movement)"
+                      >
+                        Ver cobro
+                      </button>
+                    } @else if (movement.creditId) {
                       <button
                         type="button"
                         data-cy="movement-credit-link"
@@ -1393,7 +1420,16 @@
                 <div class="min-w-0">
                   <p class="truncate text-sm font-semibold text-[var(--ff-text-primary)]">
                     {{ movement.concepto }}
-                    @if (movement.creditId) {
+                    @if (movement.paymentId) {
+                      <button
+                        type="button"
+                        data-cy="movement-payment-link"
+                        class="ml-2 text-xs font-medium text-blue-400 hover:underline"
+                        (click)="openMovementPayment(movement)"
+                      >
+                        Ver cobro
+                      </button>
+                    } @else if (movement.creditId) {
                       <button
                         type="button"
                         data-cy="movement-credit-link"
@@ -1963,3 +1999,11 @@
   (visibleChange)="showSnapshotDialog.set($event)"
   [sessionId]="selectedSessionId()"
 ></app-cash-session-snapshot-dialog>
+
+<!-- Detalle del cobro desde "Ver cobro" (#227): el mismo de Cobros. Al revertir, recarga la caja. -->
+<app-payment-detail-dialog
+  [visible]="showPaymentDetail()"
+  (visibleChange)="showPaymentDetail.set($event)"
+  [paymentId]="selectedPaymentId()"
+  (reloaded)="loadJornadaState()"
+/>

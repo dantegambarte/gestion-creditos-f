@@ -36,6 +36,7 @@ import { CashSessionCloseDialogComponent } from './cash-session-close-dialog/cas
 import { CashSessionFundingDialogComponent } from './cash-session-funding-dialog/cash-session-funding-dialog.component';
 import { CashSessionOpenDialogComponent } from './cash-session-open-dialog/cash-session-open-dialog.component';
 import { CashSessionSnapshotDialogComponent } from './cash-session-snapshot-dialog/cash-session-snapshot-dialog.component';
+import { PaymentDetailDialogComponent } from '../payments/payment-detail-dialog/payment-detail-dialog.component';
 import { FfBackTopFabComponent } from '../../../shared/components/back-top-fab/ff-back-top-fab.component';
 import { formatIsoDate } from '../../../shared/utils/date-format.util';
 import {
@@ -66,6 +67,7 @@ type MovementMethodFilter = 'TODOS' | 'EFECTIVO' | 'TRANSFERENCIA';
     CashSessionFundingDialogComponent,
     CashSessionCloseDialogComponent,
     CashSessionSnapshotDialogComponent,
+    PaymentDetailDialogComponent,
     ExpenseSidePanelComponent,
     FfBackTopFabComponent,
   ],
@@ -84,6 +86,9 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   readonly movements = signal<CashRegisterMovement[]>([]);
+  /** Detalle del cobro abierto desde "Ver cobro" (#227), el mismo de Cobros. */
+  readonly showPaymentDetail = signal(false);
+  readonly selectedPaymentId = signal<string | null>(null);
   readonly loadingMovements = signal(false);
   readonly errorMovements = signal<AppError | null>(null);
   readonly showMovementsDialog = signal(false);
@@ -760,6 +765,16 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
   openMovementCredit(movement: CashRegisterMovement): void {
     if (!movement.creditId) return;
     this.router.navigate(['/admin/operations', movement.creditId]);
+  }
+
+  /**
+   * Abre el detalle de un cobro sin salir de Caja (#227).
+   * @param movement - Movimiento con `paymentId` informado.
+   */
+  openMovementPayment(movement: CashRegisterMovement): void {
+    if (!movement.paymentId) return;
+    this.selectedPaymentId.set(movement.paymentId);
+    this.showPaymentDetail.set(true);
   }
 
   loadJornadaState(): void {
