@@ -175,6 +175,34 @@ const creditLink = '[data-cy="movement-credit-link"]:visible';
       cy.location('pathname').should('eq', '/admin/cash-register');
     });
 
+    it('desde "Ver todos", "Ver cobro" abre el detalle encima del listado', () => {
+      cy.contains('button', 'Ver todos los movimientos').scrollIntoView().click();
+      cy.get('[data-cy="cash-movements-dialog"]').should('be.visible');
+      cy.get('[data-cy="cash-movements-dialog"]')
+        .find('[data-cy="movement-payment-link"]:visible')
+        .should('have.length', 1)
+        .scrollIntoView()
+        .click();
+      cy.wait('@paymentDetail');
+
+      // El detalle queda adelante: el punto central de su panel le pertenece a él,
+      // no al listado de movimientos que sigue abierto atrás.
+      cy.get('[data-cy="payment-detail-dialog"]')
+        .should('be.visible')
+        .then(($d) => {
+          const r = $d[0].getBoundingClientRect();
+          const top = $d[0].ownerDocument.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          expect(top?.closest('[data-cy="payment-detail-dialog"]'), 'detalle encima').to.exist;
+        });
+      cy.get('[data-cy="payment-detail-dialog-body"]').should('contain.text', 'Cliente Ver Cobro');
+
+      // Al cerrar el detalle se vuelve al listado, que sigue abierto.
+      cy.get('[data-cy="payment-detail-dialog-close"]').click();
+      cy.get('[data-cy="payment-detail-dialog"]').should('not.exist');
+      cy.get('[data-cy="cash-movements-dialog"]').should('be.visible');
+      cy.location('pathname').should('eq', '/admin/cash-register');
+    });
+
     it('revertir el cobro desde Caja recarga los movimientos', () => {
       cy.intercept('POST', '**/api/payments/pay-227/reverse', {
         statusCode: 200,
