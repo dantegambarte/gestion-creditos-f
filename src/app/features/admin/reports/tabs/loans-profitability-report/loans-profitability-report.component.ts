@@ -137,9 +137,9 @@ export class LoansProfitabilityReportComponent implements OnInit {
       ),
       pie(
         'profit',
-        'Ganancia de los préstamos activos',
-        'Cuánto de la ganancia pactada ya se cobró',
-        'No hay ganancia pactada.',
+        'Interés de los préstamos activos',
+        'Cuánto del interés pactado ya se cobró',
+        'No hay interés pactado.',
         profitSlices(r),
       ),
       pie(
@@ -230,6 +230,7 @@ export class LoansProfitabilityReportComponent implements OnInit {
     return whole > 0 ? this.formatPercent(Math.round((part / whole) * 1000) / 10) : '—';
   }
 
+  /** Pide el reporte del período elegido, con la agrupación que le corresponde. */
   private load(): void {
     this.request$.next({
       range: rangeFor(this.granularity(), this.anchor()),

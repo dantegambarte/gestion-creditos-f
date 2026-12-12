@@ -21,6 +21,22 @@ export interface PieChartConfig {
 /** Porción mínima (en %) para escribir el porcentaje encima: más chica no entra. */
 const MIN_LABEL_PERCENT = 5;
 
+/**
+ * Color del texto que se lee sobre un fondo: oscuro sobre los colores claros
+ * (como el amarillo) y blanco sobre el resto. Usa la luminancia relativa.
+ * @param background - color '#rrggbb' de la porción
+ */
+export function labelColorFor(background: string | undefined): string {
+  const hex = /^#([0-9a-f]{6})$/i.exec(background ?? '')?.[1];
+  if (!hex) return '#ffffff';
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance > 0.5 ? '#0f172a' : '#ffffff';
+}
+
 export const PIE_COLORS = {
   capital: '#3b82f6',
   interest: '#22c55e',
@@ -52,30 +68,32 @@ export function legendItems(slices: PieSlice[]): LegendItem[] {
 }
 
 /**
- * Plugin de Chart.js que escribe el porcentaje sobre cada porción de la torta.
- * Las porciones de menos del 5 % no lo muestran: el texto no entra.
+ * Plugin de Chart.js que escribe el porcentaje sobre cada porción de la torta,
+ * en un color que se lea sobre la porción. Las de menos del 5 % no lo muestran:
+ * el texto no entra.
  */
 export const percentLabelsPlugin = {
   id: 'lpPercentLabels',
   afterDatasetsDraw(chart: {
     ctx: CanvasRenderingContext2D;
-    data: { datasets: { data: number[] }[] };
+    data: { datasets: { data: number[]; backgroundColor?: string[] }[] };
     getDatasetMeta: (i: number) => { data: { tooltipPosition: () => { x: number; y: number } }[] };
   }): void {
     const values = chart.data.datasets[0]?.data ?? [];
+    const colors = chart.data.datasets[0]?.backgroundColor ?? [];
     const sum = values.reduce((acc, v) => acc + (Number(v) || 0), 0);
     if (sum <= 0) return;
     const points = chart.getDatasetMeta(0).data;
     const { ctx } = chart;
     ctx.save();
     ctx.font = 'bold 13px sans-serif';
-    ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     values.forEach((value, i) => {
       const percent = (Number(value) / sum) * 100;
       if (percent < MIN_LABEL_PERCENT || !points[i]) return;
       const { x, y } = points[i].tooltipPosition();
+      ctx.fillStyle = labelColorFor(colors[i]);
       ctx.fillText(`${Math.round(percent)}%`, x, y);
     });
     ctx.restore();
@@ -145,12 +163,15 @@ export function debtSlices(r: LoansProfitabilityReport): PieSlice[] {
   ];
 }
 
-/** Ganancia pactada de los préstamos activos: cuánto ya se cobró. */
+/**
+ * Interés pactado de los préstamos activos: cuánto ya se cobró. Es solo interés;
+ * la mora y las renovaciones están en la ganancia del período.
+ */
 export function profitSlices(r: LoansProfitabilityReport): PieSlice[] {
   const p = r.portfolio;
   return [
-    { label: 'Ganancia cobrada', value: p.interestCollected, color: PIE_COLORS.interest },
-    { label: 'Ganancia por cobrar', value: p.interestPending, color: PIE_COLORS.pending },
+    { label: 'Interés cobrado', value: p.interestCollected, color: PIE_COLORS.interest },
+    { label: 'Interés por cobrar', value: p.interestPending, color: PIE_COLORS.pending },
   ];
 }
 
