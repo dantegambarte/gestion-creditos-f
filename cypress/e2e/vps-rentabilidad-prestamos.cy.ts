@@ -137,6 +137,35 @@ const expectNoHorizontalScroll = (): void => {
       expectNoHorizontalScroll();
     });
 
+    it('mientras llega el período nuevo atenúa los números y avisa', () => {
+      cy.intercept('GET', '**/api/reports/loans-profitability*', (req) => {
+        req.reply({ delay: 800, statusCode: 200, body: { ok: true, data: REPORT } });
+      }).as('slowReport');
+      cy.get('[data-cy="lp-next"]').click();
+      cy.get('[data-cy="lp-updating"]').should('exist');
+      cy.get('[data-cy="lp-content"]').should('have.attr', 'aria-busy', 'true');
+      cy.wait('@slowReport');
+      cy.get('[data-cy="lp-updating"]').should('not.exist');
+      cy.get('[data-cy="lp-content"]').should('have.attr', 'aria-busy', 'false');
+    });
+
+    it('si el back falla muestra su mensaje, y "Hoy" lo vuelve a cargar', () => {
+      cy.intercept('GET', '**/api/reports/loans-profitability*', {
+        statusCode: 400,
+        body: { ok: false, message: 'date_from no puede ser posterior a date_to.' },
+      }).as('fail');
+      cy.get('[data-cy="lp-next"]').click();
+      cy.wait('@fail');
+      cy.get('app-error-state').should('contain', 'date_from no puede ser posterior a date_to.');
+      cy.get('[data-cy="lp-kpi-total"]').should('not.exist');
+
+      stubPage();
+      cy.get('[data-cy="lp-today"]').click();
+      cy.wait('@report');
+      cy.get('[data-cy="lp-kpi-total"]').should('contain', '5.260.000');
+      expectNoHorizontalScroll();
+    });
+
     it('muestra la evolución del período', () => {
       const selector = name === 'mobile' ? 'lp-series-card' : 'lp-series-row';
       cy.get(`[data-cy="${selector}"]`).should('have.length', 2);
