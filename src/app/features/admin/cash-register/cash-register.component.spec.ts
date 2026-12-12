@@ -2,13 +2,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { By } from '@angular/platform-browser';
+import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { CashRegisterComponent } from './cash-register.component';
 import { CashRegisterService } from './cash-register.service';
 import { CashStatusService } from './cash-status.service';
-import { CashSessionManualIncome } from '../models/cash-register.model';
+import { CashRegisterMovement, CashSessionManualIncome } from '../models/cash-register.model';
 import { ExpenseCategoriesService } from '../expenses/expense-categories.service';
+import { PaymentDetailDialogComponent } from '../payments/payment-detail-dialog/payment-detail-dialog.component';
 
 describe('CashRegisterComponent', () => {
   let component: CashRegisterComponent;
@@ -103,6 +106,89 @@ describe('CashRegisterComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  describe('"Ver cobro" en los movimientos (#227)', () => {
+    const movement = {
+      concepto: 'Cobro de cuota',
+      fechaHora: '2026-06-15T10:00:00Z',
+      responsable: 'Admin',
+      monto: 25000,
+      metodoPago: 'EFECTIVO',
+    };
+    const payment = {
+      ...movement,
+      id: 'pay-1',
+      tipo: 'INGRESO',
+      creditId: 'cr-1',
+      paymentId: 'pay-1',
+    };
+    const downPayment = {
+      ...movement,
+      id: 'dp-1',
+      concepto: 'Anticipo / venta',
+      tipo: 'INGRESO',
+      creditId: 'cr-2',
+      paymentId: null,
+    };
+    const first = (cy: string): HTMLElement | null =>
+      fixture.nativeElement.querySelector(`[data-cy="${cy}"]`);
+    const dialog = () =>
+      fixture.debugElement.query(By.directive(PaymentDetailDialogComponent))
+        .componentInstance as PaymentDetailDialogComponent;
+
+    beforeEach(() => {
+      component.movements.set([payment, downPayment] as CashRegisterMovement[]);
+      fixture.detectChanges();
+    });
+
+    it('un cobro muestra "Ver cobro"; un anticipo sigue con "Ver operación"', () => {
+      const all = (cy: string) =>
+        Array.from(fixture.nativeElement.querySelectorAll(`[data-cy="${cy}"]`)) as HTMLElement[];
+      expect(all('movement-payment-link').length).toBeGreaterThan(0);
+      expect(
+        all('movement-payment-link').every((b) => b.textContent?.trim() === 'Ver cobro'),
+      ).toBeTrue();
+      // Cada fila tiene un solo link: el anticipo no muestra "Ver cobro" ni el cobro "Ver operación".
+      expect(
+        all('movement-credit-link').every((b) => b.textContent?.trim() === 'Ver operación'),
+      ).toBeTrue();
+      expect(all('movement-credit-link').length).toBe(all('movement-payment-link').length);
+    });
+
+    it('"Ver cobro" abre el detalle del cobro sin salir de Caja', () => {
+      const router = TestBed.inject(Router);
+      spyOn(router, 'navigate');
+      expect(dialog().visible).toBeFalse();
+
+      first('movement-payment-link')!.click();
+      fixture.detectChanges();
+
+      expect(dialog().visible).toBeTrue();
+      expect(dialog().paymentId).toBe('pay-1');
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('"Ver operación" de un anticipo sigue llevando al crédito', () => {
+      const router = TestBed.inject(Router);
+      spyOn(router, 'navigate');
+      first('movement-credit-link')!.click();
+      expect(router.navigate).toHaveBeenCalledWith(['/admin/operations', 'cr-2']);
+    });
+
+    it('al revertir el cobro desde el detalle, recarga la caja', () => {
+      cashRegisterServiceSpy.refreshJornadaState.calls.reset();
+      dialog().reloaded.emit();
+      expect(cashRegisterServiceSpy.refreshJornadaState).toHaveBeenCalled();
+    });
+
+    it('cerrar el detalle lo oculta', () => {
+      first('movement-payment-link')!.click();
+      fixture.detectChanges();
+      dialog().visibleChange.emit(false);
+      fixture.detectChanges();
+      expect(dialog().visible).toBeFalse();
+    });
   });
 
   describe('conversión: selector de Origen (DAILY/COMPANY)', () => {
