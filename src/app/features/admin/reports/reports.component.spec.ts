@@ -21,7 +21,10 @@ describe('ReportsComponent', () => {
       providers: [
         { provide: HeaderService, useValue: header },
         { provide: Router, useValue: router },
-        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(params) } } },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap(params) } },
+        },
       ],
     })
       .overrideComponent(ReportsComponent, { set: { template: '', imports: [] } })
@@ -40,6 +43,12 @@ describe('ReportsComponent', () => {
   it('abre la pestaña indicada por el query param tab cuando es válida', async () => {
     await create({ tab: 'overdue' });
     expect(component.activeTab).toBe('overdue');
+  });
+
+  it('tiene la pestaña de rentabilidad de préstamos y se abre por query param', async () => {
+    await create({ tab: 'loansProfitability' });
+    expect(component.activeTab).toBe('loansProfitability');
+    expect(component.TABS.find((t) => t.id === 'loansProfitability')?.label).toBe('Rentabilidad');
   });
 
   it('ignora un query param tab desconocido', async () => {
