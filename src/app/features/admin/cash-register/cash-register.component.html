@@ -1061,25 +1061,9 @@
                         <td class="px-5 py-4">
                           <p class="font-semibold text-[var(--ff-text-primary)]">
                             {{ movement.concepto }}
-                            @if (movement.paymentId) {
-                              <button
-                                type="button"
-                                data-cy="movement-payment-link"
-                                class="ml-2 text-xs font-medium text-blue-400 hover:underline"
-                                (click)="openMovementPayment(movement)"
-                              >
-                                Ver cobro
-                              </button>
-                            } @else if (movement.creditId) {
-                              <button
-                                type="button"
-                                data-cy="movement-credit-link"
-                                class="ml-2 text-xs font-medium text-blue-400 hover:underline"
-                                (click)="openMovementCredit(movement)"
-                              >
-                                Ver operación
-                              </button>
-                            }
+                            <ng-container
+                              *ngTemplateOutlet="movementLink; context: { $implicit: movement }"
+                            />
                           </p>
                           <p class="mt-0.5 text-xs text-[var(--ff-text-muted)]">
                             {{ movement.metodoPago }}
@@ -1135,25 +1119,9 @@
                       <div class="min-w-0">
                         <p class="truncate text-sm font-semibold text-[var(--ff-text-primary)]">
                           {{ movement.concepto }}
-                          @if (movement.paymentId) {
-                            <button
-                              type="button"
-                              data-cy="movement-payment-link"
-                              class="ml-2 text-xs font-medium text-blue-400 hover:underline"
-                              (click)="openMovementPayment(movement)"
-                            >
-                              Ver cobro
-                            </button>
-                          } @else if (movement.creditId) {
-                            <button
-                              type="button"
-                              data-cy="movement-credit-link"
-                              class="ml-2 text-xs font-medium text-blue-400 hover:underline"
-                              (click)="openMovementCredit(movement)"
-                            >
-                              Ver operación
-                            </button>
-                          }
+                          <ng-container
+                            *ngTemplateOutlet="movementLink; context: { $implicit: movement }"
+                          />
                         </p>
                         <p class="mt-1 text-xs text-[var(--ff-text-muted)]">
                           {{ formatDateTime(movement.fechaHora) }}
@@ -1351,25 +1319,9 @@
                 <td class="px-5 py-4">
                   <p class="font-semibold text-[var(--ff-text-primary)]">
                     {{ movement.concepto }}
-                    @if (movement.paymentId) {
-                      <button
-                        type="button"
-                        data-cy="movement-payment-link"
-                        class="ml-2 text-xs font-medium text-blue-400 hover:underline"
-                        (click)="openMovementPayment(movement)"
-                      >
-                        Ver cobro
-                      </button>
-                    } @else if (movement.creditId) {
-                      <button
-                        type="button"
-                        data-cy="movement-credit-link"
-                        class="ml-2 text-xs font-medium text-blue-400 hover:underline"
-                        (click)="openMovementCredit(movement)"
-                      >
-                        Ver operación
-                      </button>
-                    }
+                    <ng-container
+                      *ngTemplateOutlet="movementLink; context: { $implicit: movement }"
+                    />
                   </p>
                 </td>
                 <td class="px-5 py-4 text-[var(--ff-text-secondary)]">
@@ -1420,25 +1372,9 @@
                 <div class="min-w-0">
                   <p class="truncate text-sm font-semibold text-[var(--ff-text-primary)]">
                     {{ movement.concepto }}
-                    @if (movement.paymentId) {
-                      <button
-                        type="button"
-                        data-cy="movement-payment-link"
-                        class="ml-2 text-xs font-medium text-blue-400 hover:underline"
-                        (click)="openMovementPayment(movement)"
-                      >
-                        Ver cobro
-                      </button>
-                    } @else if (movement.creditId) {
-                      <button
-                        type="button"
-                        data-cy="movement-credit-link"
-                        class="ml-2 text-xs font-medium text-blue-400 hover:underline"
-                        (click)="openMovementCredit(movement)"
-                      >
-                        Ver operación
-                      </button>
-                    }
+                    <ng-container
+                      *ngTemplateOutlet="movementLink; context: { $implicit: movement }"
+                    />
                   </p>
                   <p class="mt-1 text-xs text-[var(--ff-text-muted)]">
                     {{ formatDateTime(movement.fechaHora) }}
@@ -1999,6 +1935,30 @@
   (visibleChange)="showSnapshotDialog.set($event)"
   [sessionId]="selectedSessionId()"
 ></app-cash-session-snapshot-dialog>
+
+<!-- Link de cada movimiento (#227), compartido por la vista previa y "Ver todos" en desktop
+     y mobile: un cobro abre su detalle; un anticipo o un desembolso, el crédito. -->
+<ng-template #movementLink let-movement>
+  @if (movement.paymentId) {
+    <button
+      type="button"
+      data-cy="movement-payment-link"
+      class="ml-2 text-xs font-medium text-blue-400 hover:underline"
+      (click)="openMovementPayment(movement)"
+    >
+      Ver cobro
+    </button>
+  } @else if (movement.creditId) {
+    <button
+      type="button"
+      data-cy="movement-credit-link"
+      class="ml-2 text-xs font-medium text-blue-400 hover:underline"
+      (click)="openMovementCredit(movement)"
+    >
+      Ver operación
+    </button>
+  }
+</ng-template>
 
 <!-- Detalle del cobro desde "Ver cobro" (#227): el mismo de Cobros. Al revertir, recarga la caja. -->
 <app-payment-detail-dialog
