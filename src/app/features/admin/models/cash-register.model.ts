@@ -58,6 +58,8 @@ export interface CashRegisterMovement {
   metodoPago: string;
   /** Crédito asociado (cobros, anticipos y desembolsos de préstamo). */
   creditId: string | null;
+  /** Cobro de la fila (#227): con él, Caja abre su detalle. null si no es un cobro. */
+  paymentId: string | null;
 }
 
 export interface CashRegisterMovementRaw {
@@ -69,4 +71,5 @@ export interface CashRegisterMovementRaw {
   monto: number;
   metodo_pago: string;
   credit_id?: string | null;
+  payment_id?: string | null;
 }
