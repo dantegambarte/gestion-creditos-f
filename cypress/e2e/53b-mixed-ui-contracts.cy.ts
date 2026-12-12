@@ -186,6 +186,12 @@ function stubCreditDetail(
     ok: true,
     data: CREDIT_DETAIL,
   }).as('getCredit');
+  // Aviso de cobertura de la visita (#224): sin stub, con la sesión simulada el back
+  // real responde 401 y la app cierra la sesión. Sin otras vencidas, no hay aviso.
+  cy.intercept('GET', '**/api/collection-attempts/visit-coverage*', {
+    ok: true,
+    data: { visit_date: null, overdue_installments: 0, credits_count: 0 },
+  }).as('visitCoverage');
   cy.intercept('GET', '**/api/credits/cred-mixed-ui/payments', {
     ok: true,
     data: [],
