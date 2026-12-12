@@ -280,23 +280,19 @@
               </div>
               <ul class="w-full min-w-0 space-y-2">
                 @for (item of pie.legend; track item.label) {
-                  <li class="flex items-center gap-2 text-sm" data-cy="lp-legend-item">
+                  <li class="flex items-start gap-2 text-sm" data-cy="lp-legend-item">
                     <span
-                      class="h-3 w-3 shrink-0 rounded-full"
+                      class="mt-1.5 h-3 w-3 shrink-0 rounded-full"
                       [style.background]="item.color"
                     ></span>
-                    <span class="min-w-0 flex-1 truncate text-[var(--ff-text-secondary)]">{{
-                      item.label
-                    }}</span>
-                    <span
-                      class="w-14 text-right font-mono font-semibold text-[var(--ff-text-primary)]"
-                    >
+                    <div class="min-w-0 flex-1">
+                      <p class="text-[var(--ff-text-secondary)]">{{ item.label }}</p>
+                      <p class="font-mono text-xs text-[var(--ff-text-muted)]">
+                        {{ fmt.currency(item.value) }}
+                      </p>
+                    </div>
+                    <span class="shrink-0 font-mono font-semibold text-[var(--ff-text-primary)]">
                       {{ formatPercent(item.percent) }}
-                    </span>
-                    <span
-                      class="hidden w-28 text-right font-mono text-xs text-[var(--ff-text-muted)] sm:inline"
-                    >
-                      {{ fmt.currency(item.value) }}
                     </span>
                   </li>
                 }
@@ -379,11 +375,14 @@
                 ><span class="font-mono">{{ fmt.currency(row.capital) }}</span>
               </div>
               <div class="flex justify-between text-xs text-[var(--ff-text-muted)]">
-                <span>Interés · mora · renov.</span>
-                <span class="font-mono">
-                  {{ fmt.currency(row.interest) }} · {{ fmt.currency(row.penalty) }} ·
-                  {{ fmt.currency(row.renewals) }}
-                </span>
+                <span>Interés</span><span class="font-mono">{{ fmt.currency(row.interest) }}</span>
+              </div>
+              <div class="flex justify-between text-xs text-[var(--ff-text-muted)]">
+                <span>Mora</span><span class="font-mono">{{ fmt.currency(row.penalty) }}</span>
+              </div>
+              <div class="flex justify-between text-xs text-[var(--ff-text-muted)]">
+                <span>Renovaciones</span
+                ><span class="font-mono">{{ fmt.currency(row.renewals) }}</span>
               </div>
             </div>
           }
