@@ -108,10 +108,37 @@ describe('loans-profitability-charts', () => {
     ]);
   });
 
-  it('ganancia de los préstamos activos: cobrada y por cobrar', () => {
+  it('interés pactado de los préstamos activos: cobrado y por cobrar', () => {
+    // Es solo interés: la mora y las renovaciones van en la ganancia del período.
     expect(profitSlices(REPORT).map((s) => [s.label, s.value])).toEqual([
-      ['Ganancia cobrada', 385],
-      ['Ganancia por cobrar', 575],
+      ['Interés cobrado', 385],
+      ['Interés por cobrar', 575],
+    ]);
+  });
+
+  it('el plugin escribe en oscuro sobre los colores claros, para que se lea', () => {
+    const drawn: [string, string][] = [];
+    const ctx = {
+      save: () => undefined,
+      restore: () => undefined,
+      fillText(t: string) {
+        drawn.push([t, this.fillStyle]);
+      },
+      font: '',
+      fillStyle: '',
+      textAlign: '',
+      textBaseline: '',
+    };
+    const point = { tooltipPosition: () => ({ x: 1, y: 1 }) };
+    const chart = {
+      ctx,
+      data: { datasets: [{ data: [60, 40], backgroundColor: ['#3b82f6', '#facc15'] }] },
+      getDatasetMeta: () => ({ data: [point, point] }),
+    };
+    percentLabelsPlugin.afterDatasetsDraw(chart as never);
+    expect(drawn).toEqual([
+      ['60%', '#ffffff'],
+      ['40%', '#0f172a'],
     ]);
   });
 

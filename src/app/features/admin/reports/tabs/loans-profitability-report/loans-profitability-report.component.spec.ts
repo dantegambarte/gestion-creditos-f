@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { FormatService } from '../../../../../core/services/format.service';
 import { LoansProfitabilityReportComponent } from './loans-profitability-report.component';
 import { LoansProfitabilityReport } from './loans-profitability.model';
@@ -177,6 +177,43 @@ describe('LoansProfitabilityReportComponent', () => {
     fixture.detectChanges();
     expect(el('lp-pie-collected-empty')).not.toBeNull();
     expect(el('lp-series-empty')).not.toBeNull();
+  });
+
+  it('aclara que la ganancia de los activos es el interés pactado', () => {
+    expect(el('lp-portfolio')?.textContent).toContain('interés pactado, sin mora ni renovaciones');
+    const legend = el('lp-pie-profit')!.querySelectorAll('[data-cy="lp-legend-item"]');
+    expect(legend[0].textContent).toContain('Interés cobrado');
+    expect(legend[1].textContent).toContain('Interés por cobrar');
+  });
+
+  it('mientras carga otro período atenúa los números y avisa que se está actualizando', () => {
+    const pending = new Subject<LoansProfitabilityReport>();
+    service.getReport.and.returnValue(pending);
+
+    el('lp-next')!.click();
+    fixture.detectChanges();
+
+    expect(el('lp-updating')).not.toBeNull();
+    expect(el('lp-content')?.getAttribute('aria-busy')).toBe('true');
+    expect(el('lp-content')?.classList).toContain('opacity-50');
+
+    pending.next(REPORT);
+    fixture.detectChanges();
+
+    expect(el('lp-updating')).toBeNull();
+    expect(el('lp-content')?.getAttribute('aria-busy')).toBe('false');
+    expect(el('lp-content')?.classList).not.toContain('opacity-50');
+  });
+
+  it('si falla muestra el mensaje del back', () => {
+    service.getReport.and.returnValue(
+      throwError(() => ({ status: 400, message: 'date_from no puede ser posterior a date_to.' })),
+    );
+    component.goToday();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-error-state')?.textContent).toContain(
+      'date_from no puede ser posterior a date_to.',
+    );
   });
 
   it('si falla la consulta muestra el error', () => {
