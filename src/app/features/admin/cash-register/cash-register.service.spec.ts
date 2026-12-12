@@ -27,11 +27,16 @@ describe('CashRegisterService', () => {
       of([
         { ...base, id: 'c1', tipo: 'EGRESO', credit_id: 'c1' },
         { ...base, id: 'e1', tipo: 'EGRESO' },
+        { ...base, id: 'p1', tipo: 'INGRESO', credit_id: 'c2', payment_id: 'p1' },
       ]),
     );
     service.getSessionMovements('cs-1').subscribe((rows) => {
       expect(rows[0].creditId).toBe('c1');
       expect(rows[1].creditId).toBeNull();
+      // #227: solo los cobros traen payment_id; el resto queda en null.
+      expect(rows[0].paymentId).toBeNull();
+      expect(rows[1].paymentId).toBeNull();
+      expect(rows[2].paymentId).toBe('p1');
       expect(apiSpy.get).toHaveBeenCalledWith('cash-sessions/cs-1/movements');
       done();
     });
