@@ -8,6 +8,7 @@ import { CashMovementsReportComponent } from './tabs/cash-movements-report/cash-
 import { CashSessionsReportComponent } from './tabs/cash-sessions-report/cash-sessions-report.component';
 import { CollectionReportComponent } from './tabs/collection-report/collection-report.component';
 import { CollectorsReportComponent } from './tabs/collectors-report/collectors-report.component';
+import { LoansProfitabilityReportComponent } from './tabs/loans-profitability-report/loans-profitability-report.component';
 import { OverdueReportComponent } from './tabs/overdue-report/overdue-report.component';
 import { PortfolioReportComponent } from './tabs/portfolio-report/portfolio-report.component';
 import { ProductsReportComponent } from './tabs/products-report/products-report.component';
@@ -27,6 +28,7 @@ import { UpcomingReportComponent } from './tabs/upcoming-report/upcoming-report.
     UpcomingReportComponent,
     CashConversionsReportComponent,
     CashMovementsReportComponent,
+    LoansProfitabilityReportComponent,
     ActiveTabScrollerDirective,
   ],
   templateUrl: './reports.component.html',
@@ -42,6 +44,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
 
   readonly TABS: { id: ReportTab; label: string; icon: string }[] = [
     { id: 'summary', label: 'Resumen del día', icon: 'pi pi-sun' },
+    { id: 'loansProfitability', label: 'Rentabilidad', icon: 'pi pi-chart-pie' },
     { id: 'collection', label: 'Recaudación', icon: 'pi pi-money-bill' },
     { id: 'cashSessions', label: 'Cajas', icon: 'pi pi-wallet' },
     { id: 'cashMovements', label: 'Movimientos de caja', icon: 'pi pi-list' },
