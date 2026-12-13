@@ -1,6 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ChartModule } from 'primeng/chart';
 import { SkeletonModule } from 'primeng/skeleton';
 import { Subject, of } from 'rxjs';
 import { catchError, map, switchMap, tap } from 'rxjs/operators';
@@ -9,13 +8,10 @@ import { FormatService } from '../../../../../core/services/format.service';
 import { ErrorStateComponent } from '../../../../../shared/states/error-state/error-state.component';
 import {
   LegendItem,
-  PieChartConfig,
   agingSlices,
-  buildPieChart,
   collectedSlices,
   debtSlices,
   legendItems,
-  percentLabelsPlugin,
   profitSlices,
 } from './loans-profitability-charts';
 import {
@@ -33,14 +29,15 @@ import {
 } from './loans-profitability.model';
 import { LoansProfitabilityService } from './loans-profitability.service';
 
-/** Una torta lista para mostrar. */
+/** Un gráfico de composición listo para mostrar (barra apilada, progreso o barras). */
 interface PieView {
   id: 'collected' | 'debt' | 'profit' | 'aging';
   title: string;
   subtitle: string;
   emptyText: string;
   empty: boolean;
-  chart: PieChartConfig;
+  /** Monto más grande, para medir las barras del atraso contra él. */
+  max: number;
   legend: LegendItem[];
 }
 
@@ -59,12 +56,12 @@ interface SeriesView {
 
 /**
  * Rentabilidad de préstamos (vpsClaudio): lo prestado, la ganancia esperada y la
- * obtenida en un solo lugar, con tortas por porcentaje y filtros por día, semana,
+ * obtenida en un solo lugar, con gráficos de composición y filtros por día, semana,
  * mes o año. La cartera activa es a hoy; el resto depende del período elegido.
  */
 @Component({
   selector: 'app-loans-profitability-report',
-  imports: [ChartModule, SkeletonModule, ErrorStateComponent],
+  imports: [SkeletonModule, ErrorStateComponent],
   templateUrl: './loans-profitability-report.component.html',
 })
 export class LoansProfitabilityReportComponent implements OnInit {
@@ -83,9 +80,6 @@ export class LoansProfitabilityReportComponent implements OnInit {
     month: 'por mes',
     year: 'por año',
   };
-  /** Escribe el porcentaje sobre cada porción. */
-  readonly chartPlugins = [percentLabelsPlugin];
-
   readonly granularity = signal<ProfitGranularity>('month');
   readonly anchor = signal<Date>(new Date());
   readonly report = signal<LoansProfitabilityReport | null>(null);
@@ -104,7 +98,6 @@ export class LoansProfitabilityReportComponent implements OnInit {
   readonly pies = computed<PieView[]>(() => {
     const r = this.report();
     if (!r) return [];
-    const money = (v: number) => this.fmt.currency(v);
     const pie = (
       id: PieView['id'],
       title: string,
@@ -117,7 +110,7 @@ export class LoansProfitabilityReportComponent implements OnInit {
       subtitle,
       emptyText,
       empty: slices.every((s) => !s.value),
-      chart: buildPieChart(slices, money),
+      max: Math.max(0, ...slices.map((s) => s.value || 0)),
       legend: legendItems(slices),
     });
     return [
@@ -228,6 +221,15 @@ export class LoansProfitabilityReportComponent implements OnInit {
    */
   share(part: number, whole: number): string {
     return whole > 0 ? this.formatPercent(Math.round((part / whole) * 1000) / 10) : '—';
+  }
+
+  /**
+   * Ancho de una barra del atraso, en % del tramo más grande (redondeado).
+   * @param value - monto del tramo
+   * @param max - monto del tramo más grande
+   */
+  barWidth(value: number, max: number): string {
+    return max > 0 ? `${Math.round((value / max) * 100)}%` : '0%';
   }
 
   /** Pide el reporte del período elegido, con la agrupación que le corresponde. */

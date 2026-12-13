@@ -1,11 +1,9 @@
 import {
   PieSlice,
   agingSlices,
-  buildPieChart,
   collectedSlices,
   debtSlices,
   legendItems,
-  percentLabelsPlugin,
   profitSlices,
 } from './loans-profitability-charts';
 import { LoansProfitabilityReport } from './loans-profitability.model';
@@ -60,43 +58,12 @@ describe('loans-profitability-charts', () => {
     expect(items[0].percent).toBe(0);
   });
 
-  it('buildPieChart arma la torta con los colores de cada parte', () => {
-    const chart = buildPieChart(SLICES) as {
-      data: { labels: string[]; datasets: { data: number[]; backgroundColor: string[] }[] };
-    };
-    expect(chart.data.labels).toEqual(['Capital', 'Interés']);
-    expect(chart.data.datasets[0].data).toEqual([750, 250]);
-    expect(chart.data.datasets[0].backgroundColor).toEqual(['#3b82f6', '#22c55e']);
-  });
-
-  it('el plugin escribe el porcentaje sobre cada porción que se ve', () => {
-    const texts: string[] = [];
-    const ctx = {
-      save: () => undefined,
-      restore: () => undefined,
-      fillText: (t: string) => texts.push(t),
-      font: '',
-      fillStyle: '',
-      textAlign: '',
-      textBaseline: '',
-    };
-    const point = { tooltipPosition: () => ({ x: 1, y: 1 }) };
-    const chart = {
-      ctx,
-      data: { datasets: [{ data: [970, 30, 0] }] },
-      getDatasetMeta: () => ({ data: [point, point, point] }),
-    };
-    percentLabelsPlugin.afterDatasetsDraw(chart as never);
-    // 3% no entra en su porción y 0% no se dibuja.
-    expect(texts).toEqual(['97%']);
-  });
-
-  it('cobrado del período: capital, interés, mora y renovaciones', () => {
+  it('cobrado del período: capital, interés, renovaciones y mora', () => {
     expect(collectedSlices(REPORT).map((s) => [s.label, s.value])).toEqual([
       ['Capital recuperado', 1540],
       ['Interés', 385],
-      ['Mora', 50],
       ['Renovaciones', 400],
+      ['Mora', 50],
     ]);
   });
 
@@ -113,32 +80,6 @@ describe('loans-profitability-charts', () => {
     expect(profitSlices(REPORT).map((s) => [s.label, s.value])).toEqual([
       ['Interés cobrado', 385],
       ['Interés por cobrar', 575],
-    ]);
-  });
-
-  it('el plugin escribe en oscuro sobre los colores claros, para que se lea', () => {
-    const drawn: [string, string][] = [];
-    const ctx = {
-      save: () => undefined,
-      restore: () => undefined,
-      fillText(t: string) {
-        drawn.push([t, this.fillStyle]);
-      },
-      font: '',
-      fillStyle: '',
-      textAlign: '',
-      textBaseline: '',
-    };
-    const point = { tooltipPosition: () => ({ x: 1, y: 1 }) };
-    const chart = {
-      ctx,
-      data: { datasets: [{ data: [60, 40], backgroundColor: ['#3b82f6', '#facc15'] }] },
-      getDatasetMeta: () => ({ data: [point, point] }),
-    };
-    percentLabelsPlugin.afterDatasetsDraw(chart as never);
-    expect(drawn).toEqual([
-      ['60%', '#ffffff'],
-      ['40%', '#0f172a'],
     ]);
   });
 

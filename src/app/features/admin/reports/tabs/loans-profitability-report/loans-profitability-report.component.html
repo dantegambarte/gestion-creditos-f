@@ -275,7 +275,7 @@
         </div>
       </section>
 
-      <!-- Tortas -->
+      <!-- Composición: barras apiladas, progreso y barras por tramo -->
       <section class="grid grid-cols-1 gap-4 xl:grid-cols-2">
         @for (pie of pies(); track pie.id) {
           <article
@@ -292,19 +292,84 @@
                 {{ pie.emptyText }}
               </p>
             } @else {
-              <div class="flex flex-col items-center gap-5 sm:flex-row">
-                <div class="relative h-48 w-48 shrink-0">
-                  <p-chart
-                    type="pie"
-                    height="12rem"
-                    [data]="pie.chart.data"
-                    [options]="pie.chart.options"
-                    [plugins]="chartPlugins"
-                  />
-                </div>
-                <ul class="w-full min-w-0 space-y-2">
+              @if (pie.id === 'aging') {
+                <!-- Tramos en orden, cada barra medida contra el tramo más grande. -->
+                <ul class="space-y-3">
                   @for (item of pie.legend; track item.label) {
-                    <li class="flex items-start gap-2 text-sm" data-cy="lp-legend-item">
+                    <li [class.opacity-40]="!item.value" data-cy="lp-legend-item">
+                      <div class="flex items-baseline gap-2 text-sm">
+                        <p class="min-w-0 flex-1 text-[var(--ff-text-secondary)]">
+                          {{ item.label }}
+                        </p>
+                        <span class="font-mono text-xs text-[var(--ff-text-muted)]">
+                          {{ fmt.currency(item.value) }}
+                        </span>
+                        <span
+                          class="w-14 shrink-0 text-right font-mono font-semibold text-[var(--ff-text-primary)]"
+                        >
+                          {{ formatPercent(item.percent) }}
+                        </span>
+                      </div>
+                      <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--ff-bg)]">
+                        <div
+                          class="h-full rounded-full"
+                          data-cy="lp-bar-fill"
+                          [style.width]="barWidth(item.value, pie.max)"
+                          [style.background]="item.color"
+                        ></div>
+                      </div>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                @if (pie.id === 'profit') {
+                  <!-- Dos partes de un mismo total: barra de progreso de lo cobrado. -->
+                  <p class="mb-2 font-mono text-2xl font-extrabold text-[var(--ff-text-primary)]">
+                    {{ formatPercent(pie.legend[0].percent) }} cobrado
+                  </p>
+                  <div
+                    class="h-3 w-full overflow-hidden rounded-full"
+                    data-cy="lp-meter"
+                    role="progressbar"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    [attr.aria-valuenow]="pie.legend[0].percent"
+                    [attr.aria-label]="pie.title"
+                    [style.background]="pie.legend[1].color"
+                  >
+                    <div
+                      class="h-full rounded-full"
+                      [style.width]="pie.legend[0].percent + '%'"
+                      [style.background]="pie.legend[0].color"
+                    ></div>
+                  </div>
+                } @else {
+                  <!-- Partes de un total: barra apilada, con 2px de separación entre partes. -->
+                  <div
+                    class="flex h-3 w-full gap-[2px] overflow-hidden rounded-full"
+                    data-cy="lp-stacked-bar"
+                    role="img"
+                    [attr.aria-label]="pie.title"
+                  >
+                    @for (item of pie.legend; track item.label) {
+                      @if (item.value) {
+                        <div
+                          class="h-full"
+                          data-cy="lp-stacked-segment"
+                          [style.width]="item.percent + '%'"
+                          [style.background]="item.color"
+                        ></div>
+                      }
+                    }
+                  </div>
+                }
+                <ul class="mt-4 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                  @for (item of pie.legend; track item.label) {
+                    <li
+                      class="flex items-start gap-2 text-sm"
+                      [class.opacity-40]="!item.value"
+                      data-cy="lp-legend-item"
+                    >
                       <span
                         class="mt-1.5 h-3 w-3 shrink-0 rounded-full"
                         [style.background]="item.color"
@@ -321,7 +386,7 @@
                     </li>
                   }
                 </ul>
-              </div>
+              }
             }
           </article>
         }

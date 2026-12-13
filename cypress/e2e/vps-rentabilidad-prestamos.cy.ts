@@ -107,10 +107,22 @@ const expectNoHorizontalScroll = (): void => {
       expectNoHorizontalScroll();
     });
 
-    it('dibuja las cuatro tortas con su leyenda en porcentajes', () => {
-      ['collected', 'debt', 'profit', 'aging'].forEach((pie) => {
-        cy.get(`[data-cy="lp-pie-${pie}"]`).scrollIntoView().find('canvas').should('be.visible');
+    it('dibuja los cuatro gráficos con su leyenda en porcentajes', () => {
+      ['collected', 'debt'].forEach((pie) => {
+        cy.get(`[data-cy="lp-pie-${pie}"]`)
+          .scrollIntoView()
+          .find('[data-cy="lp-stacked-bar"]')
+          .should('be.visible');
       });
+      cy.get('[data-cy="lp-pie-profit"]')
+        .scrollIntoView()
+        .find('[data-cy="lp-meter"]')
+        .should('be.visible')
+        .and('have.attr', 'aria-valuenow', '40.1');
+      cy.get('[data-cy="lp-pie-aging"]')
+        .scrollIntoView()
+        .find('[data-cy="lp-bar-fill"]')
+        .should('have.length', 5);
       cy.get('[data-cy="lp-pie-debt"] [data-cy="lp-legend-item"]')
         .first()
         .should('contain', 'Capital en la calle')

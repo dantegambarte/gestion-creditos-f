@@ -130,6 +130,43 @@ describe('LoansProfitabilityReportComponent', () => {
     expect(items[0].textContent).toContain(fmt.currency(2760));
   });
 
+  it('cobrado y deuda se ven como una barra apilada, una parte por monto distinto de cero', () => {
+    for (const pie of ['collected', 'debt']) {
+      const bar = el(`lp-pie-${pie}`)!.querySelector('[data-cy="lp-stacked-bar"]');
+      expect(bar).withContext(pie).not.toBeNull();
+      expect(el(`lp-pie-${pie}`)!.querySelector('canvas')).withContext(pie).toBeNull();
+    }
+    const segments = el('lp-pie-debt')!.querySelectorAll('[data-cy="lp-stacked-segment"]');
+    expect(segments.length).toBe(3);
+    expect((segments[0] as HTMLElement).style.width).toBe('81.8%');
+  });
+
+  it('el interés de los préstamos activos se ve como barra de progreso de lo cobrado', () => {
+    const meter = el('lp-pie-profit')!.querySelector('[data-cy="lp-meter"]') as HTMLElement;
+    expect(meter).not.toBeNull();
+    expect(meter.getAttribute('role')).toBe('progressbar');
+    expect(meter.getAttribute('aria-valuenow')).toBe('40.1');
+    expect(el('lp-pie-profit')!.textContent).toContain('40,1% cobrado');
+  });
+
+  it('el atraso se ve como barras en orden de tramo, medidas contra el tramo más grande', () => {
+    const rows = Array.from(
+      el('lp-pie-aging')!.querySelectorAll('[data-cy="lp-legend-item"]'),
+    ) as HTMLElement[];
+    expect(rows.map((r) => r.querySelector('p')!.textContent!.trim())).toEqual([
+      'Al día',
+      '1 a 30 días',
+      '31 a 60 días',
+      '61 a 90 días',
+      'Más de 90 días',
+    ]);
+    const fills = el('lp-pie-aging')!.querySelectorAll('[data-cy="lp-bar-fill"]');
+    // Al día (2000) es el más grande: llena la barra; 1 a 30 (260) llega al 13 %.
+    expect((fills[0] as HTMLElement).style.width).toBe('100%');
+    expect((fills[1] as HTMLElement).style.width).toBe('13%');
+    expect(el('lp-pie-aging')!.querySelector('canvas')).toBeNull();
+  });
+
   it('elegir "Año" pide el año completo, agrupado por mes', () => {
     el('lp-granularity-year')!.click();
     fixture.detectChanges();
