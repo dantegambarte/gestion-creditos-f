@@ -1,0 +1,486 @@
+<div class="space-y-6" data-cy="loans-profitability-report">
+  <!-- Filtros: día / semana / mes / año y navegación entre períodos -->
+  <div
+    class="flex flex-col gap-3 rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-3 md:flex-row md:items-center md:justify-between md:p-4"
+  >
+    <div
+      class="grid grid-cols-4 gap-1 rounded-xl border border-[var(--ff-border-subtle)] bg-[var(--ff-bg)] p-1"
+      role="group"
+      aria-label="Período"
+    >
+      @for (g of GRANULARITIES; track g.id) {
+        <button
+          type="button"
+          [attr.data-cy]="'lp-granularity-' + g.id"
+          [attr.aria-pressed]="granularity() === g.id"
+          class="rounded-lg px-3 py-2 text-xs font-semibold transition md:px-4"
+          [class]="
+            granularity() === g.id
+              ? 'bg-blue-500 text-white shadow'
+              : 'text-[var(--ff-text-secondary)] hover:bg-[var(--ff-panel-raised)]'
+          "
+          (click)="setGranularity(g.id)"
+        >
+          {{ g.label }}
+        </button>
+      }
+    </div>
+
+    <div class="flex items-center justify-between gap-2 md:justify-end">
+      <button
+        type="button"
+        data-cy="lp-prev"
+        aria-label="Período anterior"
+        class="rounded-lg border border-[var(--ff-border-subtle)] px-3 py-2 text-[var(--ff-text-secondary)] hover:bg-[var(--ff-panel-raised)]"
+        (click)="shift(-1)"
+      >
+        <i class="pi pi-chevron-left text-xs"></i>
+      </button>
+      <span
+        data-cy="lp-period-label"
+        class="min-w-0 flex-1 text-center text-sm font-semibold text-[var(--ff-text-primary)] md:min-w-[12rem] md:flex-none"
+      >
+        {{ periodLabel() }}
+      </span>
+      <button
+        type="button"
+        data-cy="lp-next"
+        aria-label="Período siguiente"
+        class="rounded-lg border border-[var(--ff-border-subtle)] px-3 py-2 text-[var(--ff-text-secondary)] hover:bg-[var(--ff-panel-raised)]"
+        (click)="shift(1)"
+      >
+        <i class="pi pi-chevron-right text-xs"></i>
+      </button>
+      @if (loading() && report()) {
+        <span
+          class="flex items-center gap-1 text-xs text-[var(--ff-text-muted)]"
+          data-cy="lp-updating"
+          role="status"
+        >
+          <i class="pi pi-spin pi-spinner text-xs"></i>
+          <span class="hidden sm:inline">Actualizando…</span>
+        </span>
+      }
+      <button
+        type="button"
+        data-cy="lp-today"
+        class="rounded-lg border border-blue-400/40 px-3 py-2 text-xs font-semibold text-blue-400 hover:bg-blue-500/10"
+        (click)="goToday()"
+      >
+        Hoy
+      </button>
+    </div>
+  </div>
+
+  @if (loading() && !report()) {
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4" data-cy="lp-skeleton">
+      @for (_ of [1, 2, 3, 4]; track _) {
+        <div
+          class="space-y-2 rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-4"
+        >
+          <p-skeleton width="60%" height="0.7rem" />
+          <p-skeleton width="80%" height="1.6rem" />
+        </div>
+      }
+    </div>
+  } @else if (error()) {
+    <app-error-state [message]="error()?.message || 'No se pudo cargar el reporte.'" />
+  } @else if (report(); as r) {
+    <!-- Al cambiar de período los números viejos quedan atenuados hasta que llegan los nuevos. -->
+    <div
+      class="space-y-6 transition-opacity"
+      data-cy="lp-content"
+      [attr.aria-busy]="loading()"
+      [class.opacity-50]="loading()"
+      [class.pointer-events-none]="loading()"
+    >
+      <!-- Préstamos activos hoy -->
+      <section class="space-y-3" data-cy="lp-portfolio">
+        <div>
+          <h3 class="text-base font-semibold text-[var(--ff-text-primary)]">
+            Préstamos activos hoy
+          </h3>
+          <p class="text-xs text-[var(--ff-text-muted)]">
+            {{ r.portfolio.activeLoans }} préstamos activos · ganancia = interés pactado, sin mora
+            ni renovaciones · no depende del período elegido
+          </p>
+        </div>
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div
+            class="rounded-2xl border border-blue-400/30 bg-blue-500/10 p-4"
+            data-cy="lp-kpi-capital-lent"
+          >
+            <p class="text-[10px] font-semibold uppercase tracking-widest text-blue-300">
+              Prestado
+            </p>
+            <p
+              class="mt-1 font-mono text-lg font-extrabold text-[var(--ff-text-primary)] [overflow-wrap:anywhere] md:text-2xl"
+            >
+              {{ fmt.currency(r.portfolio.capitalLent) }}
+            </p>
+            <p class="mt-1 text-xs text-[var(--ff-text-muted)]">Capital de los préstamos activos</p>
+          </div>
+          <div
+            class="rounded-2xl border border-green-400/30 bg-green-500/10 p-4"
+            data-cy="lp-kpi-interest-expected"
+          >
+            <p class="text-[10px] font-semibold uppercase tracking-widest text-green-300">
+              Ganancia esperada
+            </p>
+            <p
+              class="mt-1 font-mono text-lg font-extrabold text-[var(--ff-text-primary)] [overflow-wrap:anywhere] md:text-2xl"
+            >
+              {{ fmt.currency(r.portfolio.interestExpected) }}
+            </p>
+            <p class="mt-1 text-xs text-[var(--ff-text-muted)]">
+              {{ share(r.portfolio.interestExpected, r.portfolio.capitalLent) }} sobre lo prestado
+            </p>
+          </div>
+          <div
+            class="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-4"
+            data-cy="lp-kpi-interest-collected"
+          >
+            <p class="text-[10px] font-semibold uppercase tracking-widest text-emerald-300">
+              Ganancia obtenida
+            </p>
+            <p
+              class="mt-1 font-mono text-lg font-extrabold text-[var(--ff-text-primary)] [overflow-wrap:anywhere] md:text-2xl"
+            >
+              {{ fmt.currency(r.portfolio.interestCollected) }}
+            </p>
+            <p class="mt-1 text-xs text-[var(--ff-text-muted)]">
+              {{ share(r.portfolio.interestCollected, r.portfolio.interestExpected) }} de la
+              esperada
+            </p>
+          </div>
+          <div
+            class="rounded-2xl border border-violet-400/30 bg-violet-500/10 p-4"
+            data-cy="lp-kpi-total"
+          >
+            <p class="text-[10px] font-semibold uppercase tracking-widest text-violet-300">Total</p>
+            <p
+              class="mt-1 font-mono text-lg font-extrabold text-[var(--ff-text-primary)] [overflow-wrap:anywhere] md:text-2xl"
+            >
+              {{ fmt.currency(portfolioTotal()) }}
+            </p>
+            <p class="mt-1 text-xs text-[var(--ff-text-muted)]">Prestado + ganancia esperada</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div
+            class="rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-4"
+            data-cy="lp-kpi-outstanding"
+          >
+            <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-secondary)]">
+              Capital en la calle
+            </p>
+            <p class="mt-1 font-mono text-lg font-bold text-[var(--ff-text-primary)]">
+              {{ fmt.currency(r.portfolio.capitalOutstanding) }}
+            </p>
+            <p class="text-xs text-[var(--ff-text-muted)]">
+              Ya recuperado: {{ fmt.currency(r.portfolio.capitalRecovered) }}
+            </p>
+          </div>
+          <div
+            class="rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-4"
+            data-cy="lp-kpi-overdue"
+          >
+            <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-secondary)]">
+              Vencido sin cobrar
+            </p>
+            <p class="mt-1 font-mono text-lg font-bold text-red-400">
+              {{ fmt.currency(r.portfolio.overduePending) }}
+            </p>
+            <p class="text-xs text-[var(--ff-text-muted)]">Cuotas vencidas, mora incluida</p>
+          </div>
+          <div
+            class="rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-4"
+            data-cy="lp-kpi-upcoming"
+          >
+            <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-secondary)]">
+              Próximos 30 días
+            </p>
+            <p class="mt-1 font-mono text-lg font-bold text-[var(--ff-text-primary)]">
+              {{ fmt.currency(r.portfolio.upcoming30Days) }}
+            </p>
+            <p class="text-xs text-[var(--ff-text-muted)]">Lo que vence y falta cobrar</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Período elegido -->
+      <section class="space-y-3" data-cy="lp-period">
+        <div>
+          <h3 class="text-base font-semibold text-[var(--ff-text-primary)]">En el período</h3>
+          <p class="text-xs text-[var(--ff-text-muted)]">{{ periodLabel() }}</p>
+        </div>
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div
+            class="rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-4"
+            data-cy="lp-kpi-period-disbursed"
+          >
+            <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-secondary)]">
+              Prestado
+            </p>
+            <p
+              class="mt-1 font-mono text-lg font-bold text-[var(--ff-text-primary)] [overflow-wrap:anywhere]"
+            >
+              {{ fmt.currency(r.period.disbursed.amount) }}
+            </p>
+            <p class="text-xs text-[var(--ff-text-muted)]">
+              {{ r.period.disbursed.count }} préstamos · ganancia pactada
+              {{ fmt.currency(r.period.disbursed.expectedInterest) }}
+            </p>
+          </div>
+          <div
+            class="rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-4"
+            data-cy="lp-kpi-period-collected"
+          >
+            <p class="text-[10px] uppercase tracking-widest text-[var(--ff-text-secondary)]">
+              Cobrado
+            </p>
+            <p
+              class="mt-1 font-mono text-lg font-bold text-[var(--ff-text-primary)] [overflow-wrap:anywhere]"
+            >
+              {{ fmt.currency(r.period.collected.total) }}
+            </p>
+            <p class="text-xs text-[var(--ff-text-muted)]">
+              Capital {{ fmt.currency(r.period.collected.capital) }}
+            </p>
+          </div>
+          <div
+            class="rounded-2xl border border-green-400/30 bg-green-500/10 p-4"
+            data-cy="lp-kpi-period-profit"
+          >
+            <p class="text-[10px] uppercase tracking-widest text-green-300">Ganancia obtenida</p>
+            <p class="mt-1 font-mono text-lg font-bold text-green-400 [overflow-wrap:anywhere]">
+              {{ fmt.currency(r.period.profit.total) }}
+            </p>
+            <p class="text-xs text-[var(--ff-text-muted)]">
+              {{ share(r.period.profit.total, r.period.collected.total) }} de lo cobrado
+            </p>
+          </div>
+          <div
+            class="rounded-2xl border border-red-400/30 bg-red-500/10 p-4"
+            data-cy="lp-kpi-write-offs"
+          >
+            <p class="text-[10px] uppercase tracking-widest text-red-300">Pérdida por castigos</p>
+            <p class="mt-1 font-mono text-lg font-bold text-red-400 [overflow-wrap:anywhere]">
+              {{ fmt.currency(r.period.writeOffs.capitalLost) }}
+            </p>
+            <p class="text-xs text-[var(--ff-text-muted)]">
+              {{ r.period.writeOffs.count }} castigados · capital no recuperado
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Composición: barras apiladas, progreso y barras por tramo -->
+      <section class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        @for (pie of pies(); track pie.id) {
+          <article
+            class="rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-4 md:p-5"
+            [attr.data-cy]="'lp-pie-' + pie.id"
+          >
+            <h4 class="text-sm font-semibold text-[var(--ff-text-primary)]">{{ pie.title }}</h4>
+            <p class="mb-4 text-xs text-[var(--ff-text-muted)]">{{ pie.subtitle }}</p>
+            @if (pie.empty) {
+              <p
+                class="py-8 text-center text-sm text-[var(--ff-text-muted)]"
+                [attr.data-cy]="'lp-pie-' + pie.id + '-empty'"
+              >
+                {{ pie.emptyText }}
+              </p>
+            } @else {
+              @if (pie.id === 'aging') {
+                <!-- Tramos en orden, cada barra medida contra el tramo más grande. -->
+                <ul class="space-y-3">
+                  @for (item of pie.legend; track item.label) {
+                    <li [class.opacity-40]="!item.value" data-cy="lp-legend-item">
+                      <div class="flex items-baseline gap-2 text-sm">
+                        <p class="min-w-0 flex-1 text-[var(--ff-text-secondary)]">
+                          {{ item.label }}
+                        </p>
+                        <span class="font-mono text-xs text-[var(--ff-text-muted)]">
+                          {{ fmt.currency(item.value) }}
+                        </span>
+                        <span
+                          class="w-14 shrink-0 text-right font-mono font-semibold text-[var(--ff-text-primary)]"
+                        >
+                          {{ formatPercent(item.percent) }}
+                        </span>
+                      </div>
+                      <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--ff-bg)]">
+                        <div
+                          class="h-full rounded-full"
+                          data-cy="lp-bar-fill"
+                          [style.width]="barWidth(item.value, pie.max)"
+                          [style.background]="item.color"
+                        ></div>
+                      </div>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                @if (pie.id === 'profit') {
+                  <!-- Dos partes de un mismo total: barra de progreso de lo cobrado. -->
+                  <p class="mb-2 font-mono text-2xl font-extrabold text-[var(--ff-text-primary)]">
+                    {{ formatPercent(pie.legend[0].percent) }} cobrado
+                  </p>
+                  <div
+                    class="h-3 w-full overflow-hidden rounded-full"
+                    data-cy="lp-meter"
+                    role="progressbar"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    [attr.aria-valuenow]="pie.legend[0].percent"
+                    [attr.aria-label]="pie.title"
+                    [style.background]="pie.legend[1].color"
+                  >
+                    <div
+                      class="h-full rounded-full"
+                      [style.width]="pie.legend[0].percent + '%'"
+                      [style.background]="pie.legend[0].color"
+                    ></div>
+                  </div>
+                } @else {
+                  <!-- Partes de un total: barra apilada, con 2px de separación entre partes. -->
+                  <div
+                    class="flex h-3 w-full gap-[2px] overflow-hidden rounded-full"
+                    data-cy="lp-stacked-bar"
+                    role="img"
+                    [attr.aria-label]="pie.title"
+                  >
+                    @for (item of pie.legend; track item.label) {
+                      @if (item.value) {
+                        <div
+                          class="h-full"
+                          data-cy="lp-stacked-segment"
+                          [style.width]="item.percent + '%'"
+                          [style.background]="item.color"
+                        ></div>
+                      }
+                    }
+                  </div>
+                }
+                <ul class="mt-4 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                  @for (item of pie.legend; track item.label) {
+                    <li
+                      class="flex items-start gap-2 text-sm"
+                      [class.opacity-40]="!item.value"
+                      data-cy="lp-legend-item"
+                    >
+                      <span
+                        class="mt-1.5 h-3 w-3 shrink-0 rounded-full"
+                        [style.background]="item.color"
+                      ></span>
+                      <div class="min-w-0 flex-1">
+                        <p class="text-[var(--ff-text-secondary)]">{{ item.label }}</p>
+                        <p class="font-mono text-xs text-[var(--ff-text-muted)]">
+                          {{ fmt.currency(item.value) }}
+                        </p>
+                      </div>
+                      <span class="shrink-0 font-mono font-semibold text-[var(--ff-text-primary)]">
+                        {{ formatPercent(item.percent) }}
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+            }
+          </article>
+        }
+      </section>
+
+      <!-- Evolución del período -->
+      <section
+        class="overflow-hidden rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)]"
+        data-cy="lp-series"
+      >
+        <div class="border-b border-[var(--ff-border-subtle)] px-5 py-4">
+          <h4 class="text-sm font-semibold text-[var(--ff-text-primary)]">
+            Evolución {{ groupLabel() }}
+          </h4>
+          <p class="text-xs text-[var(--ff-text-muted)]">
+            Prestado, cobrado y ganancia de cada tramo del período
+          </p>
+        </div>
+        @if (seriesRows().length === 0) {
+          <p
+            class="px-5 py-8 text-center text-sm text-[var(--ff-text-muted)]"
+            data-cy="lp-series-empty"
+          >
+            Sin movimientos en el período.
+          </p>
+        } @else {
+          <table class="hidden w-full text-sm md:table" data-cy="lp-series-table">
+            <thead>
+              <tr
+                class="border-b border-[var(--ff-border-subtle)] text-[10px] uppercase tracking-widest text-[var(--ff-text-muted)]"
+              >
+                <th class="px-5 py-3 text-left font-medium">Período</th>
+                <th class="px-5 py-3 text-right font-medium">Prestado</th>
+                <th class="px-5 py-3 text-right font-medium">Capital cobrado</th>
+                <th class="px-5 py-3 text-right font-medium">Interés</th>
+                <th class="px-5 py-3 text-right font-medium">Mora</th>
+                <th class="px-5 py-3 text-right font-medium">Renovaciones</th>
+                <th class="px-5 py-3 text-right font-medium">Ganancia</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of seriesRows(); track row.key) {
+                <tr
+                  class="border-b border-[var(--ff-border-subtle)] last:border-0"
+                  data-cy="lp-series-row"
+                >
+                  <td class="px-5 py-3 font-medium text-[var(--ff-text-primary)]">
+                    {{ row.label }}
+                  </td>
+                  <td class="px-5 py-3 text-right font-mono">{{ fmt.currency(row.disbursed) }}</td>
+                  <td class="px-5 py-3 text-right font-mono">{{ fmt.currency(row.capital) }}</td>
+                  <td class="px-5 py-3 text-right font-mono">{{ fmt.currency(row.interest) }}</td>
+                  <td class="px-5 py-3 text-right font-mono">{{ fmt.currency(row.penalty) }}</td>
+                  <td class="px-5 py-3 text-right font-mono">{{ fmt.currency(row.renewals) }}</td>
+                  <td class="px-5 py-3 text-right font-mono font-semibold text-green-400">
+                    {{ fmt.currency(row.profit) }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <div class="divide-y divide-[var(--ff-border-subtle)] md:hidden">
+            @for (row of seriesRows(); track row.key) {
+              <div class="space-y-1 px-4 py-3 text-sm" data-cy="lp-series-card">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-[var(--ff-text-primary)]">{{ row.label }}</span>
+                  <span class="font-mono font-semibold text-green-400">{{
+                    fmt.currency(row.profit)
+                  }}</span>
+                </div>
+                <div class="flex justify-between text-xs text-[var(--ff-text-muted)]">
+                  <span>Prestado</span
+                  ><span class="font-mono">{{ fmt.currency(row.disbursed) }}</span>
+                </div>
+                <div class="flex justify-between text-xs text-[var(--ff-text-muted)]">
+                  <span>Capital cobrado</span
+                  ><span class="font-mono">{{ fmt.currency(row.capital) }}</span>
+                </div>
+                <div class="flex justify-between text-xs text-[var(--ff-text-muted)]">
+                  <span>Interés</span
+                  ><span class="font-mono">{{ fmt.currency(row.interest) }}</span>
+                </div>
+                <div class="flex justify-between text-xs text-[var(--ff-text-muted)]">
+                  <span>Mora</span><span class="font-mono">{{ fmt.currency(row.penalty) }}</span>
+                </div>
+                <div class="flex justify-between text-xs text-[var(--ff-text-muted)]">
+                  <span>Renovaciones</span
+                  ><span class="font-mono">{{ fmt.currency(row.renewals) }}</span>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  }
+</div>

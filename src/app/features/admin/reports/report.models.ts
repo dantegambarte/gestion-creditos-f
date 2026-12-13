@@ -234,7 +234,8 @@ export type ReportTab =
   | 'products'
   | 'upcoming'
   | 'cashConversions'
-  | 'cashMovements';
+  | 'cashMovements'
+  | 'loansProfitability';
 
 export type CashMovementType =
   | 'COBRO'
