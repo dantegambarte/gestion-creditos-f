@@ -10,6 +10,10 @@ import { DateService } from '../../../core/services/date.service';
 import { FormatService } from '../../../core/services/format.service';
 import { GeneratedPlanillaResult, PlanillaEntry } from '../models/interface/sheet';
 import { formatIsoDate } from '../../../shared/utils/date-format.util';
+import {
+  INSTALLMENT_STATUS_LABELS,
+  InstallmentStatus,
+} from '../../../shared/models/installment-status';
 
 /** Medidas del PDF de la planilla: distancias en mm y tamaños de fuente en pt. */
 export const PDF_LAYOUT = {
@@ -56,6 +60,24 @@ export const PDF_LAYOUT = {
     footer: 7,
   },
 } as const;
+
+/** Formas cortas, solo para el PDF, de las etiquetas que no entran en la columna VENCE. */
+export const PDF_STATUS_SHORT_LABELS: Partial<Record<InstallmentStatus, string>> = {
+  REFINANCED: 'Refinanc.',
+  PLAN_CHANGE_CANCELLED: 'Anulada',
+};
+
+/**
+ * Texto de estado que se imprime bajo el vencimiento. Un estado desconocido o vacío
+ * se imprime como "—" para no mostrar el código interno.
+ * @param status estado de cuota tal como lo manda el back
+ * @returns la etiqueta en mayúsculas, o "—"
+ */
+function pdfStatusLabel(status: string): string {
+  if (!Object.prototype.hasOwnProperty.call(INSTALLMENT_STATUS_LABELS, status)) return '—';
+  const known = status as InstallmentStatus;
+  return (PDF_STATUS_SHORT_LABELS[known] ?? INSTALLMENT_STATUS_LABELS[known]).toUpperCase();
+}
 
 /** Bloque del PDF con las filas de un mismo cliente y su aviso de deuda. */
 export interface PdfCustomerGroup {
@@ -435,7 +457,7 @@ export class CollectionPdfService {
       });
       setFont(FONT.status, 'bold');
       setColor(statusColor(entry.paymentStatus));
-      doc.text(entry.paymentStatus.toUpperCase(), COLS.ven.x + COLS.ven.w / 2, innerSecond, {
+      doc.text(pdfStatusLabel(entry.paymentStatus), COLS.ven.x + COLS.ven.w / 2, innerSecond, {
         align: 'center',
       });
 
@@ -488,13 +510,12 @@ export class CollectionPdfService {
 
     function statusColor(status: string): readonly [number, number, number] {
       switch (status) {
-        case 'EN_MORA':
+        case 'OVERDUE':
           return [185, 28, 28];
-        case 'PARCIAL':
+        case 'PARTIAL':
           return [180, 83, 9];
-        case 'COBRADO':
+        case 'PAID':
           return [21, 128, 61];
-        case 'PENDIENTE':
         default:
           return [55, 65, 81];
       }
@@ -626,7 +647,8 @@ export class CollectionPdfService {
       amount: item.remainingAmount ?? item.amountDue,
       paidAmount: item.amountPaid,
       dueDate: item.dueDate,
-      paymentStatus: this.mapInstallmentStatus(item.installmentStatus),
+      // Estado del back: la etiqueta y el color se resuelven al dibujar.
+      paymentStatus: item.installmentStatus ?? '',
       collectionReference: item.collectionReference,
       additionalInstallmentsCount: item.additionalInstallmentsCount,
       customerId: item.customerId,
@@ -641,16 +663,6 @@ export class CollectionPdfService {
       sheetId: detail.id,
       entries,
     };
-  }
-
-  private mapInstallmentStatus(status: string): string {
-    const map: Record<string, string> = {
-      PENDING: 'PENDIENTE',
-      OVERDUE: 'EN_MORA',
-      PARTIAL: 'PARCIAL',
-      PAID: 'COBRADO',
-    };
-    return map[status] ?? status;
   }
 
   private formatDate(iso: string): string {

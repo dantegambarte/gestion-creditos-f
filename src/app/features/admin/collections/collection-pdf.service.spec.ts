@@ -9,6 +9,8 @@ import {
 import { PlanillaEntry } from '../models/interface/sheet';
 import { FormatService } from '../../../core/services/format.service';
 import { formatIsoDate } from '../../../shared/utils/date-format.util';
+import { InstallmentStatus } from '../../../shared/models/installment-status';
+import { jsPDF } from 'jspdf';
 
 describe('CollectionPdfService.mapDetailToResult', () => {
   it('el total del encabezado coincide con la suma de filas en cuotas parciales', () => {
@@ -59,7 +61,7 @@ describe('PDF agrupado por cliente (#197)', () => {
     amount: 100,
     paidAmount: 0,
     dueDate: '2026-12-01',
-    paymentStatus: 'EN_MORA',
+    paymentStatus: 'OVERDUE',
     collectionReference: '',
     additionalInstallmentsCount: additional,
     customerId,
@@ -594,6 +596,97 @@ describe('PDF: recuadro por cliente (#235)', () => {
         );
         expect(holder).toBeTrue();
       });
+    });
+  });
+});
+
+describe('PDF: estados de cuota en español (#235)', () => {
+  /** Etiqueta impresa esperada por estado; el Record obliga a cubrirlos todos. */
+  const PRINTED: Record<InstallmentStatus, string> = {
+    PENDING: 'PENDIENTE',
+    OVERDUE: 'VENCIDA',
+    PAID: 'PAGADA',
+    PARTIAL: 'PARCIAL',
+    REFINANCED: 'REFINANC.',
+    PLAN_CHANGE_CANCELLED: 'ANULADA',
+    WRITTEN_OFF: 'CASTIGADA',
+    WAIVED: 'CONDONADA',
+    SETTLED: 'LIQUIDADA',
+  };
+
+  /** Dibuja el PDF de una sola cuota con el estado dado. */
+  const build = (installmentStatus: string | null | undefined): string =>
+    TestBed.inject(CollectionPdfService)
+      .buildDocument({
+        id: 'sheet-235',
+        collectorId: 'c1',
+        collectorName: 'Luis',
+        sheetDate: '2026-12-01',
+        items: [
+          {
+            customerName: 'Ana',
+            customerId: 'c-ana',
+            amountDue: 100,
+            amountPaid: 0,
+            remainingAmount: null,
+            installmentNumber: 1,
+            dueDate: '2026-11-15',
+            installmentStatus,
+            collectionReference: 'REF',
+            additionalInstallmentsCount: 0,
+          },
+        ],
+      } as any)
+      .output();
+
+  Object.entries(PRINTED).forEach(([status, label]) => {
+    it(`imprime ${status} como "${label}" y entra en la columna VENCE`, () => {
+      expect(build(status)).toContain(`(${label}) Tj`);
+      expect(label).not.toContain('_');
+      const doc = new jsPDF('p', 'mm', 'a4');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(PDF_LAYOUT.font.status);
+      expect(doc.getTextWidth(label)).toBeLessThanOrEqual(PDF_LAYOUT.columns.dueDate);
+    });
+  });
+
+  /** Bloque de texto del PDF que dibuja la cadena dada. */
+  const block = (raw: string, text: string): string =>
+    raw.match(new RegExp(`BT(?:(?!ET)[\\s\\S])*?\\(${text}\\) Tj`))?.[0] ?? '';
+
+  /** Color y texto codificado que jsPDF escribe para la cadena y el color dados. */
+  const reference = (text: string, rgb: [number, number, number]) => {
+    const doc = new jsPDF('p', 'mm', 'a4');
+    doc.setTextColor(...rgb);
+    doc.text(text, 10, 10);
+    const raw = doc.output();
+    return {
+      color: raw.match(/BT(?:(?!ET)[\s\S])*?([\d.]+ (?:[\d.]+ [\d.]+ rg|g))\s/)?.[1] as string,
+      encoded: raw.match(/\((.*)\) Tj/)?.[1] as string,
+    };
+  };
+
+  ['SOME_NEW_STATUS', 'toString', '', null, undefined].forEach((status) => {
+    it(`un estado desconocido (${JSON.stringify(status)}) se imprime como "—" en gris`, () => {
+      const dash = reference('—', [55, 65, 81]);
+      const raw = build(status);
+      expect(block(raw, dash.encoded)).toContain(dash.color);
+      if (status) expect(raw).not.toContain(`(${status.toUpperCase()}) Tj`);
+    });
+  });
+
+  const COLORS: [InstallmentStatus, [number, number, number]][] = [
+    ['OVERDUE', [185, 28, 28]],
+    ['PARTIAL', [180, 83, 9]],
+    ['PAID', [21, 128, 61]],
+    ['PENDING', [55, 65, 81]],
+    ['REFINANCED', [55, 65, 81]],
+  ];
+  COLORS.forEach(([status, rgb]) => {
+    it(`${status} se imprime con el color que corresponde a su estado`, () => {
+      const expected = reference(PRINTED[status], rgb);
+      expect(expected.color).toBeTruthy();
+      expect(block(build(status), expected.encoded)).toContain(expected.color);
     });
   });
 });
