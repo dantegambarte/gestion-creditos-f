@@ -155,6 +155,22 @@ describe('paginatePlanillaBlocks', () => {
     expect(pages[0][1].kind).toBe('row');
     expect(pages.flat().length).toBe(blocks.length);
   });
+
+  it('cuenta la separación solo entre clientes de una misma página', () => {
+    // Dos clientes de 21 más una separación de 1: justo 43.
+    const blocks = [header([14]), row(14), header([14]), row(14)];
+    expect(paginatePlanillaBlocks(blocks, 43, { gap: 1 }).length).toBe(1);
+    expect(paginatePlanillaBlocks(blocks, 42.9, { gap: 1 }).length).toBe(2);
+    // En la página nueva el primer cliente no paga separación.
+    expect(paginatePlanillaBlocks(blocks, 21, { gap: 1 }).length).toBe(2);
+  });
+
+  it('reserva el encabezado de continuación en las páginas de un cliente partido', () => {
+    // Página 1: 7 + 14 + 14 = 35. Página 2: 7 de continuación + 14 + 14 = 35.
+    const blocks = [header([14, 14, 14, 14]), row(14), row(14), row(14), row(14)];
+    expect(paginatePlanillaBlocks(blocks, 35, { continuationHeight: 7 }).length).toBe(2);
+    expect(paginatePlanillaBlocks(blocks, 35, { continuationHeight: 7.1 }).length).toBe(3);
+  });
 });
 
 describe('PDF compacto (#235)', () => {
@@ -197,10 +213,10 @@ describe('PDF compacto (#235)', () => {
     expect(secondLineY - firstLineY).toBeGreaterThanOrEqual(4);
   });
 
-  it('entran 17 clientes de una cuota por página y el 18 pasa a la segunda', () => {
+  it('entran 16 clientes de una cuota por página y el 17 pasa a la segunda', () => {
     const svc = TestBed.inject(CollectionPdfService);
-    expect(svc.buildDocument(detail(17)).getNumberOfPages()).toBe(1);
-    expect(svc.buildDocument(detail(18)).getNumberOfPages()).toBe(2);
+    expect(svc.buildDocument(detail(16)).getNumberOfPages()).toBe(1);
+    expect(svc.buildDocument(detail(17)).getNumberOfPages()).toBe(2);
   });
 
   it('dibuja el vencimiento en negrita 8,5 pt', () => {
@@ -370,5 +386,214 @@ describe('PDF: direcciones largas en el encabezado del cliente (#235)', () => {
       });
     });
     expect(pages.flat().filter((t) => t.text === long).length).toBe(customers.length);
+  });
+});
+
+describe('PDF: recuadro por cliente (#235)', () => {
+  /** Rectángulo en mm, con origen arriba a la izquierda. */
+  interface Box {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+  }
+
+  /** Texto dibujado, en mm; size en pt. */
+  interface Drawn {
+    text: string;
+    x: number;
+    y: number;
+    size: number;
+  }
+
+  /** Lee de cada página los recuadros de cliente, rellenos, líneas y textos. */
+  const drawnPages = (doc: any) => {
+    const k = doc.internal.scaleFactor;
+    const pageH = doc.internal.pageSize.getHeight();
+    const mmY = (v: string): number => pageH - Number(v) / k;
+    const num = '(-?[\\d.]+)';
+    return (doc.internal.pages as string[][]).slice(1).map((page) => {
+      const raw = page.join('\n');
+      /** Rectángulos pintados con el operador dado (S: trazo, f: relleno). */
+      const rects = (paint: string): Box[] =>
+        Array.from(
+          raw.matchAll(new RegExp(`${num} ${num} ${num} ${num} re\\s+${paint}\\b`, 'g')),
+          (m) => ({
+            left: Number(m[1]) / k,
+            top: mmY(m[2]),
+            right: (Number(m[1]) + Number(m[3])) / k,
+            bottom: mmY(m[2]) - Number(m[4]) / k,
+          }),
+        );
+      const lines = Array.from(
+        raw.matchAll(new RegExp(`${num} ${num} m\\s+${num} ${num} l\\s+S`, 'g')),
+        (m) => ({ x1: Number(m[1]) / k, y: mmY(m[2]), x2: Number(m[3]) / k }),
+      );
+      const texts: Drawn[] = Array.from(
+        raw.matchAll(
+          /\/F\d+ ([\d.]+) Tf(?:(?!ET)[\s\S])*?([-\d.]+) ([-\d.]+) Td\s+\(((?:\\.|[^\\)])*)\) Tj/g,
+        ),
+        (m) => ({
+          size: Number(m[1]),
+          x: Number(m[2]) / k,
+          y: mmY(m[3]),
+          text: m[4].replace(/\\(.)/g, '$1'),
+        }),
+      );
+      // El recuadro del encabezado de página también es un trazo: se descarta por su alto.
+      const frames = rects('S').filter(
+        (r) => Math.abs(r.bottom - r.top - PDF_LAYOUT.pageHeader.height) > 0.1,
+      );
+      return { frames, fills: rects('f'), lines, texts };
+    });
+  };
+
+  /** Dibuja el PDF con las cuotas indicadas por cliente. */
+  const build = (installments: number[]): any =>
+    TestBed.inject(CollectionPdfService).buildDocument({
+      id: 'sheet-235',
+      collectorId: 'c1',
+      collectorName: 'Luis',
+      sheetDate: '2026-12-01',
+      items: installments.flatMap((count, c) =>
+        Array.from({ length: count }, (_, n) => ({
+          customerName: `Cliente ${c + 1}`,
+          customerId: `c-${c + 1}`,
+          customerOverdueInstallmentsCount: 3,
+          customerPhone: '1155550000',
+          customerAddress: 'Calle Falsa 123',
+          creditId: `cr-${c + 1}`,
+          creditType: 'SALE',
+          installmentNumber: n + 1,
+          amountDue: 1500,
+          amountPaid: 0,
+          remainingAmount: null,
+          dueDate: '2026-11-15',
+          installmentStatus: 'PENDING',
+          collectionReference: `REF-${c + 1}-${n + 1};`,
+          additionalInstallmentsCount: 0,
+        })),
+      ),
+    } as any);
+
+  /** Indica si el texto queda dentro del recuadro. */
+  const inside = (t: Drawn, f: Box): boolean =>
+    t.x > f.left && t.x < f.right && t.y > f.top && t.y < f.bottom;
+
+  it('dibuja un recuadro por cliente, no por cuota, con su encabezado y sus filas', () => {
+    const [page] = drawnPages(build([3, 1, 2]));
+    expect(page.frames.length).toBe(3);
+    [3, 1, 2].forEach((count, c) => {
+      const frame = page.frames[c];
+      const own = page.texts.filter(
+        (t) => t.text === `CLIENTE ${c + 1}` || t.text.startsWith(`REF-${c + 1}-`),
+      );
+      expect(own.length).toBe(count + 1);
+      own.forEach((t) => expect(inside(t, frame)).toBeTrue());
+      expect(page.texts.filter((t) => t.text.startsWith('REF-') && inside(t, frame)).length).toBe(
+        count,
+      );
+      // El relleno gris del encabezado arranca en el borde del recuadro, sin sobresalir.
+      expect(page.fills.some((f) => Math.abs(f.top - frame.top) < 0.05)).toBeTrue();
+    });
+  });
+
+  it('un cliente partido entre dos hojas tiene un recuadro cerrado en cada una', () => {
+    const pages = drawnPages(build([40]));
+    expect(pages.length).toBe(2);
+    pages.forEach((page) => {
+      expect(page.frames.length).toBe(1);
+      const rows = page.texts.filter((t) => t.text.startsWith('REF-1-'));
+      expect(rows.length).toBeGreaterThan(0);
+      rows.forEach((r) => expect(inside(r, page.frames[0])).toBeTrue());
+    });
+  });
+
+  it('repite el nombre con "(continúa)" en cada hoja siguiente, dentro del recuadro', () => {
+    const pages = drawnPages(build([60]));
+    const continued = 'CLIENTE 1 (continúa)';
+    const { marginBottom, footerHeight } = PDF_LAYOUT.page;
+
+    expect(pages.length).toBe(3);
+    pages.forEach((page, i) => {
+      const [frame] = page.frames;
+      const bands = page.texts.filter((t) => t.text.includes('(continúa)'));
+      expect(bands.map((t) => t.text)).toEqual(i === 0 ? [] : [continued]);
+      const rows = page.texts.filter((t) => t.text.startsWith('REF-1-'));
+      bands.forEach((band) => {
+        expect(inside(band, frame)).toBeTrue();
+        expect(band.y).toBeLessThan(rows[0].y);
+        expect(page.fills.some((f) => Math.abs(f.top - frame.top) < 0.05)).toBeTrue();
+        // Solo el nombre: sin contacto, aviso ni cantidad de cuotas.
+        expect(page.texts.filter((t) => Math.abs(t.y - band.y) < 0.05).length).toBe(1);
+      });
+      expect(frame.bottom).toBeLessThanOrEqual(297 - marginBottom - footerHeight);
+    });
+    const refs = pages
+      .flatMap((p) => p.texts)
+      .filter((t) => t.text.startsWith('REF-'))
+      .map((t) => t.text);
+    expect(refs).toEqual(Array.from({ length: 60 }, (_, n) => `REF-1-${n + 1};`));
+  });
+
+  it('sin clientes partidos no imprime "(continúa)"', () => {
+    const pages = drawnPages(build(Array.from({ length: 30 }, () => 1)));
+    expect(pages.length).toBe(2);
+    expect(pages.flatMap((p) => p.texts).some((t) => t.text.includes('continúa'))).toBeFalse();
+  });
+
+  it('separa los recuadros de clientes consecutivos según las constantes', () => {
+    const [page] = drawnPages(build([3, 1, 2]));
+    const { gap, insetY } = PDF_LAYOUT.customerFrame;
+    expect(page.frames.length).toBe(3);
+    page.frames.slice(1).forEach((frame, i) => {
+      expect(frame.top - page.frames[i].bottom).toBeCloseTo(gap + insetY * 2, 1);
+    });
+  });
+
+  it('el borde no toca textos ni renglones, no se encima y respeta los márgenes', () => {
+    const doc = build([3, 1, 40, 2, 5]);
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const k = doc.internal.scaleFactor;
+    const { marginX, marginTop, marginBottom, footerHeight } = PDF_LAYOUT.page;
+    const pages = drawnPages(doc);
+    const half = PDF_LAYOUT.customerFrame.lineWidth / 2;
+    const tolerance = 0.01;
+
+    expect(pages.length).toBeGreaterThan(1);
+    pages.forEach((page) => {
+      expect(page.frames.length).toBeGreaterThan(0);
+      page.frames.forEach((frame, i) => {
+        expect(frame.left - half).toBeGreaterThanOrEqual(marginX - tolerance);
+        expect(frame.right + half).toBeLessThanOrEqual(pageW - marginX + tolerance);
+        expect(frame.top - half).toBeGreaterThanOrEqual(marginTop);
+        expect(frame.bottom + half).toBeLessThanOrEqual(pageH - marginBottom - footerHeight);
+        const next = page.frames[i + 1];
+        if (next) expect(next.top - half).toBeGreaterThan(frame.bottom + half);
+
+        [frame.top, frame.bottom].forEach((edge) => {
+          page.texts.forEach((t) => {
+            // Caja aproximada de Helvetica: 0,75 em sobre la base y 0,25 em debajo.
+            const em = t.size / k;
+            const clear = edge + half < t.y - em * 0.75 || edge - half > t.y + em * 0.25;
+            expect(clear).withContext(`${t.text} / ${edge}`).toBeTrue();
+          });
+        });
+      });
+      // Renglones para escribir a mano: enteros dentro de un recuadro, sin tocar el borde.
+      const handwriting = page.lines.filter((l) => l.x1 > marginX + PDF_LAYOUT.columns.customer);
+      expect(handwriting.length).toBeGreaterThan(0);
+      handwriting.forEach((l) => {
+        const holder = page.frames.some(
+          (f) =>
+            l.x1 > f.left + half &&
+            l.x2 < f.right - half &&
+            l.y > f.top + half &&
+            l.y < f.bottom - half,
+        );
+        expect(holder).toBeTrue();
+      });
+    });
   });
 });

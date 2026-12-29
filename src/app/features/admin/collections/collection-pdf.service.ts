@@ -35,6 +35,11 @@ export const PDF_LAYOUT = {
     amountOffsetY: 1.5,
   },
   handwriting: { collectedLineX: 12, notesLineX: 15, lineOffsetY: 0.5 },
+  /**
+   * Recuadro de cada cliente. Entre los bordes de dos clientes queda gap + 2*insetY;
+   * el inset no suma alto y gap se presupuesta en la paginación.
+   */
+  customerFrame: { lineWidth: 0.4, insetY: 0.3, gap: 0.5 },
   font: {
     title: 11,
     folio: 7.5,
@@ -76,9 +81,16 @@ export interface PdfPageBlock {
  * que una página, solo se garantiza que el encabezado vaya con su primera fila.
  * @param blocks encabezados de cliente y filas, en orden
  * @param budget alto disponible para filas en cada página
+ * @param spacing alto extra a presupuestar: gap entre clientes de una misma página y
+ * continuationHeight al tope de una página que continúa un cliente
  * @returns los bloques agrupados por página
  */
-export function paginatePlanillaBlocks<T extends PdfPageBlock>(blocks: T[], budget: number): T[][] {
+export function paginatePlanillaBlocks<T extends PdfPageBlock>(
+  blocks: T[],
+  budget: number,
+  spacing: { gap?: number; continuationHeight?: number } = {},
+): T[][] {
+  const { gap = 0, continuationHeight = 0 } = spacing;
   const pages: T[][] = [];
   let bucket: T[] = [];
   let used = 0;
@@ -88,13 +100,15 @@ export function paginatePlanillaBlocks<T extends PdfPageBlock>(blocks: T[], budg
       const whole = b.groupHeight ?? b.height;
       required = whole <= budget ? whole : b.height + (b.pairedRowHeight ?? 0);
     }
-    if (used + required > budget && bucket.length > 0) {
+    /** Separación previa: solo un encabezado que no abre la página. */
+    const gapBefore = (): number => (b.kind === 'header' && bucket.length > 0 ? gap : 0);
+    if (used + gapBefore() + required > budget && bucket.length > 0) {
       pages.push(bucket);
       bucket = [];
-      used = 0;
+      used = b.kind === 'row' ? continuationHeight : 0;
     }
+    used += gapBefore() + b.height;
     bucket.push(b);
-    used += b.height;
   }
   if (bucket.length > 0) pages.push(bucket);
   return pages;
@@ -179,6 +193,7 @@ export class CollectionPdfService {
     // ── Layout constants (mm) ───────────────────────────────────────────────
     const { page: PAGE, pageHeader: HEAD, tableHeader: TABLE, columns: COLUMNS } = PDF_LAYOUT;
     const { customerHeader: CUSTOMER, row: ROW, handwriting: HAND, font: FONT } = PDF_LAYOUT;
+    const { customerFrame: FRAME } = PDF_LAYOUT;
     const PAGE_W = doc.internal.pageSize.getWidth();
     const PAGE_H = doc.internal.pageSize.getHeight();
     const MARGIN_X = PAGE.marginX;
@@ -363,6 +378,18 @@ export class CollectionPdfService {
       };
     };
 
+    /** Dibuja la franja gris de un encabezado de cliente, con su línea inferior y el nombre. */
+    const drawNameBand = (yTop: number, height: number, name: string): void => {
+      doc.setFillColor(COLOR_HEADER_BG[0], COLOR_HEADER_BG[1], COLOR_HEADER_BG[2]);
+      // El relleno arranca en el borde del recuadro del cliente para no sobresalir.
+      doc.rect(MARGIN_X, yTop + FRAME.insetY, CONTENT_W, height - FRAME.insetY, 'F');
+      setStroke(COLOR_BORDER_STRONG, 0.5);
+      doc.line(MARGIN_X, yTop + height, MARGIN_X + CONTENT_W, yTop + height);
+      setFont(FONT.customerName, 'bold');
+      setColor(COLOR_TEXT);
+      doc.text(name, MARGIN_X + CUSTOMER.paddingX, yTop + CUSTOMER.textY);
+    };
+
     /** Dibuja el encabezado de un cliente con su contacto, aviso y cantidad de cuotas. */
     const drawCustomerHeader = (yTop: number, measure: CustomerHeaderMeasure): void => {
       const { height, inlineContact, extraLines, nameText, nameW, countLabel, countW, notice } =
@@ -370,10 +397,7 @@ export class CollectionPdfService {
       const textY = yTop + CUSTOMER.textY;
       const leftX = MARGIN_X + CUSTOMER.paddingX;
       const rightX = MARGIN_X + CONTENT_W - CUSTOMER.paddingX;
-      doc.setFillColor(COLOR_HEADER_BG[0], COLOR_HEADER_BG[1], COLOR_HEADER_BG[2]);
-      doc.rect(MARGIN_X, yTop, CONTENT_W, height, 'F');
-      setStroke(COLOR_BORDER_STRONG, 0.5);
-      doc.line(MARGIN_X, yTop + height, MARGIN_X + CONTENT_W, yTop + height);
+      drawNameBand(yTop, height, nameText);
       setFont(FONT.customerMeta, 'normal');
       setColor(COLOR_MUTED);
       doc.text(countLabel, rightX, textY, { align: 'right' });
@@ -382,11 +406,8 @@ export class CollectionPdfService {
         setColor([185, 28, 28]);
         doc.text(notice, rightX - countW, textY, { align: 'right' });
       }
-      setFont(FONT.customerName, 'bold');
-      setColor(COLOR_TEXT);
-      doc.text(nameText, leftX, textY);
       setFont(FONT.customerMeta, 'normal');
-      setColor(COLOR_MUTED);
+      setColor(COLOR_TEXT);
       if (inlineContact) doc.text(inlineContact, leftX + nameW, textY);
       extraLines.forEach((line, i) => {
         doc.text(line, leftX, textY + (i + 1) * CUSTOMER.extraLineStep);
@@ -445,6 +466,23 @@ export class CollectionPdfService {
         innerSecond + HAND.lineOffsetY,
         gesLineEnd,
         innerSecond + HAND.lineOffsetY,
+      );
+    };
+
+    /**
+     * Recuadra el tramo de un cliente en la página actual, con la tinta dentro del
+     * ancho de contenido.
+     * @param top altura donde empieza el tramo
+     * @param bottom altura donde termina
+     */
+    const drawCustomerFrame = (top: number, bottom: number): void => {
+      setStroke(COLOR_BORDER_STRONG, FRAME.lineWidth);
+      doc.rect(
+        MARGIN_X + FRAME.lineWidth / 2,
+        top + FRAME.insetY,
+        CONTENT_W - FRAME.lineWidth,
+        bottom - top - FRAME.insetY * 2,
+        'S',
       );
     };
 
@@ -529,26 +567,42 @@ export class CollectionPdfService {
       TABLE.gapAfter -
       PAGE.marginBottom -
       PAGE.footerHeight;
-    const pageBuckets = paginatePlanillaBlocks(blocks, pageRowsBudget);
+    const pageBuckets = paginatePlanillaBlocks(blocks, pageRowsBudget, {
+      gap: FRAME.gap,
+      continuationHeight: CUSTOMER.height,
+    });
     const totalPages = Math.max(pageBuckets.length, 1);
 
     // ── Render por página ────────────────────────────────────────────────────
+    // Nombre del último encabezado dibujado, para repetirlo si el cliente sigue en otra hoja.
+    let customerName = '';
     pageBuckets.forEach((page, pageIdx) => {
       if (pageIdx > 0) doc.addPage();
       drawPdfHeader();
       const tableY = MARGIN_TOP + HEAD.height + TABLE.gapBefore;
       drawTableHeader(tableY);
       let y = tableY + TABLE.height + TABLE.gapAfter;
-      page.forEach((b) => {
+      // Un tramo por cliente: empieza en su encabezado o al tope de la página si continúa.
+      let segmentTop = y;
+      page.forEach((b, i) => {
         if (b.kind === 'header') {
+          if (i > 0) {
+            drawCustomerFrame(segmentTop, y);
+            y += FRAME.gap;
+          }
+          segmentTop = y;
+          customerName = b.measure.nameText;
           drawCustomerHeader(y, b.measure);
         } else {
+          if (i === 0) {
+            drawNameBand(y, CUSTOMER.height, `${customerName} (continúa)`);
+            y += CUSTOMER.height;
+          }
           drawRow(b.entry, y, b.refLines);
         }
         y += b.height;
       });
-      setStroke(COLOR_BORDER_STRONG, 0.4);
-      doc.line(MARGIN_X, y, MARGIN_X + CONTENT_W, y);
+      drawCustomerFrame(segmentTop, y);
       drawFooter(pageIdx + 1, totalPages);
     });
 
