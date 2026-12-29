@@ -26,7 +26,7 @@ export const PDF_LAYOUT = {
   tableHeader: { gapBefore: 1, height: 5, textY: 3.5, gapAfter: 0.5 },
   /** La columna de gestión ocupa el ancho restante. */
   columns: { customer: 84, dueDate: 18, expected: 24, textInset: 1.5 },
-  customerHeader: { height: 5, textY: 3.5, paddingX: 2, gap: 4 },
+  customerHeader: { height: 5, textY: 3.5, paddingX: 2, gap: 4, extraLineStep: 3.2 },
   row: {
     height: 9.4,
     firstLineY: 3.7,
@@ -296,48 +296,101 @@ export class CollectionPdfService {
       return extra ? [refLines[0], extra] : refLines;
     };
 
-    /** Dibuja el encabezado de un cliente con su contacto, aviso y cantidad de cuotas. */
-    const drawCustomerHeader = (
-      yTop: number,
+    type CustomerHeaderMeasure = {
+      height: number;
+      inlineContact: string;
+      extraLines: string[];
+      nameText: string;
+      nameW: number;
+      countLabel: string;
+      /** Ancho reservado a la derecha para el contador, incluida su separación. */
+      countW: number;
+      notice: string | null;
+    };
+
+    /**
+     * Mide el encabezado de un cliente: el contacto que no entra junto al nombre pasa,
+     * completo, a líneas adicionales.
+     * @returns textos y anchos a dibujar, con el alto total del encabezado
+     */
+    const measureCustomerHeader = (
       customerName: string,
       cuotasCount: number,
       phone: string,
       address: string,
       notice: string | null,
-    ): void => {
+    ): CustomerHeaderMeasure => {
+      setFont(FONT.customerMeta, 'normal');
+      const countLabel = `${cuotasCount} ${cuotasCount === 1 ? 'cuota' : 'cuotas'}`;
+      const countW = doc.getTextWidth(countLabel) + CUSTOMER.gap;
+      let noticeW = 0;
+      if (notice) {
+        setFont(FONT.customerMeta, 'bold');
+        noticeW = doc.getTextWidth(notice) + CUSTOMER.gap;
+      }
+      setFont(FONT.customerName, 'bold');
+      const nameText = (customerName ?? '').toUpperCase();
+      const nameW = doc.getTextWidth(nameText);
+      const fullW = CONTENT_W - CUSTOMER.paddingX * 2;
+      const freeW = fullW - nameW - countW - noticeW;
+
+      setFont(FONT.customerMeta, 'normal');
+      /** Indica si el texto entra entero en el espacio libre de la línea del nombre. */
+      const fits = (text: string): boolean =>
+        freeW > 0 && (doc.splitTextToSize(text, freeW) as string[]).length === 1;
+      const tel = phone ? `Tel: ${phone}` : '';
+      const contact = [tel, address].filter(Boolean).join('  ·  ');
+      let inlineContact = '';
+      let overflow = contact;
+      if (contact && fits(`  ·  ${contact}`)) {
+        inlineContact = `  ·  ${contact}`;
+        overflow = '';
+      } else if (tel && fits(`  ·  ${tel}`)) {
+        inlineContact = `  ·  ${tel}`;
+        overflow = address;
+      }
+      const extraLines = overflow ? (doc.splitTextToSize(overflow, fullW) as string[]) : [];
+
+      return {
+        height: CUSTOMER.height + extraLines.length * CUSTOMER.extraLineStep,
+        inlineContact,
+        extraLines,
+        nameText,
+        nameW,
+        countLabel,
+        countW,
+        notice,
+      };
+    };
+
+    /** Dibuja el encabezado de un cliente con su contacto, aviso y cantidad de cuotas. */
+    const drawCustomerHeader = (yTop: number, measure: CustomerHeaderMeasure): void => {
+      const { height, inlineContact, extraLines, nameText, nameW, countLabel, countW, notice } =
+        measure;
       const textY = yTop + CUSTOMER.textY;
+      const leftX = MARGIN_X + CUSTOMER.paddingX;
       const rightX = MARGIN_X + CONTENT_W - CUSTOMER.paddingX;
       doc.setFillColor(COLOR_HEADER_BG[0], COLOR_HEADER_BG[1], COLOR_HEADER_BG[2]);
-      doc.rect(MARGIN_X, yTop, CONTENT_W, CUSTOMER.height, 'F');
+      doc.rect(MARGIN_X, yTop, CONTENT_W, height, 'F');
       setStroke(COLOR_BORDER_STRONG, 0.5);
-      doc.line(MARGIN_X, yTop + CUSTOMER.height, MARGIN_X + CONTENT_W, yTop + CUSTOMER.height);
+      doc.line(MARGIN_X, yTop + height, MARGIN_X + CONTENT_W, yTop + height);
       setFont(FONT.customerMeta, 'normal');
       setColor(COLOR_MUTED);
-      const countLabel = `${cuotasCount} ${cuotasCount === 1 ? 'cuota' : 'cuotas'}`;
       doc.text(countLabel, rightX, textY, { align: 'right' });
-      let countW = doc.getTextWidth(countLabel) + CUSTOMER.gap;
       if (notice) {
         setFont(FONT.customerMeta, 'bold');
         setColor([185, 28, 28]);
         doc.text(notice, rightX - countW, textY, { align: 'right' });
-        countW += doc.getTextWidth(notice) + CUSTOMER.gap;
       }
       setFont(FONT.customerName, 'bold');
       setColor(COLOR_TEXT);
-      const nameText = (customerName ?? '').toUpperCase();
-      doc.text(nameText, MARGIN_X + CUSTOMER.paddingX, textY);
-      const nameW = doc.getTextWidth(nameText);
-      const contactParts: string[] = [];
-      if (phone) contactParts.push(`Tel: ${phone}`);
-      if (address) contactParts.push(address);
-      if (contactParts.length > 0) {
-        setFont(FONT.customerMeta, 'normal');
-        setColor(COLOR_MUTED);
-        const contactRaw = `  ·  ${contactParts.join('  ·  ')}`;
-        const maxW = CONTENT_W - nameW - countW - CUSTOMER.paddingX * 2;
-        const contactFit = (doc.splitTextToSize(contactRaw, maxW) as string[])[0] ?? contactRaw;
-        doc.text(contactFit, MARGIN_X + CUSTOMER.paddingX + nameW, textY);
-      }
+      doc.text(nameText, leftX, textY);
+      setFont(FONT.customerMeta, 'normal');
+      setColor(COLOR_MUTED);
+      if (inlineContact) doc.text(inlineContact, leftX + nameW, textY);
+      extraLines.forEach((line, i) => {
+        doc.text(line, leftX, textY + (i + 1) * CUSTOMER.extraLineStep);
+      });
     };
 
     /** Dibuja una cuota: referencia, vencimiento, estado, monto y líneas de gestión. */
@@ -424,13 +477,9 @@ export class CollectionPdfService {
       | {
           kind: 'header';
           height: number;
-          customerName: string;
-          cuotasCount: number;
           pairedRowHeight: number;
           groupHeight: number;
-          phone: string;
-          address: string;
-          notice: string | null;
+          measure: CustomerHeaderMeasure;
         }
       | {
           kind: 'row';
@@ -446,16 +495,19 @@ export class CollectionPdfService {
     groupPlanillaEntries(result.entries).forEach((group) => {
       const first = group.entries[0];
       const rowRefLines = group.entries.map((e) => measureRow(e));
+      const header = measureCustomerHeader(
+        first.clientName,
+        group.entries.length,
+        first.clientPhone ?? '',
+        first.clientAddress ?? '',
+        group.notice,
+      );
       blocks.push({
         kind: 'header',
-        height: CUSTOMER.height,
-        customerName: first.clientName,
-        cuotasCount: group.entries.length,
+        height: header.height,
         pairedRowHeight: ROW.height,
-        groupHeight: CUSTOMER.height + ROW.height * group.entries.length,
-        phone: first.clientPhone ?? '',
-        address: first.clientAddress ?? '',
-        notice: group.notice,
+        groupHeight: header.height + ROW.height * group.entries.length,
+        measure: header,
       });
       group.entries.forEach((entry, j) => {
         blocks.push({
@@ -489,7 +541,7 @@ export class CollectionPdfService {
       let y = tableY + TABLE.height + TABLE.gapAfter;
       page.forEach((b) => {
         if (b.kind === 'header') {
-          drawCustomerHeader(y, b.customerName, b.cuotasCount, b.phone, b.address, b.notice);
+          drawCustomerHeader(y, b.measure);
         } else {
           drawRow(b.entry, y, b.refLines);
         }

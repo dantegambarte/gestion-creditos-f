@@ -237,3 +237,138 @@ describe('PDF compacto (#235)', () => {
     expect(save).toHaveBeenCalledOnceWith('planilla-Juan-Perez-Gomez-2026-12-01.pdf');
   });
 });
+
+describe('PDF: direcciones largas en el encabezado del cliente (#235)', () => {
+  /** Texto dibujado en el PDF; x e y en pt con origen abajo a la izquierda. */
+  interface Drawn {
+    text: string;
+    x: number;
+    y: number;
+  }
+
+  /** Lee los textos dibujados en cada página. */
+  const drawnPages = (doc: any): Drawn[][] =>
+    (doc.internal.pages as string[][]).slice(1).map((page) => {
+      const op = /([-\d.]+) ([-\d.]+) Td\s+\(((?:\\.|[^\\)])*)\) Tj/g;
+      return Array.from(page.join('\n').matchAll(op), (m) => ({
+        x: Number(m[1]),
+        y: Number(m[2]),
+        text: m[3].replace(/\\(.)/g, '$1'),
+      }));
+    });
+
+  /** Dirección de N palabras distintas, separadas por un solo espacio. */
+  const address = (words: number): string =>
+    Array.from({ length: words }, (_, i) => `Manzana${i + 1}`).join(' ');
+
+  /** Ítem de planilla con referencia propia para ubicarlo en el PDF. */
+  const item = (customer: number, installment: number, customerAddress: string): any => ({
+    customerName: `Cliente ${customer}`,
+    customerId: `c-${customer}`,
+    customerOverdueInstallmentsCount: 3,
+    customerPhone: '1155550000',
+    customerAddress,
+    creditId: `cr-${customer}`,
+    creditType: 'SALE',
+    installmentNumber: installment,
+    amountDue: 1500,
+    amountPaid: 0,
+    remainingAmount: null,
+    dueDate: '2026-11-15',
+    installmentStatus: 'PENDING',
+    collectionReference: `REF-${customer}-${installment};`,
+    additionalInstallmentsCount: 0,
+  });
+
+  /** Dibuja el PDF de los ítems dados. */
+  const build = (items: any[]): any =>
+    TestBed.inject(CollectionPdfService).buildDocument({
+      id: 'sheet-235',
+      collectorId: 'c1',
+      collectorName: 'Luis',
+      sheetDate: '2026-12-01',
+      items,
+    } as any);
+
+  /** Textos del encabezado del primer cliente: nombre y lo que va debajo, antes de su fila. */
+  const headerOf = (texts: Drawn[]) => {
+    const name = texts.find((t) => t.text === 'CLIENTE 1') as Drawn;
+    const row = texts.find((t) => t.text === 'REF-1-1;') as Drawn;
+    return {
+      name,
+      sameLine: texts.filter((t) => t.y === name.y),
+      extra: texts.filter((t) => t.y < name.y && t.y > row.y && t.x === name.x),
+    };
+  };
+
+  it('la dirección corta queda en la línea del nombre y la larga pasa completa a la siguiente', () => {
+    const short = headerOf(drawnPages(build([item(1, 1, 'Calle Falsa 123')]))[0]);
+    expect(short.sameLine.some((t) => t.text.includes('Calle Falsa 123'))).toBeTrue();
+    expect(short.extra.length).toBe(0);
+
+    const long = address(12);
+    const doc = build([item(1, 1, long)]);
+    const header = headerOf(drawnPages(doc)[0]);
+    expect(header.sameLine.some((t) => t.text.includes('Tel: 1155550000'))).toBeTrue();
+    expect(header.extra.map((t) => t.text)).toEqual([long]);
+    expect(header.name.y - header.extra[0].y).toBeCloseTo(
+      PDF_LAYOUT.customerHeader.extraLineStep * doc.internal.scaleFactor,
+      1,
+    );
+  });
+
+  it('una dirección que no entra en dos líneas se imprime completa', () => {
+    const long = address(40);
+    const header = headerOf(drawnPages(build([item(1, 1, long)]))[0]);
+    expect(header.extra.length).toBeGreaterThan(1);
+    expect(header.extra.map((t) => t.text).join(' ')).toBe(long);
+  });
+
+  it('el aviso y el contador no se superponen con la dirección', () => {
+    const notice = 'Tiene 3 cuotas vencidas';
+    const long = build([item(1, 1, address(40))]);
+    const header = headerOf(drawnPages(long)[0]);
+    const step = PDF_LAYOUT.customerHeader.extraLineStep * long.internal.scaleFactor;
+    const fixed = header.sameLine.filter((t) => t.text === notice || t.text === '1 cuota');
+    expect(fixed.length).toBe(2);
+    expect(header.extra.length).toBeGreaterThan(0);
+    header.extra.forEach((line) => expect(header.name.y - line.y).toBeGreaterThan(step - 0.1));
+
+    const short = build([item(1, 1, 'Calle Falsa 123')]);
+    const inline = headerOf(drawnPages(short)[0]).sameLine;
+    const contact = inline.find((t) => t.text.includes('Calle Falsa 123')) as Drawn;
+    short.setFont('helvetica', 'normal');
+    short.setFontSize(PDF_LAYOUT.font.customerMeta);
+    const end = contact.x + short.getTextWidth(contact.text) * short.internal.scaleFactor;
+    expect(end).toBeLessThanOrEqual((inline.find((t) => t.text === notice) as Drawn).x);
+  });
+
+  it('el salto de página no separa al cliente de sus filas ni invade el pie', () => {
+    const long = address(12);
+    const customers = Array.from({ length: 20 }, (_, i) => i + 1);
+    const doc = build(
+      customers.flatMap((c) => (c % 3 === 0 ? [1, 2] : [1]).map((n) => item(c, n, long))),
+    );
+    const pages = drawnPages(doc);
+    const k = doc.internal.scaleFactor;
+    const pageH = doc.internal.pageSize.getHeight();
+    const { marginBottom, footerHeight } = PDF_LAYOUT.page;
+    const { firstLineY, height } = PDF_LAYOUT.row;
+
+    expect(pages.length).toBeGreaterThan(1);
+    customers.forEach((c) => {
+      const page = pages.find((texts) => texts.some((t) => t.text === `CLIENTE ${c}`)) ?? [];
+      const rows = page.filter((t) => t.text.startsWith(`REF-${c}-`));
+      expect(rows.length).toBe(c % 3 === 0 ? 2 : 1);
+      // La dirección del cliente queda por encima del borde superior de su primera fila.
+      const nameY = (page.find((t) => t.text === `CLIENTE ${c}`) as Drawn).y;
+      const addressLine = page.find((t) => t.text === long && t.y < nameY) as Drawn;
+      expect(addressLine.y).toBeGreaterThan(rows[0].y + firstLineY * k);
+      rows.forEach((r) => {
+        const bottom = pageH - r.y / k - firstLineY + height;
+        expect(bottom).toBeLessThanOrEqual(pageH - marginBottom - footerHeight);
+      });
+    });
+    expect(pages.flat().filter((t) => t.text === long).length).toBe(customers.length);
+  });
+});
