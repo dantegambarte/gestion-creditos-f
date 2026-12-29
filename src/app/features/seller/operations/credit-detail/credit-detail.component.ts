@@ -207,6 +207,23 @@ export class CreditDetailComponent implements OnInit, OnDestroy {
     return 'Sin especificar';
   }
 
+  /**
+   * Total ya pagado por el cliente: lo abonado en todas las cuotas, sea cual sea
+   * su estado, más el anticipo de un crédito aprobado. Los rechazados no suman
+   * anticipo porque el backend también carga approved_at al rechazar. No incluye
+   * los cobros de renovación, que el backend no registra en amountPaid, ni las
+   * precargas pendientes. Se suma en centavos para evitar errores de redondeo.
+   * @returns {number} total pagado en pesos
+   */
+  get paidTotalAmount(): number {
+    if (!this.credit) return 0;
+    const cents = (n: number | null | undefined): number => Math.round((n ?? 0) * 100);
+    const { installments, approvedAt, status, downPayment } = this.credit;
+    const paid = (installments ?? []).reduce((sum, inst) => sum + cents(inst.amountPaid), 0);
+    const down = approvedAt && status !== 'REJECTED' ? cents(downPayment) : 0;
+    return (paid + down) / 100;
+  }
+
   get settlementTotalAmount(): number {
     if (!this.credit?.installments) return 0;
     return this.credit.installments
