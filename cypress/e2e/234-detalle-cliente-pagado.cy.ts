@@ -1,9 +1,11 @@
 /**
  * #234 — Detalle de operación (admin y vendedor, desktop y mobile): el nombre del
- * cliente se ve grande en el encabezado sin cortarse, y la franja de contexto del
- * cronograma muestra lo pagado junto a lo que falta, sin montarse sobre las
- * pestañas Cronograma / Cobros. La página no tiene scroll horizontal y las
- * acciones de la tabla siguen al alcance dentro de su propio scroll.
+ * cliente se ve muy destacado en el encabezado y sin cortarse. Desde 1024 px
+ * aparece solo ahí; debajo, donde las columnas se apilan y el encabezado queda
+ * fuera de vista, la franja de contexto del cronograma lo repite. La franja
+ * muestra lo pagado junto a lo que falta, sin montarse sobre las pestañas
+ * Cronograma / Cobros. La página no tiene scroll horizontal y las acciones de la
+ * tabla siguen al alcance dentro de su propio scroll.
  */
 
 const CREDIT_ID = 'cred-234';
@@ -95,34 +97,51 @@ const expectInside = (el: Element, container: Element, label: string): void => {
   expect(inner.bottom, `${label}: borde inferior`).to.be.at.most(outer.bottom + 0.5);
 };
 
+/** Abre el detalle del crédito simulado con el rol indicado. */
+const openDetail = (role: (typeof ROLES)[number]['role'], path: string): void => {
+  // Con el token simulado el back real respondería 401 en estas.
+  cy.intercept('GET', '**/api/notifications/unread-count', {
+    body: { ok: true, data: { count: 0 } },
+  });
+  cy.intercept('GET', '**/api/cash-sessions/active', { body: { ok: true, data: null } });
+  cy.intercept('GET', new RegExp(`/api/credits/${CREDIT_ID}$`), {
+    body: { ok: true, data: CREDIT },
+  }).as('getCredit');
+  cy.loginAs(role, path);
+  cy.wait('@getCredit');
+};
+
 ROLES.forEach(({ role, path, actions }) => {
+  describe(`#234 Cliente en la franja — ${role} Tablet`, () => {
+    it('muestra el nombre en la franja con las columnas apiladas', () => {
+      cy.viewport(768, 1024);
+      openDetail(role, path);
+      cy.get('[data-cy="credit-schedule-customer"]')
+        .scrollIntoView()
+        .should('be.visible')
+        .and('have.text', CUSTOMER);
+    });
+  });
+
   VIEWPORTS.forEach((vp) => {
     describe(`#234 Cliente y pagado en el detalle — ${role} ${vp.name}`, () => {
       const isMobile = vp.width < 768;
+      const nameSize = vp.width >= 1024 ? '36px' : '30px';
 
       beforeEach(() => {
         cy.viewport(vp.width, vp.height);
-        // Con el token simulado el back real respondería 401 en estas.
-        cy.intercept('GET', '**/api/notifications/unread-count', {
-          body: { ok: true, data: { count: 0 } },
-        });
-        cy.intercept('GET', '**/api/cash-sessions/active', { body: { ok: true, data: null } });
-        cy.intercept('GET', new RegExp(`/api/credits/${CREDIT_ID}$`), {
-          body: { ok: true, data: CREDIT },
-        }).as('getCredit');
-        cy.loginAs(role, path);
-        cy.wait('@getCredit');
+        openDetail(role, path);
       });
 
-      it('muestra el nombre completo en el encabezado, en 24 px y sin cortarse', () => {
+      it(`muestra el nombre completo en el encabezado, en ${nameSize} y sin cortarse`, () => {
         cy.get('[data-cy="credit-detail-customer"]')
           .scrollIntoView()
           .should('be.visible')
-          .and('have.css', 'font-size', '24px')
-          .and('have.css', 'font-weight', '700')
+          .and('have.css', 'font-size', nameSize)
+          .and('have.css', 'font-weight', '800')
           .then(($name) => {
             const el = $name[0];
-            expect(normalized($name)).to.eq(`${CUSTOMER} →`);
+            expect(normalized($name)).to.eq(CUSTOMER);
             expect(el.scrollWidth, 'texto recortado').to.be.at.most(el.clientWidth);
             const box = el.getBoundingClientRect();
             expect(box.left, 'dentro del viewport (izquierda)').to.be.at.least(0);
@@ -131,26 +150,44 @@ ROLES.forEach(({ role, path, actions }) => {
               const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
               expect(box.height, 'el nombre envuelve').to.be.greaterThan(lineHeight * 1.5);
             }
-            cy.get('[data-cy="credit-schedule-customer"]').should(($strip) => {
-              const stripSize = parseFloat(getComputedStyle($strip[0]).fontSize);
-              expect(stripSize).to.eq(18);
-              expect(parseFloat(getComputedStyle(el).fontSize)).to.be.greaterThan(stripSize);
-            });
           });
       });
 
-      it('la franja muestra nombre, falta pagar y pagado dentro del panel', () => {
+      if (vp.width >= 1024) {
+        it('el nombre completo se ve una sola vez, solo en el encabezado', () => {
+          cy.get('[data-cy="credit-schedule-customer"]').should('not.be.visible');
+          cy.get('main.ff-shell__main').should(($main) => {
+            const visible = $main[0].innerText.replace(/\s+/g, ' ');
+            expect(visible.split(CUSTOMER).length - 1, 'apariciones del nombre').to.eq(1);
+          });
+        });
+      } else {
+        it('la franja repite el nombre en 18 px, completo y menor que el del encabezado', () => {
+          cy.get('[data-cy="credit-schedule-customer"]')
+            .scrollIntoView()
+            .should('be.visible')
+            .and('have.text', CUSTOMER)
+            .and('have.css', 'font-size', '18px')
+            .then(($strip) => {
+              const el = $strip[0];
+              expect(el.scrollWidth, 'texto recortado').to.be.at.most(el.clientWidth);
+              expectInside(el, $strip.closest('.ff-panel')[0], 'nombre en la franja');
+              cy.get('[data-cy="credit-detail-customer"]').should(($header) => {
+                expect(parseFloat(getComputedStyle($header[0]).fontSize)).to.be.greaterThan(18);
+              });
+            });
+        });
+      }
+
+      it('la franja muestra falta pagar y pagado dentro del panel', () => {
         cy.get('[data-cy="credit-schedule-context"]').scrollIntoView();
-        cy.get('[data-cy="credit-schedule-customer"]')
-          .should('be.visible')
-          .and('have.text', CUSTOMER);
         cy.get('[data-cy="credit-schedule-owed"]')
           .should('be.visible')
           .and(($el) => expect(normalized($el)).to.eq('Falta pagar $ 90.000'));
         cy.get('[data-cy="credit-schedule-paid"]')
           .should('be.visible')
           .and(($el) => expect(normalized($el)).to.eq('Pagado $ 110.000'));
-        ['customer', 'owed', 'paid'].forEach((key) => {
+        ['owed', 'paid'].forEach((key) => {
           cy.get(`[data-cy="credit-schedule-${key}"]`).then(($el) => {
             expectInside($el[0], $el.closest('.ff-panel')[0], key);
           });

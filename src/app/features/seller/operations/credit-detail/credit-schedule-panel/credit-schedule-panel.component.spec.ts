@@ -396,21 +396,31 @@ describe('CreditSchedulePanelComponent', () => {
     expect(component.visibleInstallments.length).toBe(4);
   });
 
-  describe('franja de contexto: nombre y total pagado (#234)', () => {
+  describe('franja de contexto: vendedor y montos (#234)', () => {
     /** Texto de un elemento con los espacios normalizados (el ARS usa espacio duro). */
     const textOf = (selector: string): string =>
       (fixture.nativeElement.querySelector(selector)?.textContent ?? '')
         .replace(/\s+/g, ' ')
         .trim();
 
-    it('muestra el nombre del cliente en 18 px y permite que envuelva', () => {
-      const name: HTMLElement = fixture.nativeElement.querySelector(
+    it('repite el nombre solo debajo de lg, sin la etiqueta "Cliente:"', () => {
+      const name: HTMLElement | null = fixture.nativeElement.querySelector(
         '[data-cy="credit-schedule-customer"]',
       );
-      expect(name.textContent?.trim()).toBe('Cliente Demo');
-      expect(name.classList).toContain('text-lg');
-      expect(name.parentElement!.classList).toContain('break-words');
-      expect(name.parentElement!.classList).not.toContain('whitespace-nowrap');
+      expect(name).not.toBeNull();
+      expect(name!.textContent?.trim()).toBe('Cliente Demo');
+      expect(name!.classList).toContain('lg:hidden');
+      expect(name!.classList).toContain('break-words');
+      expect(textOf('[data-cy="credit-schedule-context"]')).not.toContain('Cliente:');
+    });
+
+    it('sin nombre de cliente no reserva la fila', () => {
+      component.credit = { ...credit, customerName: '' };
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-cy="credit-schedule-customer"]'),
+      ).toBeNull();
     });
 
     it('sin cobros muestra "Pagado $ 0" en verde', () => {

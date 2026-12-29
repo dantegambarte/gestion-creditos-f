@@ -317,13 +317,19 @@ describe('CreditDetailComponent — cliente y pagado en el template real (#234)'
   const textOf = (root: HTMLElement, selector: string): string =>
     (root.querySelector(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  it('el encabezado muestra el nombre completo en grande y sin truncar', () => {
+  it('el encabezado muestra solo el nombre, en un h1 antes de las métricas', () => {
     const root = render();
     const name = root.querySelector<HTMLElement>('[data-cy="credit-detail-customer"]')!;
 
-    expect(textOf(root, '[data-cy="credit-detail-customer"]')).toBe(`${CUSTOMER} →`);
-    expect(name.classList).toContain('text-2xl');
-    expect(name.classList).toContain('font-bold');
+    expect(textOf(root, '[data-cy="credit-detail-customer"]')).toBe(CUSTOMER);
+    expect(name.tagName).toBe('H1');
+    const metrics = Array.from(root.querySelectorAll<HTMLElement>('.ud-label')).find(
+      (label) => label.textContent?.trim() === 'Monto total a devolver',
+    )!;
+    expect(name.compareDocumentPosition(metrics) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(name.classList).toContain('text-3xl');
+    expect(name.classList).toContain('lg:text-4xl');
+    expect(name.classList).toContain('font-extrabold');
     expect(name.classList).toContain('break-words');
     expect(name.classList).not.toContain('truncate');
   });

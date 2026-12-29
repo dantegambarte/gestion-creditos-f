@@ -114,6 +114,16 @@
   <div class="px-6 pt-6 pb-4 border-b space-y-4" style="border-color: var(--ff-border)">
     <app-back-button (back)="goBack()" />
 
+    @if (credit.customerName) {
+      <h1
+        class="text-3xl lg:text-4xl font-extrabold leading-tight min-w-0 break-words"
+        style="color: var(--ff-accent)"
+        data-cy="credit-detail-customer"
+      >
+        {{ credit.customerName }}
+      </h1>
+    }
+
     <div class="flex flex-wrap items-center gap-4 xl:gap-6">
       <div class="flex items-center gap-2">
         <p-tag
@@ -163,15 +173,6 @@
 
     <div class="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
       <div class="flex flex-wrap items-center gap-3 min-w-0">
-        @if (credit.customerName) {
-          <span
-            class="text-2xl font-bold min-w-0 break-words"
-            style="color: var(--ff-accent)"
-            data-cy="credit-detail-customer"
-          >
-            {{ credit.customerName }} →
-          </span>
-        }
         @if (credit.createdByName) {
           <span class="text-xs" style="color: var(--ff-text-muted)">
             Vendedor: {{ credit.createdByName }}
