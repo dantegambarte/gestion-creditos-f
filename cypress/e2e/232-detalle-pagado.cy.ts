@@ -97,20 +97,27 @@ VIEWPORTS.forEach((vp) => {
     });
 
     it('muestra "Pagado" en verde al lado de "Falta pagar", con cuotas y anticipo', () => {
+      // En mobile la franja queda debajo del encabezado del crédito.
       cy.get('[data-cy="credit-schedule-owed"]')
+        .scrollIntoView()
         .should('be.visible')
         .then((el) => expect(normalized(el)).to.eq('Falta pagar $ 100.000'));
       cy.get('[data-cy="credit-schedule-paid"]')
+        .scrollIntoView()
         .should('be.visible')
         .then((el) => expect(normalized(el)).to.eq('Pagado $ 100.000'));
     });
 
     if (vp.width >= 1024) {
       it('la franja de contexto no se monta sobre las pestañas', () => {
+        // Sigue a las pestañas: a la derecha si entra o en la línea de abajo si no.
         cy.contains('button', 'Cobros').then((tab) => {
-          const tabRight = tab[0].getBoundingClientRect().right;
+          const t = tab[0].getBoundingClientRect();
           cy.get('[data-cy="credit-schedule-context"]').then((ctx) => {
-            expect(ctx[0].getBoundingClientRect().left).to.be.greaterThan(tabRight);
+            const c = ctx[0].getBoundingClientRect();
+            const overlaps =
+              c.left < t.right && c.right > t.left && c.top < t.bottom && c.bottom > t.top;
+            expect(overlaps, 'la franja se superpone con la pestaña Cobros').to.be.false;
           });
         });
       });
