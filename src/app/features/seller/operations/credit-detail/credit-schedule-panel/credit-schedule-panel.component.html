@@ -36,9 +36,12 @@
       >
         <span class="whitespace-nowrap">
           <span style="color: var(--ff-text-muted)">Cliente: </span>
-          <span class="font-semibold" style="color: var(--ff-accent)">{{
-            credit.customerName
-          }}</span>
+          <span
+            class="text-lg font-semibold"
+            style="color: var(--ff-accent)"
+            data-cy="credit-schedule-customer"
+            >{{ credit.customerName }}</span
+          >
         </span>
         @if (credit.createdByName) {
           <span class="whitespace-nowrap">
@@ -55,6 +58,14 @@
         >
           <i class="pi pi-wallet" style="font-size: 10px"></i>
           Falta pagar {{ owedAmount | currencyArs: 0 }}
+        </span>
+        <span
+          class="inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-bold"
+          style="border-color: var(--ff-success); color: var(--ff-success)"
+          data-cy="credit-schedule-paid"
+        >
+          <i class="pi pi-check-circle" style="font-size: 10px"></i>
+          Pagado {{ paidAmount | currencyArs: 0 }}
         </span>
       </div>
     }

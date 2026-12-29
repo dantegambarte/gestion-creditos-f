@@ -215,6 +215,25 @@ export class CreditDetailComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * Total que el cliente ya pagó (#232): lo cobrado en todas las cuotas (incluye
+   * mora, cuotas adelantadas, venta de contado y cancelación anticipada, que el
+   * backend registra en las cuotas) más el anticipo, que va aparte y solo cuenta
+   * una vez aprobado el crédito. Se suma en centavos para no arrastrar error de
+   * punto flotante.
+   * @returns {number} total pagado en pesos
+   */
+  get paidTotalAmount(): number {
+    if (!this.credit) return 0;
+    const cents = (n: number | null | undefined): number => Math.round((n ?? 0) * 100);
+    const installmentsPaid = (this.credit.installments ?? []).reduce(
+      (sum, inst) => sum + cents(inst.amountPaid),
+      0,
+    );
+    const downPayment = this.credit.approvedAt ? cents(this.credit.downPayment) : 0;
+    return (installmentsPaid + downPayment) / 100;
+  }
+
+  /**
    * Tasa efectiva del crédito: interestRate para LOAN; para SALE la tasa
    * histórica congelada en el producto (units[0].historicalRate).
    * @returns {number | null} Tasa en decimal (0.5 = 50%) o null si aún no hay.

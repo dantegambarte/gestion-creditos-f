@@ -546,6 +546,7 @@
           [canScheduleVisits]="canScheduleVisits"
           [canPreloadPayments]="canPreloadPayments"
           [owedAmount]="settlementTotalAmount"
+          [paidAmount]="paidTotalAmount"
           (installmentPatched)="updateInstallmentInList($event)"
           (reloadNeeded)="load()"
         />
