@@ -11,6 +11,47 @@ import { FormatService } from '../../../core/services/format.service';
 import { GeneratedPlanillaResult, PlanillaEntry } from '../models/interface/sheet';
 import { formatIsoDate } from '../../../shared/utils/date-format.util';
 
+/** Medidas del PDF de la planilla: distancias en mm y tamaños de fuente en pt. */
+export const PDF_LAYOUT = {
+  page: { marginX: 10, marginTop: 10, marginBottom: 10, footerHeight: 5, footerBaseline: 10 },
+  pageHeader: {
+    height: 18,
+    paddingX: 3,
+    titleY: 4.8,
+    subtitleY: 8,
+    ruleY: 9.6,
+    line1Y: 13,
+    line2Y: 16.4,
+  },
+  tableHeader: { gapBefore: 1, height: 5, textY: 3.5, gapAfter: 0.5 },
+  /** La columna de gestión ocupa el ancho restante. */
+  columns: { customer: 84, dueDate: 18, expected: 24, textInset: 1.5 },
+  customerHeader: { height: 5, textY: 3.5, paddingX: 2, gap: 4 },
+  row: {
+    height: 9.4,
+    firstLineY: 3.7,
+    secondLineY: 7.7,
+    referenceLineStep: 3.1,
+    amountOffsetY: 1.5,
+  },
+  handwriting: { collectedLineX: 12, notesLineX: 15, lineOffsetY: 0.5 },
+  font: {
+    title: 11,
+    folio: 7.5,
+    subtitle: 7.5,
+    info: 8,
+    tableHeader: 7,
+    customerName: 8,
+    customerMeta: 7,
+    reference: 7,
+    dueDate: 8.5,
+    status: 7,
+    amount: 9.5,
+    management: 7,
+    footer: 7,
+  },
+} as const;
+
 /** Bloque del PDF con las filas de un mismo cliente y su aviso de deuda. */
 export interface PdfCustomerGroup {
   key: string;
@@ -120,26 +161,39 @@ export class CollectionPdfService {
    */
   generate(detail: CollectionSheetDetail): void {
     const result = this.mapDetailToResult(detail);
+    const doc = this.buildDocument(detail);
+    const safeName = (result.collectorName ?? 'cobrador').replace(/\s+/g, '-');
+    const safeDate = result.fecha ?? this.dateSvc.toLocalIso(new Date());
+    doc.save(`planilla-${safeName}-${safeDate}.pdf`);
+  }
+
+  /**
+   * Dibuja el PDF de la planilla sin descargarlo.
+   * @param detail Detalle completo de la planilla seleccionada
+   * @returns el documento listo para guardar o inspeccionar
+   */
+  buildDocument(detail: CollectionSheetDetail): jsPDF {
+    const result = this.mapDetailToResult(detail);
     const doc = new jsPDF('p', 'mm', 'a4');
 
     // ── Layout constants (mm) ───────────────────────────────────────────────
+    const { page: PAGE, pageHeader: HEAD, tableHeader: TABLE, columns: COLUMNS } = PDF_LAYOUT;
+    const { customerHeader: CUSTOMER, row: ROW, handwriting: HAND, font: FONT } = PDF_LAYOUT;
     const PAGE_W = doc.internal.pageSize.getWidth();
     const PAGE_H = doc.internal.pageSize.getHeight();
-    const MARGIN_X = 14;
-    const MARGIN_TOP = 18;
-    const MARGIN_BOTTOM = 18;
+    const MARGIN_X = PAGE.marginX;
+    const MARGIN_TOP = PAGE.marginTop;
     const CONTENT_W = PAGE_W - MARGIN_X * 2;
-    const FOOTER_H = 8;
-    const ROW_H_BASE = 14;
-    const ROW_H_WRAPPED = 18;
-    const TABLE_HEADER_H = 6;
-    const HEADER_H = 26;
+    const INSET = COLUMNS.textInset;
 
+    const venX = MARGIN_X + COLUMNS.customer;
+    const espX = venX + COLUMNS.dueDate;
+    const gesColX = espX + COLUMNS.expected;
     const COLS = {
-      cli: { x: MARGIN_X, w: 84 },
-      ven: { x: MARGIN_X + 84, w: 18 },
-      esp: { x: MARGIN_X + 102, w: 24 },
-      ges: { x: MARGIN_X + 126, w: 56 },
+      cli: { x: MARGIN_X, w: COLUMNS.customer },
+      ven: { x: venX, w: COLUMNS.dueDate },
+      esp: { x: espX, w: COLUMNS.expected },
+      ges: { x: gesColX, w: MARGIN_X + CONTENT_W - gesColX },
     };
 
     const COLOR_TEXT = [33, 37, 41] as const;
@@ -168,70 +222,81 @@ export class CollectionPdfService {
       doc.setLineWidth(width);
     };
 
-    const calcHeaderH = (): number => 7;
-
+    /** Dibuja el recuadro superior con los datos de la planilla. */
     const drawPdfHeader = (): void => {
       setStroke(COLOR_BORDER, 0.3);
-      doc.rect(MARGIN_X, MARGIN_TOP, CONTENT_W, HEADER_H);
-      setFont(13, 'bold');
+      doc.rect(MARGIN_X, MARGIN_TOP, CONTENT_W, HEAD.height);
+      setFont(FONT.title, 'bold');
       setColor(COLOR_TEXT);
-      doc.text('PLANILLA DE COBRANZA', MARGIN_X + 3, MARGIN_TOP + 6);
-      setFont(8, 'normal');
+      doc.text('PLANILLA DE COBRANZA', MARGIN_X + HEAD.paddingX, MARGIN_TOP + HEAD.titleY);
+      setFont(FONT.folio, 'normal');
       setColor(COLOR_MUTED);
-      doc.text(`Folio  ${folio}`, MARGIN_X + CONTENT_W - 3, MARGIN_TOP + 6, {
+      doc.text(`Folio  ${folio}`, MARGIN_X + CONTENT_W - HEAD.paddingX, MARGIN_TOP + HEAD.titleY, {
         align: 'right',
       });
-      setFont(8, 'normal');
-      doc.text('Documento operativo de cobranza', MARGIN_X + 3, MARGIN_TOP + 11);
+      setFont(FONT.subtitle, 'normal');
+      doc.text(
+        'Documento operativo de cobranza',
+        MARGIN_X + HEAD.paddingX,
+        MARGIN_TOP + HEAD.subtitleY,
+      );
       setStroke(COLOR_BORDER, 0.2);
-      doc.line(MARGIN_X + 3, MARGIN_TOP + 13.5, MARGIN_X + CONTENT_W - 3, MARGIN_TOP + 13.5);
-      setFont(9, 'normal');
+      doc.line(
+        MARGIN_X + HEAD.paddingX,
+        MARGIN_TOP + HEAD.ruleY,
+        MARGIN_X + CONTENT_W - HEAD.paddingX,
+        MARGIN_TOP + HEAD.ruleY,
+      );
+      setFont(FONT.info, 'normal');
       setColor(COLOR_TEXT);
       doc.text(
         `Cobrador: ${result.collectorName}     Fecha: ${this.formatDate(result.fecha)}     Filtro: ${filterLabel}`,
-        MARGIN_X + 3,
-        MARGIN_TOP + 18,
+        MARGIN_X + HEAD.paddingX,
+        MARGIN_TOP + HEAD.line1Y,
       );
       doc.text(
         `Cuotas: ${result.clientCount}     Total esperado: ${this.fmt.currency(result.totalAmount)}`,
-        MARGIN_X + 3,
-        MARGIN_TOP + 23,
+        MARGIN_X + HEAD.paddingX,
+        MARGIN_TOP + HEAD.line2Y,
       );
     };
 
+    /** Dibuja los títulos de columna a partir de la altura indicada. */
     const drawTableHeader = (yTop: number): void => {
       doc.setFillColor(COLOR_HEADER_BG[0], COLOR_HEADER_BG[1], COLOR_HEADER_BG[2]);
-      doc.rect(MARGIN_X, yTop, CONTENT_W, TABLE_HEADER_H, 'F');
+      doc.rect(MARGIN_X, yTop, CONTENT_W, TABLE.height, 'F');
       setStroke(COLOR_BORDER_STRONG, 0.4);
       doc.line(MARGIN_X, yTop, MARGIN_X + CONTENT_W, yTop);
-      doc.line(MARGIN_X, yTop + TABLE_HEADER_H, MARGIN_X + CONTENT_W, yTop + TABLE_HEADER_H);
-      setFont(8, 'bold');
+      doc.line(MARGIN_X, yTop + TABLE.height, MARGIN_X + CONTENT_W, yTop + TABLE.height);
+      setFont(FONT.tableHeader, 'bold');
       setColor([55, 65, 81]);
-      const textY = yTop + 4.2;
-      doc.text('CLIENTE', COLS.cli.x + 1.5, textY);
+      const textY = yTop + TABLE.textY;
+      doc.text('CLIENTE', COLS.cli.x + INSET, textY);
       doc.text('VENCE', COLS.ven.x + COLS.ven.w / 2, textY, {
         align: 'center',
       });
       doc.text('ESPERADO', COLS.esp.x + COLS.esp.w / 2, textY, {
         align: 'center',
       });
-      doc.text('GESTIÓN', COLS.ges.x + 1.5, textY);
+      doc.text('GESTIÓN', COLS.ges.x + INSET, textY);
     };
 
-    const measureRow = (entry: PlanillaEntry): { height: number; refLines: string[] } => {
-      setFont(7.5, 'normal');
+    /**
+     * Arma las líneas de referencia de una fila (máximo dos).
+     * @param entry Fila del PDF
+     * @returns las líneas a imprimir en la columna del cliente
+     */
+    const measureRow = (entry: PlanillaEntry): string[] => {
+      setFont(FONT.reference, 'normal');
       const ref = entry.collectionReference || `Cuota ${entry.installmentNumber} · —`;
-      let refLines = (doc.splitTextToSize(ref, COLS.cli.w - 3) as string[]).slice(0, 2);
+      const refLines = (doc.splitTextToSize(ref, COLS.cli.w - INSET * 2) as string[]).slice(0, 2);
       // Con back viejo, "Además adeuda N más" ocupa la 2ª línea; con el total del
       // cliente, el aviso "Tiene N cuotas vencidas" va en el encabezado (#197).
       const extra = planillaRowFallbackText(entry);
-      if (extra) refLines = [refLines[0], extra];
-      return {
-        height: refLines.length >= 2 ? ROW_H_WRAPPED : ROW_H_BASE,
-        refLines,
-      };
+      return extra ? [refLines[0], extra] : refLines;
     };
 
+    /** Dibuja el encabezado de un cliente con su contacto, aviso y cantidad de cuotas. */
     const drawCustomerHeader = (
       yTop: number,
       customerName: string,
@@ -240,88 +305,94 @@ export class CollectionPdfService {
       address: string,
       notice: string | null,
     ): void => {
-      const hdrH = 7;
-      const textY = yTop + 4.8;
+      const textY = yTop + CUSTOMER.textY;
+      const rightX = MARGIN_X + CONTENT_W - CUSTOMER.paddingX;
       doc.setFillColor(COLOR_HEADER_BG[0], COLOR_HEADER_BG[1], COLOR_HEADER_BG[2]);
-      doc.rect(MARGIN_X, yTop, CONTENT_W, hdrH, 'F');
+      doc.rect(MARGIN_X, yTop, CONTENT_W, CUSTOMER.height, 'F');
       setStroke(COLOR_BORDER_STRONG, 0.5);
-      doc.line(MARGIN_X, yTop + hdrH, MARGIN_X + CONTENT_W, yTop + hdrH);
-      setFont(7.5, 'normal');
+      doc.line(MARGIN_X, yTop + CUSTOMER.height, MARGIN_X + CONTENT_W, yTop + CUSTOMER.height);
+      setFont(FONT.customerMeta, 'normal');
       setColor(COLOR_MUTED);
       const countLabel = `${cuotasCount} ${cuotasCount === 1 ? 'cuota' : 'cuotas'}`;
-      doc.text(countLabel, MARGIN_X + CONTENT_W - 2, textY, { align: 'right' });
-      let countW = doc.getTextWidth(countLabel) + 4;
+      doc.text(countLabel, rightX, textY, { align: 'right' });
+      let countW = doc.getTextWidth(countLabel) + CUSTOMER.gap;
       if (notice) {
-        setFont(7.5, 'bold');
+        setFont(FONT.customerMeta, 'bold');
         setColor([185, 28, 28]);
-        doc.text(notice, MARGIN_X + CONTENT_W - 2 - countW, textY, { align: 'right' });
-        countW += doc.getTextWidth(notice) + 4;
+        doc.text(notice, rightX - countW, textY, { align: 'right' });
+        countW += doc.getTextWidth(notice) + CUSTOMER.gap;
       }
-      setFont(8.5, 'bold');
+      setFont(FONT.customerName, 'bold');
       setColor(COLOR_TEXT);
       const nameText = (customerName ?? '').toUpperCase();
-      doc.text(nameText, MARGIN_X + 2, textY);
+      doc.text(nameText, MARGIN_X + CUSTOMER.paddingX, textY);
       const nameW = doc.getTextWidth(nameText);
       const contactParts: string[] = [];
       if (phone) contactParts.push(`Tel: ${phone}`);
       if (address) contactParts.push(address);
       if (contactParts.length > 0) {
-        setFont(7.5, 'normal');
+        setFont(FONT.customerMeta, 'normal');
         setColor(COLOR_MUTED);
         const contactRaw = `  ·  ${contactParts.join('  ·  ')}`;
-        const maxW = CONTENT_W - nameW - countW - 4;
+        const maxW = CONTENT_W - nameW - countW - CUSTOMER.paddingX * 2;
         const contactFit = (doc.splitTextToSize(contactRaw, maxW) as string[])[0] ?? contactRaw;
-        doc.text(contactFit, MARGIN_X + 2 + nameW, textY);
+        doc.text(contactFit, MARGIN_X + CUSTOMER.paddingX + nameW, textY);
       }
     };
 
-    const drawRow = (
-      entry: PlanillaEntry,
-      yTop: number,
-      refLines: string[],
-      height: number,
-    ): void => {
-      const innerTop = yTop + 4;
-      const innerSecond = yTop + 7.7;
+    /** Dibuja una cuota: referencia, vencimiento, estado, monto y líneas de gestión. */
+    const drawRow = (entry: PlanillaEntry, yTop: number, refLines: string[]): void => {
+      const innerTop = yTop + ROW.firstLineY;
+      const innerSecond = yTop + ROW.secondLineY;
 
       setStroke(COLOR_BORDER, 0.15);
       doc.line(MARGIN_X, yTop, MARGIN_X + CONTENT_W, yTop);
 
-      setFont(7.5, 'normal');
+      setFont(FONT.reference, 'normal');
       setColor(COLOR_TEXT);
       refLines.forEach((line, i) => {
-        doc.text(line, COLS.cli.x + 1.5, innerTop + i * 3.7);
+        doc.text(line, COLS.cli.x + INSET, innerTop + i * ROW.referenceLineStep);
       });
 
-      setFont(8.5, 'normal');
+      setFont(FONT.dueDate, 'bold');
       setColor(COLOR_TEXT);
       doc.text(this.formatDate(entry.dueDate), COLS.ven.x + COLS.ven.w / 2, innerTop, {
         align: 'center',
       });
-      setFont(7.5, 'bold');
+      setFont(FONT.status, 'bold');
       setColor(statusColor(entry.paymentStatus));
       doc.text(entry.paymentStatus.toUpperCase(), COLS.ven.x + COLS.ven.w / 2, innerSecond, {
         align: 'center',
       });
 
-      setFont(10.5, 'bold');
+      setFont(FONT.amount, 'bold');
       setColor(COLOR_TEXT);
       doc.text(
         this.fmt.currency(entry.amount),
         COLS.esp.x + COLS.esp.w / 2,
-        yTop + height / 2 + 1.5,
+        yTop + ROW.height / 2 + ROW.amountOffsetY,
         { align: 'center' },
       );
 
-      setFont(7.5, 'normal');
+      setFont(FONT.management, 'normal');
       setColor(COLOR_MUTED);
-      const gesX = COLS.ges.x + 1.5;
-      const gesLineEnd = COLS.ges.x + COLS.ges.w - 1.5;
+      const gesX = COLS.ges.x + INSET;
+      const gesLineEnd = COLS.ges.x + COLS.ges.w - INSET;
       doc.text('Cobrado:', gesX, innerTop);
       setStroke(COLOR_BORDER_STRONG, 0.25);
-      doc.line(gesX + 13, innerTop + 0.5, gesLineEnd, innerTop + 0.5);
+      doc.line(
+        gesX + HAND.collectedLineX,
+        innerTop + HAND.lineOffsetY,
+        gesLineEnd,
+        innerTop + HAND.lineOffsetY,
+      );
       doc.text('Obs/Visita:', gesX, innerSecond);
-      doc.line(gesX + 16, innerSecond + 0.5, gesLineEnd, innerSecond + 0.5);
+      doc.line(
+        gesX + HAND.notesLineX,
+        innerSecond + HAND.lineOffsetY,
+        gesLineEnd,
+        innerSecond + HAND.lineOffsetY,
+      );
     };
 
     function statusColor(status: string): readonly [number, number, number] {
@@ -338,17 +409,17 @@ export class CollectionPdfService {
       }
     }
 
+    /** Dibuja el pie con número de página, hora de emisión, cobrador y fecha. */
     const drawFooter = (pageNum: number, totalPages: number): void => {
-      setFont(7, 'normal');
+      setFont(FONT.footer, 'normal');
       setColor(COLOR_MUTED);
       const text = `Página ${pageNum} de ${totalPages}  ·  Emitido ${issuedAt}  ·  ${result.collectorName}  ·  ${this.formatDate(result.fecha)}`;
-      doc.text(text, PAGE_W / 2, PAGE_H - MARGIN_BOTTOM / 2 - 2, {
+      doc.text(text, PAGE_W / 2, PAGE_H - PAGE.footerBaseline, {
         align: 'center',
       });
     };
 
     // ── Construcción de bloques para paginación ──────────────────────────────
-    type RowMeasure = { height: number; refLines: string[] };
     type Block =
       | {
           kind: 'header';
@@ -365,7 +436,7 @@ export class CollectionPdfService {
           kind: 'row';
           height: number;
           entry: PlanillaEntry;
-          measure: RowMeasure;
+          refLines: string[];
           globalIdx: number;
         };
 
@@ -374,14 +445,14 @@ export class CollectionPdfService {
     let globalIdx = 0;
     groupPlanillaEntries(result.entries).forEach((group) => {
       const first = group.entries[0];
-      const measures = group.entries.map((e) => measureRow(e));
+      const rowRefLines = group.entries.map((e) => measureRow(e));
       blocks.push({
         kind: 'header',
-        height: calcHeaderH(),
+        height: CUSTOMER.height,
         customerName: first.clientName,
         cuotasCount: group.entries.length,
-        pairedRowHeight: measures[0].height,
-        groupHeight: calcHeaderH() + measures.reduce((sum, m) => sum + m.height, 0),
+        pairedRowHeight: ROW.height,
+        groupHeight: CUSTOMER.height + ROW.height * group.entries.length,
         phone: first.clientPhone ?? '',
         address: first.clientAddress ?? '',
         notice: group.notice,
@@ -389,17 +460,23 @@ export class CollectionPdfService {
       group.entries.forEach((entry, j) => {
         blocks.push({
           kind: 'row',
-          height: measures[j].height,
+          height: ROW.height,
           entry,
-          measure: measures[j],
+          refLines: rowRefLines[j],
           globalIdx: globalIdx++,
         });
       });
     });
 
-    const TABLE_HEADER_GAP = 2;
     const pageRowsBudget =
-      PAGE_H - MARGIN_TOP - HEADER_H - TABLE_HEADER_H - TABLE_HEADER_GAP - MARGIN_BOTTOM - FOOTER_H;
+      PAGE_H -
+      MARGIN_TOP -
+      HEAD.height -
+      TABLE.gapBefore -
+      TABLE.height -
+      TABLE.gapAfter -
+      PAGE.marginBottom -
+      PAGE.footerHeight;
     const pageBuckets = paginatePlanillaBlocks(blocks, pageRowsBudget);
     const totalPages = Math.max(pageBuckets.length, 1);
 
@@ -407,14 +484,14 @@ export class CollectionPdfService {
     pageBuckets.forEach((page, pageIdx) => {
       if (pageIdx > 0) doc.addPage();
       drawPdfHeader();
-      const tableY = MARGIN_TOP + HEADER_H + 2;
+      const tableY = MARGIN_TOP + HEAD.height + TABLE.gapBefore;
       drawTableHeader(tableY);
-      let y = tableY + TABLE_HEADER_H + TABLE_HEADER_GAP;
+      let y = tableY + TABLE.height + TABLE.gapAfter;
       page.forEach((b) => {
         if (b.kind === 'header') {
           drawCustomerHeader(y, b.customerName, b.cuotasCount, b.phone, b.address, b.notice);
         } else {
-          drawRow(b.entry, y, b.measure.refLines, b.measure.height);
+          drawRow(b.entry, y, b.refLines);
         }
         y += b.height;
       });
@@ -423,9 +500,7 @@ export class CollectionPdfService {
       drawFooter(pageIdx + 1, totalPages);
     });
 
-    const safeName = (result.collectorName ?? 'cobrador').replace(/\s+/g, '-');
-    const safeDate = result.fecha ?? this.dateSvc.toLocalIso(new Date());
-    doc.save(`planilla-${safeName}-${safeDate}.pdf`);
+    return doc;
   }
 
   /**
