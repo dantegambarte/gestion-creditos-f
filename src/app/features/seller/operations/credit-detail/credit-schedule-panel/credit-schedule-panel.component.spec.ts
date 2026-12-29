@@ -395,4 +395,39 @@ describe('CreditSchedulePanelComponent', () => {
     component.toggleTab('overdue');
     expect(component.visibleInstallments.length).toBe(4);
   });
+
+  describe('franja de contexto: nombre y total pagado (#234)', () => {
+    /** Texto de un elemento con los espacios normalizados (el ARS usa espacio duro). */
+    const textOf = (selector: string): string =>
+      (fixture.nativeElement.querySelector(selector)?.textContent ?? '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    it('muestra el nombre del cliente en 18 px y permite que envuelva', () => {
+      const name: HTMLElement = fixture.nativeElement.querySelector(
+        '[data-cy="credit-schedule-customer"]',
+      );
+      expect(name.textContent?.trim()).toBe('Cliente Demo');
+      expect(name.classList).toContain('text-lg');
+      expect(name.parentElement!.classList).toContain('break-words');
+      expect(name.parentElement!.classList).not.toContain('whitespace-nowrap');
+    });
+
+    it('sin cobros muestra "Pagado $ 0" en verde', () => {
+      const paid: HTMLElement = fixture.nativeElement.querySelector(
+        '[data-cy="credit-schedule-paid"]',
+      );
+      expect(textOf('[data-cy="credit-schedule-paid"]')).toBe('Pagado $ 0');
+      expect(paid.getAttribute('style')).toContain('var(--ff-success)');
+    });
+
+    it('muestra el total pagado al lado de "Falta pagar"', () => {
+      component.owedAmount = 150000;
+      component.paidAmount = 45000;
+      fixture.detectChanges();
+
+      expect(textOf('[data-cy="credit-schedule-owed"]')).toBe('Falta pagar $ 150.000');
+      expect(textOf('[data-cy="credit-schedule-paid"]')).toBe('Pagado $ 45.000');
+    });
+  });
 });
