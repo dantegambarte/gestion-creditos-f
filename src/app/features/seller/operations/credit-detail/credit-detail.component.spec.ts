@@ -143,6 +143,57 @@ describe('CreditDetailComponent — etiquetas y totales', () => {
     expect(c.canActOnInstallments).toBeTrue();
     expect(c.canScheduleVisits).toBeTrue();
   });
+
+  describe('total pagado (#232)', () => {
+    it('sin crédito cargado es 0', () => {
+      expect(c.paidTotalAmount).toBe(0);
+    });
+
+    it('sin cobros es 0', () => {
+      c.credit = {
+        approvedAt: '2026-11-01T00:00:00Z',
+        downPayment: 0,
+        installments: [{ status: 'PENDING', amountDue: 600, amountPaid: 0 }],
+      } as never;
+      expect(c.paidTotalAmount).toBe(0);
+    });
+
+    it('suma lo pagado de todas las cuotas, pagadas y parciales', () => {
+      c.credit = {
+        approvedAt: '2026-11-01T00:00:00Z',
+        downPayment: 0,
+        installments: [
+          { status: 'PAID', amountDue: 600, amountPaid: 600 },
+          { status: 'PARTIAL', amountDue: 600, amountPaid: 250 },
+          { status: 'PENDING', amountDue: 600, amountPaid: 0 },
+        ],
+      } as never;
+      expect(c.paidTotalAmount).toBe(850);
+    });
+
+    it('suma el anticipo de un crédito aprobado', () => {
+      c.credit = {
+        approvedAt: '2026-11-01T00:00:00Z',
+        downPayment: 5000,
+        installments: [{ status: 'PAID', amountDue: 600, amountPaid: 600 }],
+      } as never;
+      expect(c.paidTotalAmount).toBe(5600);
+    });
+
+    it('no suma el anticipo si el crédito no fue aprobado', () => {
+      c.credit = { approvedAt: null, downPayment: 5000, installments: [] } as never;
+      expect(c.paidTotalAmount).toBe(0);
+    });
+
+    it('suma en centavos, sin error de punto flotante', () => {
+      c.credit = {
+        approvedAt: '2026-11-01T00:00:00Z',
+        downPayment: 0.1,
+        installments: [{ status: 'PARTIAL', amountDue: 600, amountPaid: 0.2 }],
+      } as never;
+      expect(c.paidTotalAmount).toBe(0.3);
+    });
+  });
 });
 
 describe('CreditDetailComponent — cobrar como precarga (#195)', () => {
