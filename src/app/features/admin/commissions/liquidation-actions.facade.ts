@@ -57,6 +57,7 @@ export function isUnknownResult(err: AppError): boolean {
 
 const CHANGED_MESSAGE =
   'La liquidación cambió desde que la abriste. Revisá los datos y confirmá de nuevo.';
+const INVALID_WEEK_MESSAGE = 'La semana del sueldo elegida no es válida. Elegí otra.';
 /** Lo que se compara para saber si otro Admin tocó la liquidación. */
 const WATCHED = [
   'status',
@@ -222,6 +223,14 @@ export class LiquidationActionsFacade {
    * (la semana, por ejemplo) pasaría el control de expected_total sin aviso.
    */
   private verifyAndPay(request: ConfirmRequest): void {
+    this.reread(request, () => this.send(request));
+  }
+
+  /**
+   * Relee la guardada: si cambió lo avisa y muestra lo vigente; si no, sigue.
+   * @param {() => void} unchanged - qué hacer cuando está igual a lo mostrado
+   */
+  private reread(request: ConfirmRequest, unchanged: () => void): void {
     this.api
       .getLiquidation(request.liquidationId!)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -231,7 +240,7 @@ export class LiquidationActionsFacade {
           const same =
             WATCHED.every((key) => fresh[key] === this.shown![key]) &&
             commissionKey(fresh) === commissionKey(this.shown!);
-          if (same) this.send(request);
+          if (same) unchanged();
           else this.showChanged(fresh);
         },
         error: () => {
@@ -259,9 +268,13 @@ export class LiquidationActionsFacade {
       error: (err: AppError) => {
         this.busy.set(false);
         if (request.draft && isUnknownResult(err)) this.draftSent$.next(request.draft);
-        // El sueldo se quitó entre la verificación y el pago.
+        // El sueldo pudo cambiar tras la verificación, o la semana no es válida.
         if (err.status === 400 && err.message?.includes('salary_week_start') && !request.draft) {
-          this.showChanged(this.shown!);
+          this.busy.set(true);
+          this.reread(request, () => {
+            this.busy.set(false);
+            this.toast('warn', 'Semana no válida', INVALID_WEEK_MESSAGE);
+          });
         } else {
           this.handleError(err, request.kind);
         }
@@ -346,7 +359,11 @@ export class LiquidationActionsFacade {
             this.notifyChanged();
             return;
           }
-          if (notice) this.toast('warn', 'Cambió la liquidación', notice);
+          if (notice) {
+            this.toast('warn', 'Cambió la liquidación', notice);
+            // El listado de atrás quedó con el total y la semana anteriores.
+            this.notifyChanged();
+          }
           this.shown = fresh;
           this.loadingSaved.set(false);
           this.request.set({

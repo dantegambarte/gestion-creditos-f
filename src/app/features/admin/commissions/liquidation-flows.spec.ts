@@ -892,23 +892,55 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
       expect(actions.busy()).toBeFalse();
     });
 
-    it('traduce el rechazo técnico de la semana y recarga los datos', () => {
-      detail(added);
-      actions.openPay(row);
+    const rejectWeek = () =>
       api.payLiquidation.and.returnValue(
         throwError(() => ({
           status: 400,
           message: 'salary_week_start solo se puede enviar si la liquidación incluye sueldo.',
         })),
       );
-      api.getLiquidation.calls.reset();
-      actions.confirm();
-      expect(actions.request()).not.toBeNull();
-      expect(api.getLiquidation).toHaveBeenCalledTimes(2);
-      warned(/cambió desde que la abriste/);
+    const raw = () =>
       expect(msg.add).not.toHaveBeenCalledWith(
         jasmine.objectContaining({ detail: jasmine.stringMatching(/salary_week_start/) }),
       );
+
+    it('400 de la semana con el detalle igual: pide otra y conserva el sueldo agregado', () => {
+      detail(row);
+      actions.openPay(row);
+      actions.setAddSalary(true);
+      actions.setSalaryWeek('2026-12-07');
+      rejectWeek();
+      actions.confirm();
+      expect(actions.addSalary()).toBeTrue();
+      expect(actions.salaryWeek()).toBe('2026-12-07');
+      expect(actions.busy()).toBeFalse();
+      expect(changed).toBe(0);
+      warned(/no es válida/);
+      expect(msg.add).toHaveBeenCalledTimes(1);
+      raw();
+    });
+
+    it('400 de la semana con el detalle distinto: dice que cambió y recarga', () => {
+      detail(added);
+      actions.openPay(row);
+      api.payLiquidation.and.callFake(() => {
+        detail(row);
+        return throwError(() => ({ status: 400, message: 'salary_week_start no corresponde' }));
+      });
+      actions.confirm();
+      expect(actions.total()).toBe(300);
+      expect(changed).toBe(1);
+      warned(/cambió desde que la abriste/);
+      raw();
+    });
+
+    it('si cambió y sigue pendiente recarga el listado sin cerrar el diálogo', () => {
+      detail(added);
+      actions.openPay(row);
+      detail({ ...added, totalPaid: 1400, commissionsTotal: 400 });
+      actions.confirm();
+      expect(changed).toBe(1);
+      expect(actions.request()).not.toBeNull();
     });
   });
 });
