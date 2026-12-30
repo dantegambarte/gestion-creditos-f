@@ -533,26 +533,29 @@ describe('Caja — bordes reales (API)', () => {
       });
     });
 
-    it('liquidación duplicada del mismo período es rechazada (no doble conteo)', () => {
+    it('reenviar una liquidación ya pagada es rechazado (no doble conteo)', () => {
       cy.getAuthToken('SELLER').then((st) =>
         cy.apiRequest('GET', '/auth/me', null, st).then((me) => {
           const uid = me.body.data.id ?? me.body.data.user?.id;
           cy.apiRequest('GET', `/commissions?available=true&user_id=${uid}`, null, t).then((list: Res) => {
             const rows = (list.body.data ?? []) as { id: string; amount: number }[];
+            // Sin una comisión disponible la prueba no demuestra nada.
+            expect(rows.length, 'comisión disponible del vendedor').to.be.greaterThan(0);
+            const total = Math.round(rows.reduce((sum, c) => sum + Number(c.amount), 0) * 100) / 100;
             const body = {
               user_id: uid,
               commission_ids: rows.map((c) => c.id),
               include_salary: false,
-              payment: {
-                payment_method: 'CASH',
-                expected_total: Math.round(rows.reduce((sum, c) => sum + Number(c.amount), 0) * 100) / 100,
-              },
+              payment: { payment_method: 'CASH', expected_total: total },
             };
+            // Caja General con fondos para que el primer pago no dependa de otros specs.
+            move(t, gid, { movement_type: 'MANUAL_INCOME', amount: total, payment_method: 'CASH' })
+              .its('status')
+              .should('eq', 201);
             cy.apiRequest('POST', '/commissions/liquidations', body, t).then((r1: Res) => {
-              cy.task('log', `liquidate#1 → ${r1.status} ${r1.body.message ?? ''}`);
+              expect(r1.status, JSON.stringify(r1.body)).to.eq(201);
               cy.apiRequest('POST', '/commissions/liquidations', body, t).then((r2: Res) => {
-                cy.task('log', `liquidate#2 → ${r2.status} ${r2.body.message ?? ''}`);
-                expect(r2.status, 'segunda liquidación').to.be.oneOf([400, 409]);
+                expect(r2.status, JSON.stringify(r2.body)).to.eq(409);
               });
             });
           });

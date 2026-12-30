@@ -297,11 +297,10 @@ function ensurePendingCommission(
 }
 
 /**
- * Crea y paga en el momento una liquidación con todo lo disponible del usuario
- * (comisiones y sueldo), mandando como expected_total la suma leída antes (1 si
- * no hay nada: el back rechaza 0 con 400 antes de llegar a la regla de negocio).
+ * Arma el cuerpo para liquidar en el momento todo lo disponible del usuario
+ * (comisiones y sueldo), con la suma leída como expected_total.
  */
-function liquidateNow(
+function liquidationBody(
   token: string,
   userId: string,
   payment: { payment_method: string; transfer_reference?: string },
@@ -315,19 +314,25 @@ function liquidateNow(
           (res.body as ApiData<{ weekly_amount: number } | null>)?.data?.weekly_amount ?? 0,
         );
         const total = rows.reduce((sum, c) => sum + Number(c.amount), salary);
-        return cy.apiRequest(
-          'POST',
-          '/commissions/liquidations',
-          {
-            user_id: userId,
-            commission_ids: rows.map((c) => c.id),
-            include_salary: salary > 0,
-            payment: { ...payment, expected_total: Math.round(total * 100) / 100 || 1 },
-          },
-          token,
-        );
+        return cy.wrap({
+          user_id: userId,
+          commission_ids: rows.map((c) => c.id),
+          include_salary: salary > 0,
+          payment: { ...payment, expected_total: Math.round(total * 100) / 100 || 1 },
+        });
       });
     });
+}
+
+/** Crea y paga en el momento la liquidación de todo lo disponible. */
+function liquidateNow(
+  token: string,
+  userId: string,
+  payment: { payment_method: string; transfer_reference?: string },
+) {
+  return liquidationBody(token, userId, payment).then((body) =>
+    cy.apiRequest('POST', '/commissions/liquidations', body, token),
+  );
 }
 
 describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', () => {
@@ -532,28 +537,38 @@ describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', (
         }
 
         getGeneralCashAccount(adminTok).then((account) => {
-          adjustGeneralCash(adminTok, account.id, 'IN', firstPending).then(
-            () => {
-              liquidateNow(adminTok, sellerId, { payment_method: 'CASH' })
+          adjustGeneralCash(adminTok, account.id, 'IN', firstPending).then(() => {
+            liquidationBody(adminTok, sellerId, { payment_method: 'CASH' }).then((body) => {
+              cy.apiRequest('POST', '/commissions/liquidations', body, adminTok)
                 .its('status')
                 .should('eq', 201);
-            },
-          );
-        });
-
-        // Sin nada disponible, el segundo intento no puede volver a pagar.
-        cy.then(() => liquidateNow(adminTok, sellerId, { payment_method: 'CASH' })).then((res) => {
-          expect(res.status, JSON.stringify(res.body)).to.eq(409);
+              // Se reenvía el cuerpo original: mismas comisiones y mismo total.
+              cy.apiRequest('POST', '/commissions/liquidations', body, adminTok).then((res) => {
+                expect(res.status, JSON.stringify(res.body)).to.eq(409);
+                expect(res.body.code).to.eq('COMMISSION_NOT_AVAILABLE');
+              });
+            });
+          });
         });
       },
     );
   });
 
-  it('CASO 5 — rol no liquidable (ADMIN): 409 "Solo se pueden liquidar Vendedores y Cobradores"', () => {
+  it('CASO 5 — rol sin sueldo liquidable (ADMIN): 409 SALARY_NOT_AVAILABLE', () => {
     meId(adminTok).then((adminId) => {
-      liquidateNow(adminTok, adminId, { payment_method: 'CASH' }).then((res) => {
+      cy.apiRequest(
+        'POST',
+        '/commissions/liquidations',
+        {
+          user_id: adminId,
+          commission_ids: [],
+          include_salary: true,
+          payment: { payment_method: 'CASH', expected_total: 1 },
+        },
+        adminTok,
+      ).then((res) => {
         expect(res.status, JSON.stringify(res.body)).to.eq(409);
-        expect(res.body.message).to.be.a('string');
+        expect(res.body.code).to.eq('SALARY_NOT_AVAILABLE');
       });
     });
   });
