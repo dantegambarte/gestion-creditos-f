@@ -75,12 +75,14 @@ describe('Admin — Gestión de Comisiones (liquidaciones)', () => {
     cy.get('app-error-state').should('not.exist');
   });
 
-  it('muestra tabs Liquidaciones / Historial', () => {
-    cy.contains('Liquidaciones').should('exist');
-    cy.contains('Historial').should('exist');
+  it('muestra las tabs de comisiones a liquidar y liquidaciones', () => {
+    cy.contains('.ff-tab', 'Comisiones a liquidar').should('exist');
+    cy.contains('.ff-tab', 'Liquidaciones').should('exist');
   });
 
-  it('muestra tabla o skeleton en la tab activa', () => {
-    cy.get('p-table, app-loading-state, p-skeleton').should('exist');
+  it('muestra la lista, el vacío o la carga en la tab activa', () => {
+    cy.get(
+      '[data-cy="admin-commissions-checklist-table"], p-skeleton, p:contains("No hay comisiones para liquidar")',
+    ).should('exist');
   });
 });

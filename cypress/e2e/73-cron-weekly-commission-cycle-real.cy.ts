@@ -3,7 +3,7 @@
  *
  * Ningún test real corre este job: cierra el ciclo semanal de comisiones
  * (lunes-sábado) los sábados a las 23:59 — NO muta el estado de las
- * comisiones (eso lo hace el Admin el lunes vía `/commissions/liquidate`,
+ * comisiones (eso lo hace el Admin el lunes vía `/commissions/liquidations`,
  * ver suite 62), solo registra cuántas quedaron PENDING en la semana. Se
  * salta por completo si `new Date().getDay()` no coincide con
  * `commission_week_close_day` (system_config).

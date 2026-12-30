@@ -487,7 +487,7 @@ describe('Caja — bordes reales (API)', () => {
             .its('status').should('eq', 403);
           cy.apiRequest('POST', '/expenses', { amount: 1, description: 'x', expense_date: today(), payment_method: 'CASH' }, rt)
             .its('status').should('eq', 403);
-          cy.apiRequest('POST', '/commissions/liquidate', {}, rt).its('status').should('eq', 403);
+          cy.apiRequest('POST', '/commissions/liquidations', {}, rt).its('status').should('eq', 403);
           cy.apiRequest('DELETE', '/test/business-days/today', null, rt).its('status').should('eq', 403);
         });
       });
@@ -537,11 +537,23 @@ describe('Caja — bordes reales (API)', () => {
       cy.getAuthToken('SELLER').then((st) =>
         cy.apiRequest('GET', '/auth/me', null, st).then((me) => {
           const uid = me.body.data.id ?? me.body.data.user?.id;
-          cy.apiRequest('POST', '/commissions/liquidate', { user_id: uid, payment_method: 'CASH' }, t).then((r1: Res) => {
-            cy.task('log', `liquidate#1 → ${r1.status} ${r1.body.message ?? ''}`);
-            cy.apiRequest('POST', '/commissions/liquidate', { user_id: uid, payment_method: 'CASH' }, t).then((r2: Res) => {
-              cy.task('log', `liquidate#2 → ${r2.status} ${r2.body.message ?? ''}`);
-              expect(r2.status, 'segunda liquidación').to.be.oneOf([400, 409]);
+          cy.apiRequest('GET', `/commissions?available=true&user_id=${uid}`, null, t).then((list: Res) => {
+            const rows = (list.body.data ?? []) as { id: string; amount: number }[];
+            const body = {
+              user_id: uid,
+              commission_ids: rows.map((c) => c.id),
+              include_salary: false,
+              payment: {
+                payment_method: 'CASH',
+                expected_total: Math.round(rows.reduce((sum, c) => sum + Number(c.amount), 0) * 100) / 100,
+              },
+            };
+            cy.apiRequest('POST', '/commissions/liquidations', body, t).then((r1: Res) => {
+              cy.task('log', `liquidate#1 → ${r1.status} ${r1.body.message ?? ''}`);
+              cy.apiRequest('POST', '/commissions/liquidations', body, t).then((r2: Res) => {
+                cy.task('log', `liquidate#2 → ${r2.status} ${r2.body.message ?? ''}`);
+                expect(r2.status, 'segunda liquidación').to.be.oneOf([400, 409]);
+              });
             });
           });
           noDrift(t, gid);
