@@ -8,6 +8,7 @@ import { ErrorStateComponent } from '../../../../shared/states/error-state/error
 import { Commission } from '../../models/commission.model';
 import { CommissionChecklistComponent } from '../commission-checklist/commission-checklist.component';
 import { EmployeeOption } from '../commission-employees.store';
+import { SalaryWeekSelectComponent } from '../salary-week-select/salary-week-select.component';
 
 @Component({
   selector: 'app-commissions-available-tab',
@@ -18,6 +19,7 @@ import { EmployeeOption } from '../commission-employees.store';
     SkeletonModule,
     ErrorStateComponent,
     CommissionChecklistComponent,
+    SalaryWeekSelectComponent,
   ],
   templateUrl: './commissions-available-tab.component.html',
 })
@@ -31,6 +33,7 @@ export class CommissionsAvailableTabComponent {
   @Input() selectedCount = 0;
   @Input() salary = 0;
   @Input() includeSalary = false;
+  @Input() salaryWeek = '';
   @Input() salaryUnknown = false;
   @Input() employeesError = false;
   @Input() total = 0;
@@ -43,6 +46,7 @@ export class CommissionsAvailableTabComponent {
   @Output() toggled = new EventEmitter<string>();
   @Output() allToggled = new EventEmitter<boolean>();
   @Output() includeSalaryChange = new EventEmitter<boolean>();
+  @Output() salaryWeekChange = new EventEmitter<string>();
   @Output() save = new EventEmitter<void>();
   @Output() payNow = new EventEmitter<void>();
   @Output() reload = new EventEmitter<void>();

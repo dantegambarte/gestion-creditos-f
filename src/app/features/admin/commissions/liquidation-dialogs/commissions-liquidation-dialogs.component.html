@@ -90,6 +90,15 @@
             Agregar sueldo semanal ({{ formatCurrency(salaryOffer) }})
           </label>
         }
+        @if (salaryAmount > 0) {
+          <app-salary-week-select
+            class="block"
+            [value]="salaryWeek"
+            [savedWeek]="request.savedSalaryWeek ?? null"
+            [disabled]="busy"
+            (valueChange)="salaryWeekChange.emit($event)"
+          />
+        }
         <div class="flex flex-col gap-1.5">
           <span class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
             >Método de pago</span
@@ -190,6 +199,11 @@
         <div class="rounded-xl border border-[var(--ff-border-subtle)] p-3">
           <dt class="text-xs text-[var(--ff-text-muted)]">Sueldo</dt>
           <dd class="font-mono font-semibold">{{ formatCurrency(detail.salaryAmount) }}</dd>
+          @if (detail.salaryAmount > 0 && detail.salaryWeekStart) {
+            <dd class="text-xs text-[var(--ff-text-secondary)]">
+              Semana {{ weekLabel(detail.salaryWeekStart) }}
+            </dd>
+          }
         </div>
         <div class="rounded-xl border border-[var(--ff-border-subtle)] p-3">
           <dt class="text-xs text-[var(--ff-text-muted)]">Total</dt>
@@ -286,6 +300,15 @@
             />
             Incluir sueldo semanal ({{ formatCurrency(editSalary) }})
           </label>
+        }
+        @if (editIncludeSalary) {
+          <app-salary-week-select
+            class="block sm:max-w-xs"
+            [value]="editSalaryWeek"
+            [savedWeek]="editing.salaryWeekStart"
+            [disabled]="savingEdit"
+            (valueChange)="editSalaryWeekChange.emit($event)"
+          />
         }
         @if (editCommissions.length) {
           <app-commission-checklist

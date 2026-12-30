@@ -6,6 +6,10 @@
  */
 
 const SALARY = 20000;
+/** Miércoles: la semana en curso empieza el lunes 28/12/2026. */
+const NOW = new Date('2026-12-30T12:00:00-03:00').getTime();
+const WEEK = '2026-12-28';
+const LATE_WEEK = '2026-12-21';
 
 const commission = (
   id: string,
@@ -131,6 +135,11 @@ function openLiquidations(): void {
   cy.contains('.ff-tab', 'Liquidaciones').click();
 }
 
+function chooseWeek(label: string): void {
+  cy.get('[data-cy="salary-week"] .p-dropdown').click();
+  cy.contains('.p-dropdown-item', label).click();
+}
+
 /** Botón de acción visible (tabla en escritorio, tarjeta en móvil). */
 function rowAction(name: string) {
   return cy.get(`[data-cy="liquidation-${name}"]:visible button`);
@@ -142,6 +151,7 @@ describe('Liquidaciones de comisiones (#243)', () => {
       beforeEach(() => {
         cy.viewport(width, height);
         stubApi();
+        cy.clock(NOW, ['Date']);
         cy.loginAs('ADMIN', '/admin/commissions');
         cy.wait('@commissions');
         cy.wait('@liquidations');
@@ -206,8 +216,72 @@ describe('Liquidaciones de comisiones (#243)', () => {
             user_id: 'u-1',
             commission_ids: ['c1', 'c2'],
             include_salary: true,
+            salary_week_start: WEEK,
             payment: { payment_method: 'CASH', expected_total: 36500.5 },
           });
+      });
+
+      it('paga la semana atrasada y la actual como dos liquidaciones, una solo sueldo', () => {
+        chooseEmployee();
+        selectAll();
+        cy.get('[data-cy="salary-week"]').should('not.exist');
+        cy.get('[data-cy="include-salary"]').check();
+        cy.get('[data-cy="salary-week"]').should('contain.text', '03/01/2027 (actual)');
+        cy.get('[data-cy="salary-week"] .p-dropdown').invoke('outerHeight').should('be.gte', 40);
+        if (width < 768) {
+          cy.get('[data-cy="salary-week"] .p-dropdown').invoke('outerHeight').should('be.gte', 44);
+        }
+        chooseWeek('21/12/2026 al 27/12/2026');
+        noHorizontalScroll();
+        cy.get('[data-cy="salary-week"]').scrollIntoView();
+        cy.screenshot(`semana-sueldo-${width}`, { capture: 'viewport' });
+        cy.get('[data-cy="save-liquidation"] button').click();
+        cy.wait('@create')
+          .its('request.body')
+          .should('deep.equal', {
+            user_id: 'u-1',
+            commission_ids: ['c1', 'c2'],
+            include_salary: true,
+            salary_week_start: LATE_WEEK,
+          });
+        // La segunda es solo sueldo y vuelve a la semana en curso.
+        cy.get('[data-cy="include-salary"]').should('not.be.checked').check();
+        cy.get('[data-cy="salary-week"]').should('contain.text', '(actual)');
+        cy.get('[data-cy="pay-now"] button').click();
+        cy.get('[data-cy="confirm-dialog"] [data-cy="salary-week"]')
+          .should('contain.text', '28/12/2026 al 03/01/2027')
+          .scrollIntoView();
+        noHorizontalScroll();
+        cy.screenshot(`semana-sueldo-confirmacion-${width}`, { capture: 'viewport' });
+        cy.get('[data-cy="confirm-submit"] button').click();
+        cy.wait('@create')
+          .its('request.body')
+          .should('deep.equal', {
+            user_id: 'u-1',
+            commission_ids: [],
+            include_salary: true,
+            salary_week_start: WEEK,
+            payment: { payment_method: 'CASH', expected_total: SALARY },
+          });
+      });
+
+      it('si la semana está tomada muestra el mensaje y deja elegir otra', () => {
+        cy.intercept('POST', '**/api/commissions/liquidations/liq-1/pay', {
+          statusCode: 409,
+          body: {
+            ok: false,
+            code: 'SALARY_WEEK_TAKEN',
+            message: 'Otra liquidación pendiente ya tiene esa semana',
+          },
+        }).as('taken');
+        openLiquidations();
+        rowAction('pay').click();
+        cy.get('[data-cy="confirm-add-salary"]').check();
+        cy.get('[data-cy="confirm-submit"] button').click();
+        cy.wait('@taken');
+        cy.contains('Otra liquidación pendiente ya tiene esa semana').should('be.visible');
+        cy.get('[data-cy="confirm-add-salary"]').should('be.checked');
+        cy.get('[data-cy="salary-week"] .p-dropdown').should('not.have.class', 'p-disabled');
       });
 
       it('edita una pendiente', () => {
@@ -238,6 +312,7 @@ describe('Liquidaciones de comisiones (#243)', () => {
           payment_method: 'CASH',
           expected_total: 28000,
           include_salary: true,
+          salary_week_start: WEEK,
         });
         cy.wait('@liquidations');
       });
@@ -258,9 +333,11 @@ describe('Liquidaciones de comisiones (#243)', () => {
         cy.get('[data-cy="confirm-total"]').should('contain.text', '28.000');
         noHorizontalScroll();
         cy.get('[data-cy="confirm-submit"] button').click();
-        cy.wait('@pay')
-          .its('request.body')
-          .should('deep.equal', { payment_method: 'CASH', expected_total: 28000 });
+        cy.wait('@pay').its('request.body').should('deep.equal', {
+          payment_method: 'CASH',
+          expected_total: 28000,
+          salary_week_start: WEEK,
+        });
       });
 
       it('cancela una pendiente con motivo obligatorio', () => {

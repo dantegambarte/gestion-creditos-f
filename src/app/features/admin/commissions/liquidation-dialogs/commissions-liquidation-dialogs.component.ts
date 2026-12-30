@@ -16,6 +16,8 @@ import {
 } from '../../models/commission.model';
 import { CommissionChecklistComponent } from '../commission-checklist/commission-checklist.component';
 import { ConfirmRequest } from '../liquidation-actions.facade';
+import { salaryWeekLabel } from '../salary-week';
+import { SalaryWeekSelectComponent } from '../salary-week-select/salary-week-select.component';
 
 /** Diálogos de confirmación (pago/cancelación), detalle y edición de liquidaciones. */
 @Component({
@@ -28,6 +30,7 @@ import { ConfirmRequest } from '../liquidation-actions.facade';
     TagModule,
     CommissionChecklistComponent,
     ErrorStateComponent,
+    SalaryWeekSelectComponent,
   ],
   templateUrl: './commissions-liquidation-dialogs.component.html',
 })
@@ -37,6 +40,7 @@ export class CommissionsLiquidationDialogsComponent {
     label: paymentMethodLabel(value),
   }));
   readonly methodLabel = paymentMethodLabel;
+  readonly weekLabel = salaryWeekLabel;
   readonly statusLabel = liquidationStatusLabel;
   readonly statusSeverity = liquidationStatusSeverity;
 
@@ -45,6 +49,8 @@ export class CommissionsLiquidationDialogsComponent {
 
   @Input() request: ConfirmRequest | null = null;
   @Input() salaryOffer = 0;
+  @Input() salaryWeek = '';
+  @Input() editSalaryWeek = '';
   @Input() salaryUnknown = false;
   @Input() addSalary = false;
   @Input() salaryAmount = 0;
@@ -87,6 +93,8 @@ export class CommissionsLiquidationDialogsComponent {
   @Output() editAllToggled = new EventEmitter<boolean>();
   @Output() editIncludeSalaryChange = new EventEmitter<boolean>();
   @Output() editSaved = new EventEmitter<void>();
+  @Output() salaryWeekChange = new EventEmitter<string>();
+  @Output() editSalaryWeekChange = new EventEmitter<string>();
 
   /** @param {Event} event - cambio de un checkbox */
   checked(event: Event): boolean {

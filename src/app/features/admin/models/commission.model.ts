@@ -120,6 +120,8 @@ export interface Liquidation {
   paidBy: string;
   userName: string;
   paidByName: string;
+  /** Lunes de la semana a la que corresponde el sueldo; null si no tiene. */
+  salaryWeekStart?: string | null;
 }
 
 export type LiquidationStatus = 'PENDING' | 'PAID' | 'CANCELLED';
@@ -156,6 +158,7 @@ export interface LiquidationPayment {
 }
 
 export interface CreateLiquidationPayload {
+  salaryWeekStart?: string;
   userId: string;
   commissionIds: string[];
   includeSalary: boolean;
@@ -163,12 +166,14 @@ export interface CreateLiquidationPayload {
 }
 
 export interface UpdateLiquidationPayload {
+  salaryWeekStart?: string;
   commissionIds: string[];
   includeSalary: boolean;
 }
 
 export interface PayLiquidationPayload extends LiquidationPayment {
   includeSalary?: boolean;
+  salaryWeekStart?: string;
 }
 
 export interface Salary {
@@ -212,6 +217,7 @@ export interface LiquidationRaw {
   paid_by: string;
   user_name: string;
   paid_by_name: string;
+  salary_week_start?: string | null;
 }
 
 export interface AdminLiquidationRaw extends Omit<

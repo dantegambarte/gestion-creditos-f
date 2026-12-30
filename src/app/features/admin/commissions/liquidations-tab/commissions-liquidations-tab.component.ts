@@ -16,6 +16,8 @@ import {
 } from '../../models/commission.model';
 import { EmployeeOption } from '../commission-employees.store';
 
+import { salaryWeekLabel } from '../salary-week';
+
 @Component({
   selector: 'app-commissions-liquidations-tab',
   imports: [
@@ -31,6 +33,7 @@ import { EmployeeOption } from '../commission-employees.store';
   templateUrl: './commissions-liquidations-tab.component.html',
 })
 export class CommissionsLiquidationsTabComponent {
+  readonly weekLabel = salaryWeekLabel;
   readonly statusOptions: { label: string; value: LiquidationStatus }[] = [
     { label: 'Pendientes', value: 'PENDING' },
     { label: 'Liquidadas', value: 'PAID' },

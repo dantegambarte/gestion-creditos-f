@@ -138,6 +138,25 @@ describe('CommissionsService', () => {
       });
     });
 
+    it('manda la semana del sueldo al crear, editar y pagar, y la lee de la respuesta', () => {
+      apiSpy.put.and.returnValue(of(raw));
+      apiSpy.post.and.returnValue(of({ ...raw, salary_week_start: '2026-12-14' }));
+      const week = { includeSalary: true, salaryWeekStart: '2026-12-14' };
+      let read: string | null | undefined;
+      service
+        .createLiquidation({ userId: 'u1', commissionIds: [], ...week })
+        .subscribe((l) => (read = l.salaryWeekStart));
+      service.updateLiquidation('l1', { commissionIds: [], ...week }).subscribe();
+      service
+        .payLiquidation('l1', { paymentMethod: 'CASH', expectedTotal: 1, ...week })
+        .subscribe();
+      const sent = jasmine.objectContaining({ salary_week_start: '2026-12-14' });
+      expect(apiSpy.post.calls.argsFor(0)[1]).toEqual(sent);
+      expect(apiSpy.put.calls.argsFor(0)[1]).toEqual(sent);
+      expect(apiSpy.post.calls.argsFor(1)[1]).toEqual(sent);
+      expect(read).toBe('2026-12-14');
+    });
+
     it('edita, paga y cancela con las rutas del contrato', () => {
       apiSpy.put.and.returnValue(of(raw));
       apiSpy.post.and.returnValue(of(raw));

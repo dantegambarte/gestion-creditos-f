@@ -9,6 +9,7 @@ import { CommissionEmployeesStore } from './commission-employees.store';
 import { CommissionsService } from './commissions.service';
 import { LiquidationActionsFacade } from './liquidation-actions.facade';
 import { LiquidationsFacade } from './liquidations.facade';
+import { currentSalaryWeek } from './salary-week';
 
 const commission = (id: string, userId: string, amount: number) =>
   ({ id, userId, userName: 'Vera ' + userId, amount, liquidationId: null }) as Commission;
@@ -151,6 +152,7 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
       transferReference: 'R-9',
       expectedTotal: 1300,
       includeSalary: true,
+      salaryWeekStart: currentSalaryWeek(),
     });
   });
 
@@ -248,6 +250,7 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
       expect(api.payLiquidation).toHaveBeenCalledOnceWith('l1', {
         paymentMethod: 'CASH',
         expectedTotal: 1300,
+        salaryWeekStart: currentSalaryWeek(),
       });
     });
 
@@ -530,4 +533,142 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
       );
     });
   }
+
+  describe('semana del sueldo', () => {
+    const CURRENT = '2026-12-28';
+    const LATE = '2026-12-14';
+    const saved = { ...pending, salaryAmount: 1000, totalPaid: 1300, salaryWeekStart: LATE };
+    const taken = () =>
+      throwError(() => ({ status: 409, code: 'SALARY_WEEK_TAKEN', message: 'Semana tomada' }));
+    const paid = (code: string) =>
+      throwError(() => ({ status: 409, code, message: 'Semana pagada' }));
+
+    beforeEach(() => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(new Date('2026-12-30T12:00:00-03:00'));
+      api.createLiquidation.and.returnValue(of(pending));
+      api.updateLiquidation.and.returnValue(of(pending));
+      api.payLiquidation.and.returnValue(of(pending));
+      api.getLiquidation.and.returnValue(of({ ...saved, commissions: [] }));
+    });
+    afterEach(() => jasmine.clock().uninstall());
+
+    const created = () => api.createLiquidation.calls.mostRecent().args[0];
+
+    it('por defecto es la actual y sin sueldo no se manda', () => {
+      selectAll();
+      expect(available.salaryWeek()).toBe(CURRENT);
+      available.save();
+      expect('salaryWeekStart' in created()).toBeFalse();
+    });
+
+    it('guardar manda la atrasada y después vuelve a la actual', () => {
+      selectAll();
+      available.setIncludeSalary(true);
+      available.setSalaryWeek(LATE);
+      available.save();
+      expect(created().salaryWeekStart).toBe(LATE);
+      expect(available.salaryWeek()).toBe(CURRENT);
+    });
+
+    it('cambiar de empleado vuelve a la actual', () => {
+      selectAll();
+      available.setSalaryWeek(LATE);
+      available.setEmployee('u2');
+      expect(available.salaryWeek()).toBe(CURRENT);
+    });
+
+    it('liquidar ahora la muestra y la manda', () => {
+      selectAll();
+      available.setIncludeSalary(true);
+      available.setSalaryWeek(LATE);
+      available.payNow();
+      expect(actions.salaryWeek()).toBe(LATE);
+      actions.confirm();
+      expect(created().salaryWeekStart).toBe(LATE);
+      expect(available.salaryWeek()).toBe(CURRENT);
+    });
+
+    it('liquidar ahora agregando el sueldo manda la elegida', () => {
+      selectAll();
+      available.payNow();
+      actions.setAddSalary(true);
+      actions.setSalaryWeek(LATE);
+      actions.confirm();
+      expect(created().salaryWeekStart).toBe(LATE);
+    });
+
+    it('pagar un borrador conserva su semana', () => {
+      actions.openPay(saved);
+      expect(actions.salaryWeek()).toBe(LATE);
+      actions.confirm();
+      expect(api.payLiquidation.calls.mostRecent().args[1].salaryWeekStart).toBe(LATE);
+    });
+
+    it('pagar sin sueldo no manda la semana', () => {
+      actions.openPay(pending);
+      actions.confirm();
+      expect('salaryWeekStart' in api.payLiquidation.calls.mostRecent().args[1]).toBeFalse();
+    });
+
+    it('editar arranca con la guardada y manda la elegida', () => {
+      list.openEdit(saved);
+      expect(list.editSalaryWeek()).toBe(LATE);
+      list.setEditSalaryWeek('2026-12-07');
+      list.toggleEdit('c1');
+      list.saveEdit();
+      expect(api.updateLiquidation.calls.mostRecent().args[1].salaryWeekStart).toBe('2026-12-07');
+    });
+
+    it('editar sin semana guardada usa la actual; sin sueldo no la manda', () => {
+      api.getLiquidation.and.returnValue(of({ ...pending, commissions: [] }));
+      list.openEdit(pending);
+      expect(list.editSalaryWeek()).toBe(CURRENT);
+      list.toggleEdit('c1');
+      list.saveEdit();
+      expect('salaryWeekStart' in api.updateLiquidation.calls.mostRecent().args[1]).toBeFalse();
+    });
+
+    it('mientras guarda no cambia la semana', () => {
+      api.updateLiquidation.and.returnValue(new Subject<AdminLiquidation>());
+      api.payLiquidation.and.returnValue(new Subject<AdminLiquidation>());
+      list.openEdit(saved);
+      list.saveEdit();
+      list.setEditSalaryWeek(CURRENT);
+      expect(list.editSalaryWeek()).toBe(LATE);
+      actions.openPay(saved);
+      actions.confirm();
+      actions.setSalaryWeek(CURRENT);
+      expect(actions.salaryWeek()).toBe(LATE);
+    });
+
+    for (const code of ['SALARY_WEEK_TAKEN', 'SALARY_ALREADY_PAID']) {
+      it(`${code} muestra el mensaje y conserva la selección y el diálogo`, () => {
+        const response = code === 'SALARY_WEEK_TAKEN' ? taken() : paid(code);
+        api.createLiquidation.and.returnValue(response);
+        api.updateLiquidation.and.returnValue(response);
+        api.payLiquidation.and.returnValue(response);
+        selectAll();
+        available.setIncludeSalary(true);
+        available.setSalaryWeek(LATE);
+        available.save();
+        expect(available.selectedIds().size).toBe(2);
+        expect(available.salaryWeek()).toBe(LATE);
+        list.openEdit(saved);
+        list.saveEdit();
+        expect(list.editing()).not.toBeNull();
+        expect(list.editSalaryWeek()).toBe(LATE);
+        actions.openPay(saved);
+        actions.confirm();
+        expect(actions.request()).not.toBeNull();
+        expect(actions.salaryWeek()).toBe(LATE);
+        expect(changed).toBe(0);
+        expect(msg.add).toHaveBeenCalledWith(
+          jasmine.objectContaining({
+            detail: code === 'SALARY_WEEK_TAKEN' ? 'Semana tomada' : 'Semana pagada',
+          }),
+        );
+      });
+    }
+  });
 });

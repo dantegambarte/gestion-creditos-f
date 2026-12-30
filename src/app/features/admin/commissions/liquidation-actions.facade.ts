@@ -8,6 +8,7 @@ import { AppError } from '../../../core/models/app-error';
 import { AdminLiquidation, LiquidationPayment, PaymentMethod } from '../models/commission.model';
 import { round2 } from './commission-money';
 import { CommissionsService } from './commissions.service';
+import { currentSalaryWeek } from './salary-week';
 
 /** Liquidación todavía no guardada, armada con lo seleccionado. */
 export interface NewLiquidation {
@@ -18,6 +19,7 @@ export interface NewLiquidation {
   salaryAmount: number;
   includeSalary: boolean;
   salaryUnknown: boolean;
+  salaryWeek: string;
 }
 
 /** Lo que se muestra en la confirmación de pago o cancelación. */
@@ -34,6 +36,8 @@ export interface ConfirmRequest {
   includedSalary: number;
   /** El sueldo cambió desde que se guardó la liquidación. */
   salaryChange?: { before: number; now: number };
+  /** Semana que ya tenía guardada la liquidación. */
+  savedSalaryWeek?: string | null;
   /** Total sin agregar sueldo. */
   baseTotal: number;
 }
@@ -71,6 +75,7 @@ export class LiquidationActionsFacade {
   readonly reason = signal('');
   readonly salaryUnknown = signal(false);
   readonly busy = signal(false);
+  readonly salaryWeek = signal(currentSalaryWeek());
 
   readonly salaryAmount = computed(() =>
     this.addSalary() ? this.salaryOffer() : (this.request()?.includedSalary ?? 0),
@@ -101,11 +106,14 @@ export class LiquidationActionsFacade {
     });
     if (!draft.includeSalary) this.salaryOffer.set(draft.salaryAmount);
     this.salaryUnknown.set(draft.salaryUnknown);
+    this.salaryWeek.set(draft.salaryWeek);
   }
 
   /** @param {AdminLiquidation} liq - pendiente a pagar */
   openPay(liq: AdminLiquidation): void {
     this.open(this.fromSaved('pay', liq));
+    // La guardada no se mueve sola a la semana actual.
+    if (liq.salaryWeekStart) this.salaryWeek.set(liq.salaryWeekStart);
     this.readSalary();
   }
 
@@ -139,6 +147,11 @@ export class LiquidationActionsFacade {
   /** @param {boolean} value - agregar el sueldo al pago */
   setAddSalary(value: boolean): void {
     this.addSalary.set(value);
+  }
+
+  /** @param {string} week - lunes de la semana del sueldo */
+  setSalaryWeek(week: string): void {
+    if (!this.busy()) this.salaryWeek.set(week);
   }
 
   /** @param {PaymentMethod} value - medio de pago */
@@ -256,6 +269,7 @@ export class LiquidationActionsFacade {
     this.paymentMethod.set('CASH');
     this.transferReference.set('');
     this.reason.set('');
+    this.salaryWeek.set(currentSalaryWeek());
     this.request.set(request);
   }
 
@@ -269,6 +283,7 @@ export class LiquidationActionsFacade {
       commissionsCount: liq.commissionsCount,
       commissionsTotal: liq.commissionsTotal,
       includedSalary: liq.salaryAmount,
+      savedSalaryWeek: liq.salaryWeekStart,
       baseTotal: round2(liq.totalPaid),
     };
   }
@@ -285,17 +300,22 @@ export class LiquidationActionsFacade {
     const reference = this.transferReference().trim();
     if (this.paymentMethod() === 'TRANSFER' && reference) payment.transferReference = reference;
 
+    const salaryIncluded = request.draft ? request.draft.includeSalary : request.includedSalary > 0;
+    const week = salaryIncluded || this.addSalary() ? { salaryWeekStart: this.salaryWeek() } : {};
+
     if (request.draft) {
       return this.api.createLiquidation({
         userId: request.draft.userId,
         commissionIds: request.draft.commissionIds,
         includeSalary: request.draft.includeSalary || this.addSalary(),
+        ...week,
         payment,
       });
     }
     return this.api.payLiquidation(request.liquidationId!, {
       ...payment,
       ...(this.addSalary() ? { includeSalary: true } : {}),
+      ...week,
     });
   }
 }

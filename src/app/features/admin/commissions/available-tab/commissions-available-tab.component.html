@@ -96,6 +96,14 @@
           >
         </label>
       }
+      @if (includeSalary) {
+        <app-salary-week-select
+          class="mt-3 block sm:max-w-xs"
+          [value]="salaryWeek"
+          [disabled]="saving"
+          (valueChange)="salaryWeekChange.emit($event)"
+        />
+      }
       <div class="mt-3 grid grid-cols-1 gap-2 sm:flex sm:justify-end">
         <p-button
           label="Guardar liquidación"

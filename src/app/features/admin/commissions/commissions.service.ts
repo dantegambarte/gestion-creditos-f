@@ -72,7 +72,16 @@ function toLiquidation(r: LiquidationRaw): Liquidation {
     paidBy: r.paid_by,
     userName: r.user_name,
     paidByName: r.paid_by_name,
+    salaryWeekStart: r.salary_week_start ?? null,
   };
+}
+
+/**
+ * Semana del sueldo en snake_case; no se manda si no hay.
+ * @param week
+ */
+function fromSalaryWeek(week?: string): Record<string, unknown> {
+  return week ? { salary_week_start: week } : {};
 }
 
 /**
@@ -208,6 +217,7 @@ export class CommissionsService {
         user_id: payload.userId,
         commission_ids: payload.commissionIds,
         include_salary: payload.includeSalary,
+        ...fromSalaryWeek(payload.salaryWeekStart),
         ...(payload.payment ? { payment: fromPayment(payload.payment) } : {}),
       })
       .pipe(map(toAdminLiquidation));
@@ -223,6 +233,7 @@ export class CommissionsService {
       .put<AdminLiquidationRaw>(`commissions/liquidations/${id}`, {
         commission_ids: payload.commissionIds,
         include_salary: payload.includeSalary,
+        ...fromSalaryWeek(payload.salaryWeekStart),
       })
       .pipe(map(toAdminLiquidation));
   }
@@ -237,6 +248,7 @@ export class CommissionsService {
       .post<AdminLiquidationRaw>(`commissions/liquidations/${id}/pay`, {
         ...fromPayment(payload),
         ...(payload.includeSalary === undefined ? {} : { include_salary: payload.includeSalary }),
+        ...fromSalaryWeek(payload.salaryWeekStart),
       })
       .pipe(map(toAdminLiquidation));
   }

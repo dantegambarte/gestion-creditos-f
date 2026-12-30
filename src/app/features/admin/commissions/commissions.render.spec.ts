@@ -137,6 +137,54 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
     expect(card()).not.toContain('$');
   });
 
+  it('el selector de semana aparece solo con el sueldo incluido, en los tres lugares', () => {
+    const selectors = () => all('[data-cy="salary-week"]').length;
+    api.getSalary.and.returnValue(of({ userId: 'u1', weeklyAmount: 1000, active: true }));
+    component.available.setEmployee('u1');
+    fixture.detectChanges();
+    expect(selectors()).toBe(0);
+    component.available.setIncludeSalary(true);
+    fixture.detectChanges();
+    expect(selectors()).toBe(1);
+
+    component.available.setIncludeSalary(false);
+    const saved = {
+      ...liquidation('l1', 'PENDING'),
+      salaryAmount: 1000,
+      salaryWeekStart: '2026-12-14',
+    };
+    component.actions.openPay(saved);
+    fixture.detectChanges();
+    expect(selectors()).toBe(1);
+    component.actions.close();
+
+    api.getLiquidation.and.returnValue(of({ ...saved, commissions: [] }));
+    component.list.openEdit(saved);
+    fixture.detectChanges();
+    expect(selectors()).toBe(1);
+    component.list.setEditIncludeSalary(false);
+    fixture.detectChanges();
+    expect(selectors()).toBe(0);
+  });
+
+  it('la lista y el detalle muestran la semana del sueldo', () => {
+    const saved = {
+      ...liquidation('l1', 'PENDING'),
+      salaryAmount: 1000,
+      salaryWeekStart: '2026-12-28',
+    };
+    api.getAdminLiquidations.and.returnValue(of({ items: [saved], totalToPay: 300 }));
+    api.getLiquidation.and.returnValue(of(saved));
+    component.list.load();
+    openLiquidations();
+    const week = '28/12/2026 al 03/01/2027';
+    expect(all('[data-cy="liquidation-row"]')[0].textContent).toContain(week);
+    expect(all('[data-cy="admin-liquidations-mobile-card"]')[0].textContent).toContain(week);
+    component.list.openDetail(saved);
+    fixture.detectChanges();
+    expect(all('[data-cy="detail-dialog"]')[0].textContent).toContain(week);
+  });
+
   it('en la edición muestra el aviso de sueldo y deshabilita los checks al guardar', () => {
     api.getSalary.and.returnValue(throwError(() => ({ status: 500 })));
     api.getLiquidation.and.returnValue(

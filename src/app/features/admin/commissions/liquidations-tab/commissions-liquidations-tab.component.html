@@ -110,8 +110,11 @@
                 {{ formatCurrency(liq.totalPaid) }}
                 @if (liq.salaryAmount > 0) {
                   <span class="block font-sans text-xs font-normal text-[var(--ff-text-muted)]"
-                    >Incluye sueldo</span
-                  >
+                    >Incluye sueldo
+                    @if (liq.salaryWeekStart) {
+                      <span class="block">{{ weekLabel(liq.salaryWeekStart) }}</span>
+                    }
+                  </span>
                 }
               </td>
               <td class="px-3 py-2">
@@ -154,6 +157,9 @@
             {{ liq.commissionsCount }} {{ liq.commissionsCount === 1 ? 'comisión' : 'comisiones' }}
             @if (liq.salaryAmount > 0) {
               · Incluye sueldo
+              @if (liq.salaryWeekStart) {
+                <span class="block">Semana {{ weekLabel(liq.salaryWeekStart) }}</span>
+              }
             }
           </p>
           <div class="mt-3 grid grid-cols-2 gap-2">

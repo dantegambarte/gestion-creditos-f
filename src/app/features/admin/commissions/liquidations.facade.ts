@@ -10,6 +10,7 @@ import { CommissionEmployeesStore } from './commission-employees.store';
 import { round2 } from './commission-money';
 import { CommissionsService } from './commissions.service';
 import { LiquidationActionsFacade } from './liquidation-actions.facade';
+import { currentSalaryWeek } from './salary-week';
 
 /** Estado de la pestaña "Liquidaciones": listado, detalle y edición. */
 @Injectable()
@@ -45,6 +46,7 @@ export class LiquidationsFacade {
   /** No se pudo leer el sueldo vigente: no es lo mismo que no tenerlo. */
   readonly editSalaryUnknown = signal(false);
   readonly savingEdit = signal(false);
+  readonly editSalaryWeek = signal(currentSalaryWeek());
 
   readonly editTotal = computed(() =>
     round2(
@@ -204,6 +206,8 @@ export class LiquidationsFacade {
     this.editSalary.set(0);
     this.editIncludeSalary.set(false);
     this.editSalaryUnknown.set(false);
+    // La guardada no se mueve sola a la semana actual.
+    this.editSalaryWeek.set(liq.salaryWeekStart ?? currentSalaryWeek());
     this.loadingEdit.set(true);
     this.editSalary$.next(null);
     this.edit$.next(liq);
@@ -251,6 +255,11 @@ export class LiquidationsFacade {
     this.editIncludeSalary.set(value);
   }
 
+  /** @param {string} week - lunes de la semana del sueldo */
+  setEditSalaryWeek(week: string): void {
+    if (!this.savingEdit()) this.editSalaryWeek.set(week);
+  }
+
   saveEdit(): void {
     const liq = this.editing();
     if (!liq || !this.canSaveEdit()) return;
@@ -261,6 +270,7 @@ export class LiquidationsFacade {
           .filter((c) => this.editSelectedIds().has(c.id))
           .map((c) => c.id),
         includeSalary: this.editIncludeSalary(),
+        ...(this.editIncludeSalary() ? { salaryWeekStart: this.editSalaryWeek() } : {}),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

@@ -14,6 +14,7 @@ import {
   NewLiquidation,
   isUnknownResult,
 } from './liquidation-actions.facade';
+import { currentSalaryWeek } from './salary-week';
 
 /** Estado de la pestaña "Comisiones a liquidar": filtro, selección y total. */
 @Injectable()
@@ -39,6 +40,7 @@ export class AvailableCommissionsFacade {
   readonly salaryUnknown = signal(false);
   readonly loadingSalary = signal(false);
   readonly saving = signal(false);
+  readonly salaryWeek = signal(currentSalaryWeek());
 
   private readonly selected = computed(() =>
     this.commissions().filter((c) => this.selectedIds().has(c.id)),
@@ -123,6 +125,7 @@ export class AvailableCommissionsFacade {
     this.selectedIds.set(new Set());
     this.salary.set(0);
     this.includeSalary.set(false);
+    this.salaryWeek.set(currentSalaryWeek());
     this.load();
   }
 
@@ -145,6 +148,11 @@ export class AvailableCommissionsFacade {
     this.includeSalary.set(value);
   }
 
+  /** @param {string} week - lunes de la semana del sueldo */
+  setSalaryWeek(week: string): void {
+    if (!this.saving()) this.salaryWeek.set(week);
+  }
+
   /** @returns {NewLiquidation | null} lo seleccionado, o null si no se puede liquidar */
   snapshot(): NewLiquidation | null {
     const userId = this.userId();
@@ -157,6 +165,7 @@ export class AvailableCommissionsFacade {
       salaryAmount: this.salary(),
       includeSalary: this.includeSalary(),
       salaryUnknown: this.salaryUnknown(),
+      salaryWeek: this.salaryWeek(),
     };
   }
 
@@ -170,6 +179,7 @@ export class AvailableCommissionsFacade {
         userId: draft.userId,
         commissionIds: draft.commissionIds,
         includeSalary: draft.includeSalary,
+        ...(draft.includeSalary ? { salaryWeekStart: draft.salaryWeek } : {}),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -200,6 +210,7 @@ export class AvailableCommissionsFacade {
     if (this.userId() !== draft.userId) return;
     this.selectedIds.set(new Set());
     this.includeSalary.set(false);
+    this.salaryWeek.set(currentSalaryWeek());
   }
 
   /** Abre la confirmación para pagar en el momento. */
