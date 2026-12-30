@@ -136,4 +136,20 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
     fixture.detectChanges();
     expect(card()).not.toContain('$');
   });
+
+  it('en la edición muestra el aviso de sueldo y deshabilita los checks al guardar', () => {
+    api.getSalary.and.returnValue(throwError(() => ({ status: 500 })));
+    api.getLiquidation.and.returnValue(
+      of({ ...liquidation('l1', 'PENDING'), salaryAmount: 800, commissions: [] }),
+    );
+    component.list.openEdit({ ...liquidation('l1', 'PENDING'), salaryAmount: 800 });
+    fixture.detectChanges();
+    expect(all('[data-cy="edit-salary-unknown"]').length).toBe(1);
+
+    component.list.savingEdit.set(true);
+    fixture.detectChanges();
+    const checks = all('[data-cy="edit-dialog"] input[type="checkbox"]') as HTMLInputElement[];
+    expect(checks.length).toBeGreaterThan(2);
+    expect(checks.every((c) => c.disabled)).toBeTrue();
+  });
 });

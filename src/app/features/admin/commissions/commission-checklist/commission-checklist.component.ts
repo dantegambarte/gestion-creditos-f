@@ -12,6 +12,7 @@ import { CommissionProductsPipe } from '../commission-products.pipe';
 export class CommissionChecklistComponent {
   @Input() commissions: Commission[] = [];
   @Input() selectable = false;
+  @Input() disabled = false;
   @Input() selectedIds: ReadonlySet<string> = new Set();
   @Input() showEmployee = false;
   @Input() formatCurrency!: (value: number) => string;

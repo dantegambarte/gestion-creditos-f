@@ -249,6 +249,31 @@
       } @else if (editError) {
         <app-error-state [message]="editError" [showRetry]="true" (retry)="editRetried.emit()" />
       } @else {
+        @if (editSalaryUnknown) {
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
+            role="alert"
+            data-cy="edit-salary-unknown"
+          >
+            <span>
+              No pudimos leer el sueldo de este empleado.
+              {{
+                editIncludeSalary
+                  ? 'Reintentá o desmarcá el sueldo para guardar.'
+                  : 'El sueldo NO está incluido.'
+              }}
+            </span>
+            <p-button
+              label="Reintentar"
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              styleClass="min-h-11 md:min-h-0"
+              [disabled]="savingEdit"
+              (onClick)="editSalaryRetried.emit()"
+            />
+          </div>
+        }
         @if (editSalary > 0) {
           <label class="flex cursor-pointer items-center gap-2 text-sm">
             <input
@@ -256,6 +281,7 @@
               class="h-5 w-5 accent-blue-600"
               data-cy="edit-include-salary"
               [checked]="editIncludeSalary"
+              [disabled]="savingEdit"
               (change)="editIncludeSalaryChange.emit(checked($event))"
             />
             Incluir sueldo semanal ({{ formatCurrency(editSalary) }})
@@ -267,6 +293,7 @@
             [commissions]="editCommissions"
             [selectable]="true"
             [selectedIds]="editSelectedIds"
+            [disabled]="savingEdit"
             [formatCurrency]="formatCurrency"
             [formatDate]="formatDate"
             (toggled)="editToggled.emit($event)"

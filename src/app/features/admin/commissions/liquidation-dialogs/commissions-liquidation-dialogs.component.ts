@@ -66,6 +66,7 @@ export class CommissionsLiquidationDialogsComponent {
   @Input() editTotal = 0;
   @Input() loadingEdit = false;
   @Input() editError: string | null = null;
+  @Input() editSalaryUnknown = false;
   @Input() savingEdit = false;
   @Input() canSaveEdit = false;
 
@@ -77,6 +78,7 @@ export class CommissionsLiquidationDialogsComponent {
   @Output() confirmed = new EventEmitter<void>();
   @Output() retrySalary = new EventEmitter<void>();
   @Output() editRetried = new EventEmitter<void>();
+  @Output() editSalaryRetried = new EventEmitter<void>();
 
   @Output() detailClosed = new EventEmitter<void>();
 

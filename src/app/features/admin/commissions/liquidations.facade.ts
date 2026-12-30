@@ -23,6 +23,7 @@ export class LiquidationsFacade {
   private readonly list$ = new Subject<void>();
   private readonly detail$ = new Subject<string | null>();
   private readonly edit$ = new Subject<AdminLiquidation | null>();
+  private readonly editSalary$ = new Subject<AdminLiquidation | null>();
 
   readonly status = signal<LiquidationStatus>('PENDING');
   readonly userId = signal<string | null>(null);
@@ -41,6 +42,8 @@ export class LiquidationsFacade {
   readonly editIncludeSalary = signal(false);
   readonly loadingEdit = signal(false);
   readonly editError = signal<string | null>(null);
+  /** No se pudo leer el sueldo vigente: no es lo mismo que no tenerlo. */
+  readonly editSalaryUnknown = signal(false);
   readonly savingEdit = signal(false);
 
   readonly editTotal = computed(() =>
@@ -56,6 +59,8 @@ export class LiquidationsFacade {
       !this.loadingEdit() &&
       !this.editError() &&
       !this.savingEdit() &&
+      // El PUT usaría un sueldo que no se llegó a mostrar.
+      !(this.editSalaryUnknown() && this.editIncludeSalary()) &&
       this.editTotal() > 0,
   );
 
@@ -108,7 +113,12 @@ export class LiquidationsFacade {
                 salary: this.actions.salaryOf(liq.userId),
               }).pipe(
                 catchError((err: AppError) => {
-                  this.editError.set(err.message ?? 'No se pudo cargar la liquidación.');
+                  // Sin status es un corte o timeout: el mensaje viene del navegador, en inglés.
+                  this.editError.set(
+                    err.status
+                      ? (err.message ?? 'No se pudo cargar la liquidación.')
+                      : 'No se pudo conectar con el servidor. Revisá tu conexión y reintentá.',
+                  );
                   return of(null);
                 }),
               )
@@ -127,9 +137,21 @@ export class LiquidationsFacade {
         );
         this.editCommissions.set([...own, ...extra]);
         this.editSelectedIds.set(ownIds);
-        // El PUT vuelve a leer el sueldo: se muestra el vigente.
-        this.editSalary.set(data.salary || liq.salaryAmount);
+        this.applyEditSalary(liq, data.salary);
         this.editIncludeSalary.set(liq.salaryAmount > 0);
+      });
+
+    this.editSalary$
+      .pipe(
+        switchMap((liq) =>
+          liq
+            ? this.actions.salaryOf(liq.userId).pipe(map((salary) => ({ liq, salary })))
+            : of(null),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((read) => {
+        if (read) this.applyEditSalary(read.liq, read.salary);
       });
   }
 
@@ -181,8 +203,16 @@ export class LiquidationsFacade {
     this.editSelectedIds.set(new Set());
     this.editSalary.set(0);
     this.editIncludeSalary.set(false);
+    this.editSalaryUnknown.set(false);
     this.loadingEdit.set(true);
+    this.editSalary$.next(null);
     this.edit$.next(liq);
+  }
+
+  /** Vuelve a leer el sueldo sin perder la selección. */
+  retryEditSalary(): void {
+    const liq = this.editing();
+    if (liq && !this.savingEdit()) this.editSalary$.next(liq);
   }
 
   /** Reintenta la carga de la edición abierta. */
@@ -195,11 +225,13 @@ export class LiquidationsFacade {
   closeEdit(): void {
     if (this.savingEdit()) return;
     this.editing.set(null);
+    this.editSalary$.next(null);
     this.edit$.next(null);
   }
 
   /** @param {string} id - comisión a marcar o desmarcar */
   toggleEdit(id: string): void {
+    if (this.savingEdit()) return;
     this.editSelectedIds.update((current) => {
       const next = new Set(current);
       if (!next.delete(id)) next.add(id);
@@ -209,11 +241,13 @@ export class LiquidationsFacade {
 
   /** @param {boolean} checked - marca o desmarca todas */
   toggleAllEdit(checked: boolean): void {
+    if (this.savingEdit()) return;
     this.editSelectedIds.set(new Set(checked ? this.editCommissions().map((c) => c.id) : []));
   }
 
   /** @param {boolean} value - incluir el sueldo */
   setEditIncludeSalary(value: boolean): void {
+    if (this.savingEdit()) return;
     this.editIncludeSalary.set(value);
   }
 
@@ -247,6 +281,12 @@ export class LiquidationsFacade {
           this.actions.handleError(err, 'save');
         },
       });
+  }
+
+  /** El PUT vuelve a leer el sueldo: se muestra el vigente. */
+  private applyEditSalary(liq: AdminLiquidation, salary: number | null): void {
+    this.editSalaryUnknown.set(salary === null);
+    this.editSalary.set(salary || liq.salaryAmount);
   }
 
   private fail(err: AppError): void {

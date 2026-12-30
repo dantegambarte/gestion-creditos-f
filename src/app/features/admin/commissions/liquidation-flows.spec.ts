@@ -453,4 +453,81 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
     store.load();
     expect(store.error()).toBeFalse();
   });
+
+  describe('edición con el sueldo sin leer', () => {
+    const fails = (status: number) => throwError(() => ({ status, message: 'x' }));
+    const saved = { ...pending, salaryAmount: 800, totalPaid: 810 };
+    const own = [commission('c9', 'u1', 10)];
+    const open = (liq: AdminLiquidation) => {
+      api.getLiquidation.and.returnValue(of({ ...liq, commissions: own }));
+      list.openEdit(liq);
+    };
+
+    it('avisa y bloquea guardar mientras el sueldo esté marcado', () => {
+      api.getSalary.and.returnValue(fails(500));
+      open(saved);
+      expect(list.editSalaryUnknown()).toBeTrue();
+      expect(list.canSaveEdit()).toBeFalse();
+      list.setEditIncludeSalary(false);
+      expect(list.canSaveEdit()).toBeTrue();
+    });
+
+    it('al reintentar usa el vigente y conserva la selección', () => {
+      api.getSalary.and.returnValue(fails(0));
+      open(saved);
+      list.toggleEdit('c1');
+      api.getSalary.and.callFake(salary);
+      list.retryEditSalary();
+      expect(list.editSalaryUnknown()).toBeFalse();
+      expect(list.editSalary()).toBe(1000);
+      expect([...list.editSelectedIds()]).toEqual(['c9', 'c1']);
+      expect(list.canSaveEdit()).toBeTrue();
+    });
+
+    it('sin sueldo guardado también avisa; 404 no es un error', () => {
+      api.getSalary.and.returnValue(fails(503));
+      open(pending);
+      expect(list.editSalaryUnknown()).toBeTrue();
+      expect(list.canSaveEdit()).toBeTrue();
+      api.getSalary.and.returnValue(fails(404));
+      open(pending);
+      expect(list.editSalaryUnknown()).toBeFalse();
+    });
+
+    it('ignora la lectura atrasada de una edición ya cerrada', () => {
+      api.getSalary.and.returnValue(fails(500));
+      open(saved);
+      const slow = new Subject<Salary>();
+      api.getSalary.and.returnValue(slow);
+      list.retryEditSalary();
+      list.closeEdit();
+      slow.next({ userId: 'u1', weeklyAmount: 1000, active: true });
+      expect(list.editSalary()).not.toBe(1000);
+    });
+  });
+
+  it('mientras guarda la edición no cambia la selección ni el sueldo', () => {
+    api.getLiquidation.and.returnValue(of({ ...pending, commissions: [] }));
+    api.updateLiquidation.and.returnValue(new Subject<AdminLiquidation>());
+    list.openEdit(pending);
+    list.toggleEdit('c1');
+    list.saveEdit();
+    list.toggleEdit('c2');
+    list.toggleAllEdit(false);
+    list.setEditIncludeSalary(true);
+    expect([...list.editSelectedIds()]).toEqual(['c1']);
+    expect(list.editIncludeSalary()).toBeFalse();
+  });
+
+  for (const status of [0, undefined]) {
+    it(`sin conexión (status ${status}) la edición muestra el error en español`, () => {
+      api.getLiquidation.and.returnValue(
+        throwError(() => ({ status, message: 'Failed to fetch' })),
+      );
+      list.openEdit(pending);
+      expect(list.editError()).toBe(
+        'No se pudo conectar con el servidor. Revisá tu conexión y reintentá.',
+      );
+    });
+  }
 });

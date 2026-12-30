@@ -7,6 +7,7 @@
       class="h-5 w-5 accent-blue-600"
       data-cy="commissions-select-all"
       [checked]="allSelected()"
+      [disabled]="disabled"
       (change)="onToggleAll($event)"
     />
     Seleccionar todas
@@ -48,6 +49,7 @@
                 data-cy="commission-check"
                 [attr.aria-label]="'Seleccionar comisión de ' + c.customerName"
                 [checked]="selectedIds.has(c.id)"
+                [disabled]="disabled"
                 (change)="toggled.emit(c.id)"
               />
             </td>
@@ -86,6 +88,7 @@
             class="mt-0.5 h-5 w-5 shrink-0 accent-blue-600"
             data-cy="commission-check"
             [checked]="selectedIds.has(c.id)"
+            [disabled]="disabled"
             (change)="toggled.emit(c.id)"
           />
         }

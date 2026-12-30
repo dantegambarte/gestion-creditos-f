@@ -123,6 +123,8 @@
   [salaryUnknown]="actions.salaryUnknown()"
   (retrySalary)="actions.retrySalary()"
   [editError]="list.editError()"
+  [editSalaryUnknown]="list.editSalaryUnknown()"
+  (editSalaryRetried)="list.retryEditSalary()"
   (editRetried)="list.retryEdit()"
   [addSalary]="actions.addSalary()"
   [salaryAmount]="actions.salaryAmount()"
