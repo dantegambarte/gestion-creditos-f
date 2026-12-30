@@ -39,6 +39,31 @@ export function commissionStatusSeverity(status: string): 'warning' | 'success' 
 export type PaymentMethod = 'CASH' | 'TRANSFER';
 export type CreditType = 'SALE' | 'LOAN';
 
+const LIQUIDATION_STATUS: Record<
+  LiquidationStatus,
+  { label: string; severity: 'warning' | 'success' | 'danger' }
+> = {
+  PENDING: { label: 'Pendiente', severity: 'warning' },
+  PAID: { label: 'Liquidada', severity: 'success' },
+  CANCELLED: { label: 'Cancelada', severity: 'danger' },
+};
+
+/**
+ * Etiqueta legible del estado de una liquidación; devuelve el valor crudo si es desconocido.
+ * @param status - Estado de la liquidación.
+ */
+export function liquidationStatusLabel(status: string): string {
+  return LIQUIDATION_STATUS[status as LiquidationStatus]?.label ?? status;
+}
+
+/**
+ * Color del tag de estado de una liquidación (desconocido: warning).
+ * @param status - Estado de la liquidación.
+ */
+export function liquidationStatusSeverity(status: string): 'warning' | 'success' | 'danger' {
+  return LIQUIDATION_STATUS[status as LiquidationStatus]?.severity ?? 'warning';
+}
+
 /** Producto vendido en la venta que generó la comisión (#202). */
 export interface CommissionProduct {
   title: string;
@@ -66,27 +91,19 @@ export interface Commission {
   customerName: string;
   /** Qué se vendió; vacío si el back no lo manda. */
   products: CommissionProduct[];
+  /** Liquidación que ya la incluye, si tiene. */
+  liquidationId: string | null;
+  /** Cuotas cobradas y totales del crédito; null si el back no las manda. */
+  installmentsPaid: number | null;
+  installmentsTotal: number | null;
 }
 
 export interface CommissionListFilters {
   userId?: string;
   status?: CommissionStatus;
   weekStart?: string;
-}
-
-export interface WeeklySummaryEmployee {
-  userId: string;
-  fullName: string;
-  role: string;
-  commissionsTotal: number;
-  earliestWeek: string | null;
-  latestWeek: string | null;
-  salaryAmount: number;
-  totalNet: number;
-}
-
-export interface WeeklySummary {
-  employees: WeeklySummaryEmployee[];
+  /** Solo las comisiones que todavía se pueden liquidar. */
+  available?: boolean;
 }
 
 export interface Liquidation {
@@ -105,10 +122,53 @@ export interface Liquidation {
   paidByName: string;
 }
 
-export interface LiquidatePayload {
-  userId: string;
+export type LiquidationStatus = 'PENDING' | 'PAID' | 'CANCELLED';
+
+/** Liquidación vista por el Admin: en una pendiente, `totalPaid` es el total a pagar. */
+export interface AdminLiquidation extends Omit<
+  Liquidation,
+  'paymentMethod' | 'transferReference' | 'paidAt' | 'paidBy' | 'paidByName'
+> {
+  userRole: string;
+  status: LiquidationStatus;
+  commissionsCount: number;
+  salaryWeekStart: string | null;
+  paymentMethod: PaymentMethod | null;
+  transferReference: string | null;
+  paidAt: string | null;
+  paidByName: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  /** Solo viene en el detalle. */
+  commissions?: Commission[];
+}
+
+export interface AdminLiquidationList {
+  items: AdminLiquidation[];
+  totalToPay: number;
+}
+
+export interface LiquidationPayment {
   paymentMethod: PaymentMethod;
   transferReference?: string;
+  /** Total que se mostró al confirmar; el back rechaza el pago si cambió. */
+  expectedTotal: number;
+}
+
+export interface CreateLiquidationPayload {
+  userId: string;
+  commissionIds: string[];
+  includeSalary: boolean;
+  payment?: LiquidationPayment;
+}
+
+export interface UpdateLiquidationPayload {
+  commissionIds: string[];
+  includeSalary: boolean;
+}
+
+export interface PayLiquidationPayload extends LiquidationPayment {
+  includeSalary?: boolean;
 }
 
 export interface Salary {
@@ -133,21 +193,9 @@ export interface CommissionRaw {
   sale_amount?: number | null;
   customer_name: string;
   products?: CommissionProduct[];
-}
-
-export interface WeeklySummaryEmployeeRaw {
-  user_id: string;
-  full_name: string;
-  role: string;
-  commissions_total: number;
-  earliest_week: string | null;
-  latest_week: string | null;
-  salary_amount: number;
-  total_net: number;
-}
-
-export interface WeeklySummaryRaw {
-  employees: WeeklySummaryEmployeeRaw[];
+  liquidation_id?: string | null;
+  installments_paid?: number | null;
+  installments_total?: number | null;
 }
 
 export interface LiquidationRaw {
@@ -164,6 +212,23 @@ export interface LiquidationRaw {
   paid_by: string;
   user_name: string;
   paid_by_name: string;
+}
+
+export interface AdminLiquidationRaw extends Omit<
+  LiquidationRaw,
+  'payment_method' | 'transfer_reference' | 'paid_at' | 'paid_by' | 'paid_by_name'
+> {
+  user_role: string;
+  status: LiquidationStatus;
+  commissions_count: number;
+  salary_week_start: string | null;
+  payment_method: PaymentMethod | null;
+  transfer_reference: string | null;
+  paid_at: string | null;
+  paid_by_name: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+  commissions?: CommissionRaw[];
 }
 
 export interface SalaryRaw {

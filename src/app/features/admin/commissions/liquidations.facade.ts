@@ -1,0 +1,244 @@
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MessageService } from 'primeng/api';
+import { Subject, forkJoin, of } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
+
+import { AppError } from '../../../core/models/app-error';
+import { AdminLiquidation, Commission, LiquidationStatus } from '../models/commission.model';
+import { CommissionEmployeesStore } from './commission-employees.store';
+import { round2 } from './commission-money';
+import { CommissionsService } from './commissions.service';
+import { LiquidationActionsFacade } from './liquidation-actions.facade';
+
+/** Estado de la pestaña "Liquidaciones": listado, detalle y edición. */
+@Injectable()
+export class LiquidationsFacade {
+  private readonly api = inject(CommissionsService);
+  private readonly employees = inject(CommissionEmployeesStore);
+  private readonly actions = inject(LiquidationActionsFacade);
+  private readonly msg = inject(MessageService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly list$ = new Subject<void>();
+  private readonly detail$ = new Subject<string | null>();
+  private readonly edit$ = new Subject<AdminLiquidation | null>();
+
+  readonly status = signal<LiquidationStatus>('PENDING');
+  readonly userId = signal<string | null>(null);
+  readonly items = signal<AdminLiquidation[]>([]);
+  readonly totalToPay = signal(0);
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
+
+  readonly detail = signal<AdminLiquidation | null>(null);
+  readonly loadingDetail = signal(false);
+
+  readonly editing = signal<AdminLiquidation | null>(null);
+  readonly editCommissions = signal<Commission[]>([]);
+  readonly editSelectedIds = signal<ReadonlySet<string>>(new Set());
+  readonly editSalary = signal(0);
+  readonly editIncludeSalary = signal(false);
+  readonly loadingEdit = signal(false);
+  readonly savingEdit = signal(false);
+
+  readonly editTotal = computed(() =>
+    round2(
+      this.editCommissions()
+        .filter((c) => this.editSelectedIds().has(c.id))
+        .reduce((sum, c) => sum + c.amount, 0) + (this.editIncludeSalary() ? this.editSalary() : 0),
+    ),
+  );
+  readonly canSaveEdit = computed(
+    () => !!this.editing() && !this.loadingEdit() && !this.savingEdit() && this.editTotal() > 0,
+  );
+
+  constructor() {
+    this.list$
+      .pipe(
+        switchMap(() =>
+          this.api.getAdminLiquidations({ status: this.status(), userId: this.userId() }).pipe(
+            map((list) => ({ ...list, error: null as string | null })),
+            catchError((err: AppError) => of({ items: [], totalToPay: 0, error: err.message })),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(({ items, totalToPay, error }) => {
+        this.employees.register(items);
+        this.items.set(items);
+        this.totalToPay.set(totalToPay);
+        this.error.set(error);
+        this.loading.set(false);
+      });
+
+    this.detail$
+      .pipe(
+        switchMap((id) =>
+          id
+            ? this.api.getLiquidation(id).pipe(
+                catchError((err: AppError) => {
+                  this.fail(err);
+                  this.detail.set(null);
+                  return of(null);
+                }),
+              )
+            : of(null),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((detail) => {
+        this.loadingDetail.set(false);
+        if (detail) this.detail.set(detail);
+      });
+
+    this.edit$
+      .pipe(
+        switchMap((liq) =>
+          liq
+            ? forkJoin({
+                detail: this.api.getLiquidation(liq.id),
+                available: this.api.getCommissions({ available: true, userId: liq.userId }),
+                salary: this.actions.salaryOf(liq.userId),
+              }).pipe(
+                catchError((err: AppError) => {
+                  this.fail(err);
+                  this.editing.set(null);
+                  return of(null);
+                }),
+              )
+            : of(null),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((data) => {
+        this.loadingEdit.set(false);
+        const liq = this.editing();
+        if (!data || !liq) return;
+        const own = data.detail.commissions ?? [];
+        const ownIds = new Set(own.map((c) => c.id));
+        const extra = data.available.filter(
+          (c) => !ownIds.has(c.id) && (!c.liquidationId || c.liquidationId === liq.id),
+        );
+        this.editCommissions.set([...own, ...extra]);
+        this.editSelectedIds.set(ownIds);
+        // El PUT vuelve a leer el sueldo: se muestra el vigente.
+        this.editSalary.set(data.salary || liq.salaryAmount);
+        this.editIncludeSalary.set(liq.salaryAmount > 0);
+      });
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.error.set(null);
+    this.list$.next();
+  }
+
+  /** Recarga el listado y descarta el detalle y la edición abiertos. */
+  reload(): void {
+    this.closeDetail();
+    this.closeEdit();
+    this.load();
+  }
+
+  /** @param {LiquidationStatus} status - estado a listar */
+  setStatus(status: LiquidationStatus): void {
+    this.status.set(status);
+    this.items.set([]);
+    this.load();
+  }
+
+  /** @param {string | null} userId - empleado; null lista todos */
+  setEmployee(userId: string | null): void {
+    this.userId.set(userId);
+    this.items.set([]);
+    this.load();
+  }
+
+  /** @param {AdminLiquidation} liq - liquidación a ver */
+  openDetail(liq: AdminLiquidation): void {
+    this.detail.set(liq);
+    this.loadingDetail.set(true);
+    this.detail$.next(liq.id);
+  }
+
+  closeDetail(): void {
+    this.detail.set(null);
+    this.detail$.next(null);
+  }
+
+  /** @param {AdminLiquidation} liq - pendiente a editar */
+  openEdit(liq: AdminLiquidation): void {
+    this.editing.set(liq);
+    this.editCommissions.set([]);
+    this.editSelectedIds.set(new Set());
+    this.editSalary.set(0);
+    this.editIncludeSalary.set(false);
+    this.loadingEdit.set(true);
+    this.edit$.next(liq);
+  }
+
+  closeEdit(): void {
+    this.editing.set(null);
+    this.edit$.next(null);
+  }
+
+  /** @param {string} id - comisión a marcar o desmarcar */
+  toggleEdit(id: string): void {
+    this.editSelectedIds.update((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  /** @param {boolean} checked - marca o desmarca todas */
+  toggleAllEdit(checked: boolean): void {
+    this.editSelectedIds.set(new Set(checked ? this.editCommissions().map((c) => c.id) : []));
+  }
+
+  /** @param {boolean} value - incluir el sueldo */
+  setEditIncludeSalary(value: boolean): void {
+    this.editIncludeSalary.set(value);
+  }
+
+  saveEdit(): void {
+    const liq = this.editing();
+    if (!liq || !this.canSaveEdit()) return;
+    this.savingEdit.set(true);
+    this.api
+      .updateLiquidation(liq.id, {
+        commissionIds: this.editCommissions()
+          .filter((c) => this.editSelectedIds().has(c.id))
+          .map((c) => c.id),
+        includeSalary: this.editIncludeSalary(),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.savingEdit.set(false);
+          this.closeEdit();
+          this.msg.add({
+            severity: 'success',
+            summary: 'Liquidación actualizada',
+            detail: liq.userName,
+            life: 4000,
+          });
+          this.actions.notifyChanged();
+        },
+        error: (err: AppError) => {
+          this.savingEdit.set(false);
+          this.actions.handleError(err, 'save');
+        },
+      });
+  }
+
+  private fail(err: AppError): void {
+    this.msg.add({
+      severity: 'error',
+      summary: 'Error',
+      detail: err.message ?? 'No se pudo cargar la liquidación.',
+      life: 5000,
+    });
+  }
+}

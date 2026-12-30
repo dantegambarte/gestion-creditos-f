@@ -2,6 +2,8 @@ import {
   COMMISSION_STATUS_FILTER_OPTIONS,
   commissionStatusLabel,
   commissionStatusSeverity,
+  liquidationStatusLabel,
+  liquidationStatusSeverity,
 } from './commission.model';
 
 describe('commissionStatusLabel / commissionStatusSeverity', () => {
@@ -32,6 +34,21 @@ describe('COMMISSION_STATUS_FILTER_OPTIONS (#160)', () => {
     expect(COMMISSION_STATUS_FILTER_OPTIONS).toEqual([
       { label: 'Pendiente', value: 'PENDING' },
       { label: 'Pagada', value: 'PAID' },
+    ]);
+  });
+});
+
+describe('estado de liquidación (#243)', () => {
+  it('una sola etiqueta y color por estado', () => {
+    expect(
+      ['PENDING', 'PAID', 'CANCELLED'].map((s) => [
+        liquidationStatusLabel(s),
+        liquidationStatusSeverity(s),
+      ]),
+    ).toEqual([
+      ['Pendiente', 'warning'],
+      ['Liquidada', 'success'],
+      ['Cancelada', 'danger'],
     ]);
   });
 });

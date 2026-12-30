@@ -1,96 +1,26 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { environment } from '../../../../environments/environment';
 import { ApiHttpService } from '../../../core/http/api-http.service';
 import { CommissionsService } from './commissions.service';
-
-const mockSummaryRaw = {
-  employees: [
-    {
-      user_id: 'u1',
-      full_name: 'Ana García',
-      role: 'SELLER',
-      commissions_total: 5000,
-      earliest_week: '2026-04-01',
-      latest_week: '2026-04-07',
-      salary_amount: 0,
-      total_net: 5000,
-    },
-  ],
-};
 
 describe('CommissionsService', () => {
   let service: CommissionsService;
   let apiSpy: jasmine.SpyObj<ApiHttpService>;
 
   beforeEach(() => {
-    apiSpy = jasmine.createSpyObj('ApiHttpService', ['get', 'post', 'put']);
+    apiSpy = jasmine.createSpyObj('ApiHttpService', ['get', 'post', 'put', 'patch']);
     TestBed.configureTestingModule({
-      providers: [CommissionsService, { provide: ApiHttpService, useValue: apiSpy }],
+      providers: [
+        CommissionsService,
+        { provide: ApiHttpService, useValue: apiSpy },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     });
     service = TestBed.inject(CommissionsService);
-  });
-
-  it('getWeeklySummary maps employees to camelCase', (done) => {
-    apiSpy.get.and.returnValue(of(mockSummaryRaw));
-    service.getWeeklySummary().subscribe((summary) => {
-      const emp = summary.employees[0];
-      expect(emp.userId).toBe('u1');
-      expect(emp.fullName).toBe('Ana García');
-      expect(emp.commissionsTotal).toBe(5000);
-      expect(emp.earliestWeek).toBe('2026-04-01');
-      expect(emp.salaryAmount).toBe(0);
-      expect(emp.totalNet).toBe(5000);
-      done();
-    });
-  });
-
-  it('liquidate sends correct snake_case body', () => {
-    apiSpy.post.and.returnValue(
-      of({
-        id: 'liq1',
-        user_id: 'u1',
-        week_start: '2026-04-01',
-        week_end: '2026-04-07',
-        commissions_total: 5000,
-        salary_amount: 0,
-        total_paid: 5000,
-        payment_method: 'CASH',
-        transfer_reference: null,
-        paid_at: '2026-04-08T10:00:00Z',
-        paid_by: 'admin1',
-        user_name: 'Ana García',
-        paid_by_name: 'Carlos Admin',
-      }),
-    );
-    service.liquidate({ userId: 'u1', paymentMethod: 'CASH' }).subscribe(() => {});
-    const [, body] = apiSpy.post.calls.mostRecent().args;
-    expect((body as Record<string, unknown>)['user_id']).toBe('u1');
-    expect((body as Record<string, unknown>)['payment_method']).toBe('CASH');
-  });
-
-  it('liquidate includes transfer_reference when provided', () => {
-    apiSpy.post.and.returnValue(
-      of({
-        id: 'liq2',
-        user_id: 'u1',
-        week_start: '2026-04-01',
-        week_end: '2026-04-07',
-        commissions_total: 3000,
-        salary_amount: 1000,
-        total_paid: 4000,
-        payment_method: 'TRANSFER',
-        transfer_reference: 'REF-001',
-        paid_at: '2026-04-08T10:00:00Z',
-        paid_by: 'admin1',
-        user_name: 'Ana García',
-        paid_by_name: 'Carlos Admin',
-      }),
-    );
-    service
-      .liquidate({ userId: 'u1', paymentMethod: 'TRANSFER', transferReference: 'REF-001' })
-      .subscribe(() => {});
-    const [, body] = apiSpy.post.calls.mostRecent().args;
-    expect((body as Record<string, unknown>)['transfer_reference']).toBe('REF-001');
   });
 
   it('setSalary sends weekly_amount as snake_case', () => {
@@ -153,6 +83,99 @@ describe('CommissionsService', () => {
         expect(items[0].saleAmount).toBe(100000);
         done();
       });
+    });
+  });
+
+  describe('liquidaciones (#243)', () => {
+    const raw = {
+      id: 'l1',
+      user_id: 'u1',
+      user_name: 'Vera Ruiz',
+      user_role: 'SELLER',
+      status: 'PENDING',
+      week_start: '2026-12-07',
+      week_end: '2026-12-12',
+      commissions_total: 5000,
+      salary_amount: 0,
+      total_paid: 5000,
+      commissions_count: 2,
+      payment_method: null,
+    };
+
+    it('pide las comisiones disponibles del empleado', () => {
+      apiSpy.get.and.returnValue(of([]));
+      service.getCommissions({ available: true, userId: 'u1' }).subscribe();
+      expect(apiSpy.get).toHaveBeenCalledWith('commissions', { user_id: 'u1', available: 'true' });
+    });
+
+    it('crea con el pago en snake_case y sin otros montos que expected_total', () => {
+      apiSpy.post.and.returnValue(of(raw));
+      service
+        .createLiquidation({
+          userId: 'u1',
+          commissionIds: ['c1'],
+          includeSalary: true,
+          payment: { paymentMethod: 'TRANSFER', transferReference: 'R1', expectedTotal: 10.5 },
+        })
+        .subscribe();
+      expect(apiSpy.post).toHaveBeenCalledWith('commissions/liquidations', {
+        user_id: 'u1',
+        commission_ids: ['c1'],
+        include_salary: true,
+        payment: { payment_method: 'TRANSFER', expected_total: 10.5, transfer_reference: 'R1' },
+      });
+    });
+
+    it('guarda sin bloque de pago', () => {
+      apiSpy.post.and.returnValue(of(raw));
+      service
+        .createLiquidation({ userId: 'u1', commissionIds: [], includeSalary: true })
+        .subscribe();
+      expect(apiSpy.post).toHaveBeenCalledWith('commissions/liquidations', {
+        user_id: 'u1',
+        commission_ids: [],
+        include_salary: true,
+      });
+    });
+
+    it('edita, paga y cancela con las rutas del contrato', () => {
+      apiSpy.put.and.returnValue(of(raw));
+      apiSpy.post.and.returnValue(of(raw));
+      apiSpy.patch.and.returnValue(of(raw));
+      service.updateLiquidation('l1', { commissionIds: ['c2'], includeSalary: false }).subscribe();
+      service.payLiquidation('l1', { paymentMethod: 'CASH', expectedTotal: 5000 }).subscribe();
+      service.cancelLiquidation('l1', 'Error de carga').subscribe();
+      expect(apiSpy.put).toHaveBeenCalledWith('commissions/liquidations/l1', {
+        commission_ids: ['c2'],
+        include_salary: false,
+      });
+      expect(apiSpy.post).toHaveBeenCalledWith('commissions/liquidations/l1/pay', {
+        payment_method: 'CASH',
+        expected_total: 5000,
+      });
+      expect(apiSpy.patch).toHaveBeenCalledWith('commissions/liquidations/l1/cancel', {
+        reason: 'Error de carga',
+      });
+    });
+
+    it('lista con el total a pagar que viene fuera de data', () => {
+      const http = TestBed.inject(HttpTestingController);
+      let result: unknown;
+      service
+        .getAdminLiquidations({ status: 'PENDING', userId: 'u1' })
+        .subscribe((r) => (result = [r.items[0].userName, r.items[0].status, r.totalToPay]));
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/commissions/liquidations?status=PENDING&user_id=u1`,
+      );
+      req.flush({ ok: true, data: [raw], summary: { total_to_pay: 7500 } });
+      expect(result).toEqual(['Vera Ruiz', 'PENDING', 7500]);
+      http.verify();
+    });
+
+    it('getLiquidations sin argumentos no cambia para vendedor y cobrador', () => {
+      apiSpy.get.and.returnValue(of([]));
+      service.getLiquidations().subscribe();
+      expect(apiSpy.get).toHaveBeenCalledWith('commissions/liquidations', {});
     });
   });
 });
