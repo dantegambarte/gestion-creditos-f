@@ -29,6 +29,7 @@ import {
 import { formatIsoDate } from '../../../shared/utils/date-format.util';
 import { paymentMethodLabel } from '../../../shared/models/payment-method-labels';
 
+import { formatArgentinaDay } from '../../admin/commissions/argentina-day';
 import { salaryWeekLabel } from '../../admin/commissions/salary-week';
 
 @Component({
@@ -51,6 +52,7 @@ import { salaryWeekLabel } from '../../admin/commissions/salary-week';
 })
 export class SellerCommissionsComponent implements OnInit, OnDestroy {
   readonly weekLabel = salaryWeekLabel;
+  readonly formatDay = formatArgentinaDay;
   private readonly service = inject(CommissionsService);
   private readonly header = inject(HeaderService);
   private destroy$ = new Subject<void>();

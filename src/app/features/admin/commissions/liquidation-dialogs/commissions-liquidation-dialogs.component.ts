@@ -15,6 +15,7 @@ import {
   liquidationStatusSeverity,
 } from '../../models/commission.model';
 import { EscapeClosesListDirective } from '../escape-closes-list.directive';
+import { formatArgentinaDay } from '../argentina-day';
 import { CommissionChecklistComponent } from '../commission-checklist/commission-checklist.component';
 import { ConfirmRequest } from '../liquidation-actions.facade';
 import { ExportFormat, UNLINKED_LEGEND } from '../liquidation-export.service';
@@ -43,6 +44,7 @@ export class CommissionsLiquidationDialogsComponent {
     label: paymentMethodLabel(value),
   }));
   readonly methodLabel = paymentMethodLabel;
+  readonly formatDay = formatArgentinaDay;
   readonly unlinkedLegend = UNLINKED_LEGEND;
   readonly weekLabel = salaryWeekLabel;
   readonly statusLabel = liquidationStatusLabel;

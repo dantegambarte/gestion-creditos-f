@@ -6,6 +6,7 @@ import { FormatService } from '../../../core/services/format.service';
 import { paymentMethodLabel } from '../../../shared/models/payment-method-labels';
 import { formatIsoDate } from '../../../shared/utils/date-format.util';
 import { AdminLiquidation, Commission } from '../models/commission.model';
+import { argentinaDay, formatArgentinaDay } from './argentina-day';
 import { formatMoney, round2 } from './commission-money';
 import { CommissionProductsPipe } from './commission-products.pipe';
 import { salaryWeekLabel } from './salary-week';
@@ -35,21 +36,6 @@ const COLUMNS = [
   { title: 'Semana', width: 40, right: false },
 ] as const;
 const TABLE_HEAD = 6.5;
-
-const argentinaDay = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'America/Argentina/Buenos_Aires',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-/**
- * @param {string | null} paidAt - instante del pago
- * @returns {string} día del pago en Argentina, YYYY-MM-DD
- */
-function paidDay(paidAt: string | null): string {
-  return paidAt ? argentinaDay.format(new Date(paidAt)) : '';
-}
 
 /** Fecha real de Excel (sin hora) para un día YYYY-MM-DD; vacía si no hay. */
 function excelDate(day: string): Date | null {
@@ -100,7 +86,7 @@ export class LiquidationExportService {
    * @param {ExportFormat} format - tipo de archivo
    */
   exportOne(liq: AdminLiquidation, format: ExportFormat): Promise<void> {
-    const name = `liquidacion-${slug(liq.userName)}-${paidDay(liq.paidAt)}-${folio(liq)}`;
+    const name = `liquidacion-${slug(liq.userName)}-${argentinaDay(liq.paidAt)}-${folio(liq)}`;
     return this.export([liq], format, name, false);
   }
 
@@ -186,7 +172,7 @@ export class LiquidationExportService {
     this.font(doc, 12, 'bold');
     const nameLines = this.wrap(doc, liq.userName, CONTENT - 36);
     const payment =
-      `Pagada el ${formatIsoDate(paidDay(liq.paidAt))} · ${paymentMethodLabel(liq.paymentMethod)}` +
+      `Pagada el ${formatArgentinaDay(liq.paidAt)} · ${paymentMethodLabel(liq.paymentMethod)}` +
       (liq.transferReference ? ` · Ref. ${liq.transferReference}` : '');
     this.font(doc, 9);
     const paymentLines = this.wrap(doc, payment, CONTENT);
@@ -335,7 +321,7 @@ export class LiquidationExportService {
       this.addRow(summary, [
         liq.userName,
         folio(liq),
-        excelDate(paidDay(liq.paidAt)),
+        excelDate(argentinaDay(liq.paidAt)),
         paymentMethodLabel(liq.paymentMethod),
         liq.transferReference,
         liq.commissionsTotal,

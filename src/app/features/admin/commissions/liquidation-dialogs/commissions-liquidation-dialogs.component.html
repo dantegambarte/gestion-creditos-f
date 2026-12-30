@@ -213,7 +213,7 @@
       </dl>
       @if (detail.status === 'PAID') {
         <p class="text-xs text-[var(--ff-text-secondary)]">
-          Pagada el {{ formatDate(detail.paidAt ?? '') }} por {{ detail.paidByName }} ·
+          Pagada el {{ formatDay(detail.paidAt) }} por {{ detail.paidByName }} ·
           {{ methodLabel(detail.paymentMethod) }}
           @if (detail.transferReference) {
             · {{ detail.transferReference }}
@@ -222,7 +222,7 @@
       }
       @if (detail.status === 'CANCELLED') {
         <p class="break-words text-xs text-[var(--ff-text-secondary)]">
-          Cancelada el {{ formatDate(detail.cancelledAt ?? '') }} · Motivo:
+          Cancelada el {{ formatDay(detail.cancelledAt) }} · Motivo:
           {{ detail.cancelReason }}
         </p>
       }

@@ -438,6 +438,20 @@ describe('Liquidaciones de comisiones (#243)', () => {
         cy.get('[data-cy="export-list-excel"] button').should('be.disabled');
         cy.get('[data-cy="liquidations-date-filter"] input').should('be.disabled');
         cy.get('[data-cy="date-filter-hint"]').should('be.visible');
+        if (width < 768) {
+          cy.get('[data-cy^="export-list-"] button').then((buttons) => {
+            const [pdf, excel] = buttons.toArray().map((b) => b.getBoundingClientRect());
+            expect(pdf.height).to.be.gte(44);
+            expect(excel.height).to.eq(pdf.height);
+          });
+          cy.get('[data-cy^="export-list-"] .p-button-label').each((label) => {
+            const lineHeight = parseFloat(getComputedStyle(label[0]).lineHeight);
+            const fontSize = parseFloat(getComputedStyle(label[0]).fontSize);
+            expect(label[0].getBoundingClientRect().height).to.be.lt(
+              2 * (lineHeight || fontSize * 1.2),
+            );
+          });
+        }
         noHorizontalScroll();
       });
 

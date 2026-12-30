@@ -359,4 +359,21 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
     );
     expect(detail.querySelector('[data-cy="detail-export-pdf"]')).not.toBeNull();
   });
+
+  it('el detalle muestra los días de pago y cancelación de Argentina', () => {
+    const at = '2026-12-15T01:30:00Z';
+    openLiquidations();
+    for (const [status, field] of [
+      ['PAID', 'paidAt'],
+      ['CANCELLED', 'cancelledAt'],
+    ] as const) {
+      const liq = { ...liquidation('l2', 'PAID'), status, [field]: at };
+      api.getLiquidation.and.returnValue(of(liq));
+      component.list.openDetail(liq);
+      fixture.detectChanges();
+      expect(all('[data-cy="detail-dialog"]')[0].textContent)
+        .withContext(status)
+        .toContain('el 14/12/2026');
+    }
+  });
 });
