@@ -61,12 +61,27 @@ export class ClientDetailComponent implements OnInit {
   error: AppError | null = null;
 
   showEditForm = false;
+  /** True mientras se recarga el cliente después de guardar o de un cambio de estado. */
+  reloading = false;
+  /** True si se guardó una edición y todavía no llegó el cliente actualizado. */
+  private customerStale = false;
 
   /**
    * Indica si el usuario actual tiene rol de ADMIN, lo que habilita ciertas acciones en la interfaz.
    */
   get isAdmin(): boolean {
     return this.auth.hasRole(UserRoleEnum.ADMIN);
+  }
+
+  /**
+   * Indica si el usuario puede editar los datos del cliente (Admin, vendedor o mixto).
+   */
+  get canEditCustomer(): boolean {
+    return this.auth.hasAnyRole([
+      UserRoleEnum.ADMIN,
+      UserRoleEnum.SELLER,
+      UserRoleEnum.SELLER_COLLECTOR,
+    ]);
   }
 
   /**
@@ -121,18 +136,28 @@ export class ClientDetailComponent implements OnInit {
 
   /**
    * Refresca los datos del cliente tras acciones que modifican su estado.
+   * Si falla, se conserva el cliente que ya estaba en pantalla.
+   * @param {Function} onLoaded - acción a ejecutar cuando llega el cliente actualizado
+   * @param {Function} onError - acción a ejecutar si la recarga falla
    */
-  refresh(): void {
+  refresh(onLoaded?: () => void, onError?: (err: AppError) => void): void {
+    this.reloading = true;
     this.customersService.getById(this.customerId).subscribe({
       next: (data) => {
+        this.reloading = false;
+        this.customerStale = false;
         this.customer = data;
         this.header.set([
           { label: 'Clientes', route: this.clientsBaseRoute },
           { label: data.fullName },
         ]);
         this.loadCredits(data.id);
+        onLoaded?.();
       },
-      error: () => {},
+      error: (err: AppError) => {
+        this.reloading = false;
+        onError?.(err);
+      },
     });
   }
 
@@ -156,24 +181,29 @@ export class ClientDetailComponent implements OnInit {
   }
 
   /**
-   * Activa el formulario de edición del cliente.
+   * Activa el formulario de edición del cliente. Si los datos en pantalla quedaron
+   * viejos tras guardar, primero los recarga para no pisar lo ya guardado.
    */
   enterEditMode(): void {
-    if (!this.customer) return;
+    if (!this.customer || this.reloading) return;
+    if (this.customerStale) {
+      this.refresh(
+        () => (this.showEditForm = true),
+        (err) => this.handleActionError(err),
+      );
+      return;
+    }
     this.showEditForm = true;
   }
 
   /**
-   * Sincroniza el cliente actualizado y oculta el formulario.
-   * @param updated Cliente con los datos guardados devuelto por el hijo.
+   * Oculta el formulario y recarga el cliente: la respuesta del guardado es parcial
+   * (sin cobrador, portal ni fecha de alta) y no debe reemplazar al cliente completo.
    */
-  onEditUpdated(updated: CustomerDetail): void {
-    this.customer = updated;
+  onEditUpdated(): void {
     this.showEditForm = false;
-    this.header.set([
-      { label: 'Clientes', route: this.clientsBaseRoute },
-      { label: updated.fullName },
-    ]);
+    this.customerStale = true;
+    this.refresh();
   }
 
   /**

@@ -2,19 +2,14 @@
 <p-confirmDialog />
 
 <div class="p-6" data-cy="seller-client-detail-page">
-  <app-back-button
-    dataCy="seller-client-detail-back-action"
-    (back)="goBack()"
-  />
+  <app-back-button dataCy="seller-client-detail-back-action" (back)="goBack()" />
 
   @if (loading) {
     <div class="space-y-8" data-cy="seller-client-detail-skeleton">
-      <div
-        class="grid grid-cols-1 xl:grid-cols-2 gap-8 items-start"
-      >
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-8 items-start">
         <div
           class="ff-panel rounded-lg p-6 space-y-6"
-          style="background: var(--ff-panel); border: 1px solid var(--ff-border);"
+          style="background: var(--ff-panel); border: 1px solid var(--ff-border)"
         >
           <div class="flex items-center justify-between flex-wrap gap-3">
             <div class="flex items-center gap-3">
@@ -51,29 +46,22 @@
     <!-- ── READ-ONLY VIEW ── -->
     @if (!showEditForm) {
       <div class="space-y-8">
-        <div
-          class="grid grid-cols-1 xl:grid-cols-2 gap-8 items-start"
-        >
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-8 items-start">
           <div
             class="ff-panel rounded-lg p-6 space-y-6"
             [ngClass]="{ 'xl:col-span-2': !isAdmin }"
-            style="
-              background: var(--ff-panel);
-              border: 1px solid var(--ff-border);
-            "
+            style="background: var(--ff-panel); border: 1px solid var(--ff-border)"
           >
             <div class="flex items-center justify-between flex-wrap gap-3">
               <div class="flex items-center gap-3">
                 <h2 class="text-xl font-semibold">{{ customer.fullName }}</h2>
                 <p-tag
                   [value]="customer.status === 'ACTIVE' ? 'Activo' : 'Inactivo'"
-                  [severity]="
-                    customer.status === 'ACTIVE' ? 'success' : 'danger'
-                  "
+                  [severity]="customer.status === 'ACTIVE' ? 'success' : 'danger'"
                 />
               </div>
 
-              @if (isAdmin) {
+              @if (canEditCustomer) {
                 <div class="flex gap-2 flex-wrap">
                   <p-button
                     data-cy="seller-client-detail-edit-action"
@@ -81,26 +69,29 @@
                     icon="pi pi-pencil"
                     severity="warning"
                     styleClass="h-11 px-5 rounded-xl shadow-sm"
+                    [loading]="reloading"
                     (onClick)="enterEditMode()"
                   />
-                  @if (customer.status === "ACTIVE") {
-                    <p-button
-                      data-cy="seller-client-detail-status-action"
-                      label="Desactivar"
-                      icon="pi pi-ban"
-                      severity="danger"
-                      styleClass="h-11 px-5 rounded-xl shadow-sm"
-                      (onClick)="confirmDeactivate()"
-                    />
-                  } @else {
-                    <p-button
-                      data-cy="seller-client-detail-status-action"
-                      label="Activar"
-                      icon="pi pi-check-circle"
-                      severity="success"
-                      styleClass="h-11 px-5 rounded-xl shadow-sm"
-                      (onClick)="confirmActivate()"
-                    />
+                  @if (isAdmin) {
+                    @if (customer.status === 'ACTIVE') {
+                      <p-button
+                        data-cy="seller-client-detail-status-action"
+                        label="Desactivar"
+                        icon="pi pi-ban"
+                        severity="danger"
+                        styleClass="h-11 px-5 rounded-xl shadow-sm"
+                        (onClick)="confirmDeactivate()"
+                      />
+                    } @else {
+                      <p-button
+                        data-cy="seller-client-detail-status-action"
+                        label="Activar"
+                        icon="pi pi-check-circle"
+                        severity="success"
+                        styleClass="h-11 px-5 rounded-xl shadow-sm"
+                        (onClick)="confirmActivate()"
+                      />
+                    }
                   }
                 </div>
               }
@@ -108,64 +99,49 @@
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <span class="text-sm" style="color: var(--ff-text-muted)"
-                  >DNI</span
-                >
+                <span class="text-sm" style="color: var(--ff-text-muted)">DNI</span>
                 <p class="font-medium ff-mono">{{ customer.dni }}</p>
               </div>
 
               @if (customer.address != null) {
                 <div>
-                  <span class="text-sm" style="color: var(--ff-text-muted)"
-                    >Dirección</span
-                  >
+                  <span class="text-sm" style="color: var(--ff-text-muted)">Dirección</span>
                   <p class="font-medium">{{ customer.address }}</p>
                 </div>
               }
 
               @if (customer.phone) {
                 <div>
-                  <span class="text-sm" style="color: var(--ff-text-muted)"
-                    >Teléfono</span
-                  >
+                  <span class="text-sm" style="color: var(--ff-text-muted)">Teléfono</span>
                   <p class="font-medium ff-mono">{{ customer.phone }}</p>
                 </div>
               }
 
               @if (customer.email) {
                 <div>
-                  <span class="text-sm" style="color: var(--ff-text-muted)"
-                    >Email</span
-                  >
+                  <span class="text-sm" style="color: var(--ff-text-muted)">Email</span>
                   <p class="font-medium">{{ customer.email }}</p>
                 </div>
               }
 
               @if (customer.collectorName) {
                 <div>
-                  <span class="text-sm" style="color: var(--ff-text-muted)"
-                    >Cobrador asignado</span
-                  >
+                  <span class="text-sm" style="color: var(--ff-text-muted)">Cobrador asignado</span>
                   <p class="font-medium">{{ customer.collectorName }}</p>
                 </div>
               }
 
               <div>
-                <span class="text-sm" style="color: var(--ff-text-muted)"
-                  >Fecha de alta</span
-                >
+                <span class="text-sm" style="color: var(--ff-text-muted)">Fecha de alta</span>
                 <p class="font-medium">
-                  {{ customer.createdAt | date: "dd/MM/yyyy HH:mm" }}
+                  {{ customer.createdAt | date: 'dd/MM/yyyy HH:mm' }}
                 </p>
               </div>
             </div>
           </div>
 
           @if (isAdmin) {
-            <app-client-portal-panel
-              [customer]="customer"
-              (customerChanged)="refresh()"
-            />
+            <app-client-portal-panel [customer]="customer" (customerChanged)="refresh()" />
           }
         </div>
 
@@ -177,14 +153,13 @@
           />
         </div>
       </div>
-
     }
 
     <!-- ── EDIT FORM ── -->
     @if (showEditForm) {
       <app-client-edit-form
         [customer]="customer"
-        (updated)="onEditUpdated($event)"
+        (updated)="onEditUpdated()"
         (cancelled)="onEditCancelled()"
       />
     }
