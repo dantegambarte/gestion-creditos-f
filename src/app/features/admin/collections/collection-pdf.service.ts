@@ -26,30 +26,47 @@ export const PDF_LAYOUT = {
     ruleY: 9.6,
     line1Y: 13,
     line2Y: 16.4,
+    gapAfter: 1.5,
   },
-  tableHeader: { gapBefore: 1, height: 5, textY: 3.5, gapAfter: 0.5 },
-  /** La columna de gestión ocupa el ancho restante. */
-  columns: { customer: 84, dueDate: 18, expected: 24, textInset: 1.5 },
-  customerHeader: { height: 5, textY: 3.5, paddingX: 2, gap: 4, extraLineStep: 3.2 },
+  /** Cabecera de una línea de las hojas siguientes; las tarjetas arrancan en gapBelowMargin. */
+  shortHeader: { textY: 3.5, gap: 4, gapBelowMargin: 6 },
+  columns: { gap: 3, textInset: 1.5 },
+  /** Franja gris: el alto es textY + (líneas - 1) * lineStep + paddingBottom. */
+  customerHeader: { textY: 3, lineStep: 2.9, paddingBottom: 0.9, gap: 2 },
+  /**
+   * Fila de cuota. La zona izquierda (zoneWidth) lleva referencia, vencimiento, estado y
+   * monto; bottomOffset es la distancia de la línea base inferior al pie de la fila.
+   */
   row: {
     height: 9.4,
-    firstLineY: 3.7,
-    secondLineY: 7.7,
-    referenceLineStep: 3.1,
-    amountOffsetY: 1.5,
+    referenceY: 3,
+    lineStep: 3.1,
+    bottomOffset: 2.1,
+    zoneWidth: 53,
+    statusX: 18,
+    air: 1,
   },
-  handwriting: { collectedLineX: 12, notesLineX: 15, lineOffsetY: 0.5 },
+  /**
+   * Renglones para escribir a mano: "Cobrado:" tiene posición fija desde el tope de la fila
+   * y "Obs:" acompaña la línea base inferior.
+   */
+  handwriting: {
+    collectedLabelY: 3.5,
+    collectedRuleY: 4,
+    notesRuleOffset: 0.7,
+    collectedLineX: 11,
+    notesLineX: 7,
+  },
   /**
    * Recuadro de cada cliente. Entre los bordes de dos clientes queda gap + 2*insetY;
-   * el inset no suma alto y gap se presupuesta en la paginación.
+   * el inset es medio trazo para que la tinta no salga del bloque, y gap se presupuesta.
    */
-  customerFrame: { lineWidth: 0.4, insetY: 0.3, gap: 0.5 },
+  customerFrame: { lineWidth: 0.4, insetY: 0.2, gap: 0.4 },
   font: {
     title: 11,
     folio: 7.5,
     subtitle: 7.5,
     info: 8,
-    tableHeader: 7,
     customerName: 8,
     customerMeta: 7,
     reference: 7,
@@ -61,14 +78,14 @@ export const PDF_LAYOUT = {
   },
 } as const;
 
-/** Formas cortas, solo para el PDF, de las etiquetas que no entran en la columna VENCE. */
+/** Formas cortas, solo para el PDF, de las etiquetas que no entran en la zona de estado. */
 export const PDF_STATUS_SHORT_LABELS: Partial<Record<InstallmentStatus, string>> = {
   REFINANCED: 'Refinanc.',
   PLAN_CHANGE_CANCELLED: 'Anulada',
 };
 
 /**
- * Texto de estado que se imprime bajo el vencimiento. Un estado desconocido o vacío
+ * Texto de estado que se imprime junto al vencimiento. Un estado desconocido o vacío
  * se imprime como "—" para no mostrar el código interno.
  * @param status estado de cuota tal como lo manda el back
  * @returns la etiqueta en mayúsculas, o "—"
@@ -98,42 +115,53 @@ export interface PdfPageBlock {
 }
 
 /**
- * Reparte los bloques del PDF en páginas sin partir un cliente (#197): si el
- * bloque completo del cliente entra en una página, no se corta. Si es más alto
- * que una página, solo se garantiza que el encabezado vaya con su primera fila.
+ * Reparte los bloques del PDF en columnas sin partir un cliente (#197): si el bloque
+ * completo entra en la columna actual o en la siguiente, no se corta. Si es más alto,
+ * solo se garantiza que el encabezado vaya con su primera fila.
  * @param blocks encabezados de cliente y filas, en orden
- * @param budget alto disponible para filas en cada página
- * @param spacing alto extra a presupuestar: gap entre clientes de una misma página y
- * continuationHeight al tope de una página que continúa un cliente
- * @returns los bloques agrupados por página
+ * @param budget alto disponible en cada columna, fijo o según su índice
+ * @param spacing alto extra a presupuestar: gap entre clientes de una misma columna y
+ * continuationHeight al tope de una columna que continúa un cliente
+ * @returns los bloques agrupados por columna; una queda vacía si el cliente solo entra
+ * entero en la siguiente
  */
 export function paginatePlanillaBlocks<T extends PdfPageBlock>(
   blocks: T[],
-  budget: number,
+  budget: number | ((bucketIndex: number) => number),
   spacing: { gap?: number; continuationHeight?: number } = {},
 ): T[][] {
   const { gap = 0, continuationHeight = 0 } = spacing;
-  const pages: T[][] = [];
+  const budgetOf = typeof budget === 'number' ? (): number => budget : budget;
+  const buckets: T[][] = [];
   let bucket: T[] = [];
   let used = 0;
+  /** Cierra la columna actual y abre la siguiente. */
+  const next = (): void => {
+    buckets.push(bucket);
+    bucket = [];
+    used = 0;
+  };
+  /** Separación previa: solo un encabezado que no abre la columna. */
+  const gapBefore = (b: T): number => (b.kind === 'header' && bucket.length > 0 ? gap : 0);
   for (const b of blocks) {
     let required = b.height;
     if (b.kind === 'header') {
       const whole = b.groupHeight ?? b.height;
-      required = whole <= budget ? whole : b.height + (b.pairedRowHeight ?? 0);
+      const fitsHere = whole <= budgetOf(buckets.length);
+      const fitsNext = whole <= budgetOf(buckets.length + 1);
+      required = fitsHere || fitsNext ? whole : b.height + (b.pairedRowHeight ?? 0);
+      // Columna vacía más baja que el cliente: se saltea para no partirlo.
+      if (!fitsHere && fitsNext && bucket.length === 0) next();
     }
-    /** Separación previa: solo un encabezado que no abre la página. */
-    const gapBefore = (): number => (b.kind === 'header' && bucket.length > 0 ? gap : 0);
-    if (used + gapBefore() + required > budget && bucket.length > 0) {
-      pages.push(bucket);
-      bucket = [];
-      used = b.kind === 'row' ? continuationHeight : 0;
+    if (used + gapBefore(b) + required > budgetOf(buckets.length) && bucket.length > 0) {
+      next();
+      if (b.kind === 'row') used = continuationHeight;
     }
-    used += gapBefore() + b.height;
+    used += gapBefore(b) + b.height;
     bucket.push(b);
   }
-  if (bucket.length > 0) pages.push(bucket);
-  return pages;
+  if (bucket.length > 0) buckets.push(bucket);
+  return buckets;
 }
 
 /**
@@ -213,7 +241,7 @@ export class CollectionPdfService {
     const doc = new jsPDF('p', 'mm', 'a4');
 
     // ── Layout constants (mm) ───────────────────────────────────────────────
-    const { page: PAGE, pageHeader: HEAD, tableHeader: TABLE, columns: COLUMNS } = PDF_LAYOUT;
+    const { page: PAGE, pageHeader: HEAD, shortHeader: SHORT, columns: COLUMNS } = PDF_LAYOUT;
     const { customerHeader: CUSTOMER, row: ROW, handwriting: HAND, font: FONT } = PDF_LAYOUT;
     const { customerFrame: FRAME } = PDF_LAYOUT;
     const PAGE_W = doc.internal.pageSize.getWidth();
@@ -222,16 +250,13 @@ export class CollectionPdfService {
     const MARGIN_TOP = PAGE.marginTop;
     const CONTENT_W = PAGE_W - MARGIN_X * 2;
     const INSET = COLUMNS.textInset;
-
-    const venX = MARGIN_X + COLUMNS.customer;
-    const espX = venX + COLUMNS.dueDate;
-    const gesColX = espX + COLUMNS.expected;
-    const COLS = {
-      cli: { x: MARGIN_X, w: COLUMNS.customer },
-      ven: { x: venX, w: COLUMNS.dueDate },
-      esp: { x: espX, w: COLUMNS.expected },
-      ges: { x: gesColX, w: MARGIN_X + CONTENT_W - gesColX },
-    };
+    const COL_W = (CONTENT_W - COLUMNS.gap) / 2;
+    /** Ancho útil para texto dentro de una tarjeta. */
+    const CARD_TEXT_W = COL_W - INSET * 2;
+    const BAND_BASE_H = CUSTOMER.textY + CUSTOMER.paddingBottom;
+    const FIRST_PAGE_Y = MARGIN_TOP + HEAD.height + HEAD.gapAfter;
+    const NEXT_PAGE_Y = MARGIN_TOP + SHORT.gapBelowMargin;
+    const BOTTOM_Y = PAGE_H - PAGE.marginBottom - PAGE.footerHeight;
 
     const COLOR_TEXT = [33, 37, 41] as const;
     const COLOR_MUTED = [108, 117, 125] as const;
@@ -298,57 +323,82 @@ export class CollectionPdfService {
       );
     };
 
-    /** Dibuja los títulos de columna a partir de la altura indicada. */
-    const drawTableHeader = (yTop: number): void => {
-      doc.setFillColor(COLOR_HEADER_BG[0], COLOR_HEADER_BG[1], COLOR_HEADER_BG[2]);
-      doc.rect(MARGIN_X, yTop, CONTENT_W, TABLE.height, 'F');
-      setStroke(COLOR_BORDER_STRONG, 0.4);
-      doc.line(MARGIN_X, yTop, MARGIN_X + CONTENT_W, yTop);
-      doc.line(MARGIN_X, yTop + TABLE.height, MARGIN_X + CONTENT_W, yTop + TABLE.height);
-      setFont(FONT.tableHeader, 'bold');
-      setColor([55, 65, 81]);
-      const textY = yTop + TABLE.textY;
-      doc.text('CLIENTE', COLS.cli.x + INSET, textY);
-      doc.text('VENCE', COLS.ven.x + COLS.ven.w / 2, textY, {
-        align: 'center',
-      });
-      doc.text('ESPERADO', COLS.esp.x + COLS.esp.w / 2, textY, {
-        align: 'center',
-      });
-      doc.text('GESTIÓN', COLS.ges.x + INSET, textY);
+    /**
+     * Recorta un texto con "…" para que entre en el ancho, con la fuente activa.
+     * @returns el texto entero, o recortado
+     */
+    const truncate = (text: string, maxW: number): string => {
+      if (doc.getTextWidth(text) <= maxW) return text;
+      let cut = text;
+      while (cut && doc.getTextWidth(`${cut}…`) > maxW) cut = cut.slice(0, -1);
+      return `${cut.trimEnd()}…`;
     };
 
+    /** Dibuja la cabecera de una línea de las hojas siguientes, recortando el cobrador. */
+    const drawShortHeader = (): void => {
+      const y = MARGIN_TOP + SHORT.textY;
+      const title = 'PLANILLA DE COBRANZA';
+      setFont(FONT.customerName, 'bold');
+      setColor(COLOR_TEXT);
+      doc.text(title, MARGIN_X, y);
+      const infoX = MARGIN_X + doc.getTextWidth(title) + SHORT.gap;
+      setFont(FONT.folio, 'normal');
+      setColor(COLOR_MUTED);
+      const folioText = `Folio  ${folio}`;
+      const folioW = doc.getTextWidth(folioText);
+      doc.text(folioText, MARGIN_X + CONTENT_W, y, { align: 'right' });
+      setFont(FONT.info, 'normal');
+      setColor(COLOR_TEXT);
+      const rest = `     ${this.formatDate(result.fecha)}     ${filterLabel}`;
+      const nameW = MARGIN_X + CONTENT_W - folioW - SHORT.gap - infoX - doc.getTextWidth(rest);
+      doc.text(`${truncate(result.collectorName ?? '', nameW)}${rest}`, infoX, y);
+    };
+
+    type RowMeasure = { height: number; refLines: string[]; statusOwnLine: boolean };
+
     /**
-     * Arma las líneas de referencia de una fila (máximo dos).
+     * Mide una fila: referencia (máximo dos líneas) y si el estado necesita línea propia
+     * porque no entra entre el vencimiento y el monto.
      * @param entry Fila del PDF
-     * @returns las líneas a imprimir en la columna del cliente
+     * @returns líneas de referencia, ubicación del estado y alto de la fila
      */
-    const measureRow = (entry: PlanillaEntry): string[] => {
+    const measureRow = (entry: PlanillaEntry): RowMeasure => {
       setFont(FONT.reference, 'normal');
       const ref = entry.collectionReference || `Cuota ${entry.installmentNumber} · —`;
-      const refLines = (doc.splitTextToSize(ref, COLS.cli.w - INSET * 2) as string[]).slice(0, 2);
+      let refLines = (doc.splitTextToSize(ref, ROW.zoneWidth - INSET * 2) as string[]).slice(0, 2);
       // Con back viejo, "Además adeuda N más" ocupa la 2ª línea; con el total del
       // cliente, el aviso "Tiene N cuotas vencidas" va en el encabezado (#197).
       const extra = planillaRowFallbackText(entry);
-      return extra ? [refLines[0], extra] : refLines;
+      if (extra) refLines = [refLines[0], extra];
+      setFont(FONT.dueDate, 'bold');
+      const dueEnd = INSET + doc.getTextWidth(this.formatDate(entry.dueDate));
+      setFont(FONT.status, 'bold');
+      const statusEnd = ROW.statusX + doc.getTextWidth(pdfStatusLabel(entry.paymentStatus));
+      setFont(FONT.amount, 'bold');
+      const amountStart = ROW.zoneWidth - INSET - doc.getTextWidth(this.fmt.currency(entry.amount));
+      const statusOwnLine = dueEnd + ROW.air > ROW.statusX || statusEnd + ROW.air > amountStart;
+      const extraLines = refLines.length - 1 + (statusOwnLine ? 1 : 0);
+      return { height: ROW.height + extraLines * ROW.lineStep, refLines, statusOwnLine };
     };
 
     type CustomerHeaderMeasure = {
       height: number;
-      inlineContact: string;
-      extraLines: string[];
-      nameText: string;
-      nameW: number;
-      countLabel: string;
+      customerName: string;
+      nameLines: string[];
+      contactLines: string[];
+      countLabel: string | null;
       /** Ancho reservado a la derecha para el contador, incluida su separación. */
       countW: number;
       notice: string | null;
+      /** Línea del aviso y el contador: 0, o la siguiente al nombre si no entran juntos. */
+      noticeLine: number;
     };
 
     /**
-     * Mide el encabezado de un cliente: el contacto que no entra junto al nombre pasa,
-     * completo, a líneas adicionales.
-     * @returns textos y anchos a dibujar, con el alto total del encabezado
+     * Mide el encabezado de un cliente: nombre, aviso y contador en una línea si entran;
+     * si no, el nombre ocupa las suyas y debajo van aviso y contador. El contacto va
+     * completo en las líneas siguientes.
+     * @returns textos y posiciones a dibujar, con el alto total del encabezado
      */
     const measureCustomerHeader = (
       customerName: string,
@@ -358,151 +408,135 @@ export class CollectionPdfService {
       notice: string | null,
     ): CustomerHeaderMeasure => {
       setFont(FONT.customerMeta, 'normal');
-      const countLabel = `${cuotasCount} ${cuotasCount === 1 ? 'cuota' : 'cuotas'}`;
-      const countW = doc.getTextWidth(countLabel) + CUSTOMER.gap;
+      const countLabel = cuotasCount > 1 ? `${cuotasCount} cuotas` : null;
+      const countW = countLabel ? doc.getTextWidth(countLabel) + CUSTOMER.gap : 0;
       let noticeW = 0;
       if (notice) {
         setFont(FONT.customerMeta, 'bold');
         noticeW = doc.getTextWidth(notice) + CUSTOMER.gap;
       }
       setFont(FONT.customerName, 'bold');
-      const nameText = (customerName ?? '').toUpperCase();
-      const nameW = doc.getTextWidth(nameText);
-      const fullW = CONTENT_W - CUSTOMER.paddingX * 2;
-      const freeW = fullW - nameW - countW - noticeW;
-
+      const name = (customerName ?? '').toUpperCase();
+      const sameLine = doc.getTextWidth(name) + countW + noticeW <= CARD_TEXT_W;
+      const nameLines = sameLine ? [name] : (doc.splitTextToSize(name, CARD_TEXT_W) as string[]);
+      const noticeLine = !sameLine && (notice || countLabel) ? nameLines.length : 0;
       setFont(FONT.customerMeta, 'normal');
-      /** Indica si el texto entra entero en el espacio libre de la línea del nombre. */
-      const fits = (text: string): boolean =>
-        freeW > 0 && (doc.splitTextToSize(text, freeW) as string[]).length === 1;
       const tel = phone ? `Tel: ${phone}` : '';
       const contact = [tel, address].filter(Boolean).join('  ·  ');
-      let inlineContact = '';
-      let overflow = contact;
-      if (contact && fits(`  ·  ${contact}`)) {
-        inlineContact = `  ·  ${contact}`;
-        overflow = '';
-      } else if (tel && fits(`  ·  ${tel}`)) {
-        inlineContact = `  ·  ${tel}`;
-        overflow = address;
-      }
-      const extraLines = overflow ? (doc.splitTextToSize(overflow, fullW) as string[]) : [];
+      const contactLines = contact ? (doc.splitTextToSize(contact, CARD_TEXT_W) as string[]) : [];
+      const lines = nameLines.length + (noticeLine ? 1 : 0) + contactLines.length;
 
       return {
-        height: CUSTOMER.height + extraLines.length * CUSTOMER.extraLineStep,
-        inlineContact,
-        extraLines,
-        nameText,
-        nameW,
+        height: BAND_BASE_H + (lines - 1) * CUSTOMER.lineStep,
+        customerName: name,
+        nameLines,
+        contactLines,
         countLabel,
         countW,
         notice,
+        noticeLine,
       };
     };
 
-    /** Dibuja la franja gris de un encabezado de cliente, con su línea inferior y el nombre. */
-    const drawNameBand = (yTop: number, height: number, name: string): void => {
+    /** Pinta la franja gris del encabezado de una tarjeta. */
+    const drawBand = (x: number, yTop: number, height: number): void => {
       doc.setFillColor(COLOR_HEADER_BG[0], COLOR_HEADER_BG[1], COLOR_HEADER_BG[2]);
       // El relleno arranca en el borde del recuadro del cliente para no sobresalir.
-      doc.rect(MARGIN_X, yTop + FRAME.insetY, CONTENT_W, height - FRAME.insetY, 'F');
-      setStroke(COLOR_BORDER_STRONG, 0.5);
-      doc.line(MARGIN_X, yTop + height, MARGIN_X + CONTENT_W, yTop + height);
-      setFont(FONT.customerName, 'bold');
-      setColor(COLOR_TEXT);
-      doc.text(name, MARGIN_X + CUSTOMER.paddingX, yTop + CUSTOMER.textY);
+      doc.rect(x, yTop + FRAME.insetY, COL_W, height - FRAME.insetY, 'F');
     };
 
-    /** Dibuja el encabezado de un cliente con su contacto, aviso y cantidad de cuotas. */
-    const drawCustomerHeader = (yTop: number, measure: CustomerHeaderMeasure): void => {
-      const { height, inlineContact, extraLines, nameText, nameW, countLabel, countW, notice } =
-        measure;
-      const textY = yTop + CUSTOMER.textY;
-      const leftX = MARGIN_X + CUSTOMER.paddingX;
-      const rightX = MARGIN_X + CONTENT_W - CUSTOMER.paddingX;
-      drawNameBand(yTop, height, nameText);
-      setFont(FONT.customerMeta, 'normal');
-      setColor(COLOR_MUTED);
-      doc.text(countLabel, rightX, textY, { align: 'right' });
+    /** Dibuja el encabezado de un cliente con su aviso, cantidad de cuotas y contacto. */
+    const drawCustomerHeader = (x: number, yTop: number, measure: CustomerHeaderMeasure): void => {
+      const { height, nameLines, contactLines, countLabel, countW, notice, noticeLine } = measure;
+      const leftX = x + INSET;
+      const rightX = x + COL_W - INSET;
+      /** Línea base de la línea `i` del encabezado. */
+      const lineY = (i: number): number => yTop + CUSTOMER.textY + i * CUSTOMER.lineStep;
+      drawBand(x, yTop, height);
+      setFont(FONT.customerName, 'bold');
+      setColor(COLOR_TEXT);
+      nameLines.forEach((line, i) => doc.text(line, leftX, lineY(i)));
+      if (countLabel) {
+        setFont(FONT.customerMeta, 'normal');
+        setColor(COLOR_MUTED);
+        doc.text(countLabel, rightX, lineY(noticeLine), { align: 'right' });
+      }
       if (notice) {
         setFont(FONT.customerMeta, 'bold');
         setColor([185, 28, 28]);
-        doc.text(notice, rightX - countW, textY, { align: 'right' });
+        doc.text(notice, rightX - countW, lineY(noticeLine), { align: 'right' });
       }
       setFont(FONT.customerMeta, 'normal');
       setColor(COLOR_TEXT);
-      if (inlineContact) doc.text(inlineContact, leftX + nameW, textY);
-      extraLines.forEach((line, i) => {
-        doc.text(line, leftX, textY + (i + 1) * CUSTOMER.extraLineStep);
-      });
+      const first = nameLines.length + (noticeLine ? 1 : 0);
+      contactLines.forEach((line, i) => doc.text(line, leftX, lineY(first + i)));
+    };
+
+    /** Dibuja el nombre del cliente, en una línea, al tope de la columna que lo continúa. */
+    const drawContinuation = (x: number, yTop: number, name: string): void => {
+      const suffix = ' (continúa)';
+      drawBand(x, yTop, BAND_BASE_H);
+      setFont(FONT.customerName, 'bold');
+      setColor(COLOR_TEXT);
+      const short = truncate(name, CARD_TEXT_W - doc.getTextWidth(suffix));
+      doc.text(`${short}${suffix}`, x + INSET, yTop + CUSTOMER.textY);
     };
 
     /** Dibuja una cuota: referencia, vencimiento, estado, monto y líneas de gestión. */
-    const drawRow = (entry: PlanillaEntry, yTop: number, refLines: string[]): void => {
-      const innerTop = yTop + ROW.firstLineY;
-      const innerSecond = yTop + ROW.secondLineY;
+    const drawRow = (entry: PlanillaEntry, x: number, yTop: number, measure: RowMeasure): void => {
+      const { height, refLines, statusOwnLine } = measure;
+      const leftX = x + INSET;
+      const bottomY = yTop + height - ROW.bottomOffset;
 
       setStroke(COLOR_BORDER, 0.15);
-      doc.line(MARGIN_X, yTop, MARGIN_X + CONTENT_W, yTop);
+      doc.line(x, yTop, x + COL_W, yTop);
 
       setFont(FONT.reference, 'normal');
       setColor(COLOR_TEXT);
       refLines.forEach((line, i) => {
-        doc.text(line, COLS.cli.x + INSET, innerTop + i * ROW.referenceLineStep);
+        doc.text(line, leftX, yTop + ROW.referenceY + i * ROW.lineStep);
       });
 
       setFont(FONT.dueDate, 'bold');
-      setColor(COLOR_TEXT);
-      doc.text(this.formatDate(entry.dueDate), COLS.ven.x + COLS.ven.w / 2, innerTop, {
-        align: 'center',
-      });
+      doc.text(this.formatDate(entry.dueDate), leftX, bottomY);
       setFont(FONT.status, 'bold');
       setColor(statusColor(entry.paymentStatus));
-      doc.text(pdfStatusLabel(entry.paymentStatus), COLS.ven.x + COLS.ven.w / 2, innerSecond, {
-        align: 'center',
-      });
-
+      doc.text(
+        pdfStatusLabel(entry.paymentStatus),
+        statusOwnLine ? leftX : x + ROW.statusX,
+        statusOwnLine ? yTop + ROW.referenceY + refLines.length * ROW.lineStep : bottomY,
+      );
       setFont(FONT.amount, 'bold');
       setColor(COLOR_TEXT);
-      doc.text(
-        this.fmt.currency(entry.amount),
-        COLS.esp.x + COLS.esp.w / 2,
-        yTop + ROW.height / 2 + ROW.amountOffsetY,
-        { align: 'center' },
-      );
+      doc.text(this.fmt.currency(entry.amount), x + ROW.zoneWidth - INSET, bottomY, {
+        align: 'right',
+      });
 
       setFont(FONT.management, 'normal');
       setColor(COLOR_MUTED);
-      const gesX = COLS.ges.x + INSET;
-      const gesLineEnd = COLS.ges.x + COLS.ges.w - INSET;
-      doc.text('Cobrado:', gesX, innerTop);
+      const gesX = x + ROW.zoneWidth;
+      const gesLineEnd = x + COL_W - INSET;
+      doc.text('Cobrado:', gesX, yTop + HAND.collectedLabelY);
+      doc.text('Obs:', gesX, bottomY);
       setStroke(COLOR_BORDER_STRONG, 0.25);
-      doc.line(
-        gesX + HAND.collectedLineX,
-        innerTop + HAND.lineOffsetY,
-        gesLineEnd,
-        innerTop + HAND.lineOffsetY,
-      );
-      doc.text('Obs/Visita:', gesX, innerSecond);
-      doc.line(
-        gesX + HAND.notesLineX,
-        innerSecond + HAND.lineOffsetY,
-        gesLineEnd,
-        innerSecond + HAND.lineOffsetY,
-      );
+      const collectedY = yTop + HAND.collectedRuleY;
+      doc.line(gesX + HAND.collectedLineX, collectedY, gesLineEnd, collectedY);
+      const notesY = bottomY + HAND.notesRuleOffset;
+      doc.line(gesX + HAND.notesLineX, notesY, gesLineEnd, notesY);
     };
 
     /**
-     * Recuadra el tramo de un cliente en la página actual, con la tinta dentro del
-     * ancho de contenido.
+     * Recuadra el tramo de un cliente en la columna actual, con la tinta dentro de ella.
+     * @param x borde izquierdo de la columna
      * @param top altura donde empieza el tramo
      * @param bottom altura donde termina
      */
-    const drawCustomerFrame = (top: number, bottom: number): void => {
+    const drawCustomerFrame = (x: number, top: number, bottom: number): void => {
       setStroke(COLOR_BORDER_STRONG, FRAME.lineWidth);
       doc.rect(
-        MARGIN_X + FRAME.lineWidth / 2,
+        x + FRAME.lineWidth / 2,
         top + FRAME.insetY,
-        CONTENT_W - FRAME.lineWidth,
+        COL_W - FRAME.lineWidth,
         bottom - top - FRAME.insetY * 2,
         'S',
       );
@@ -544,16 +578,14 @@ export class CollectionPdfService {
           kind: 'row';
           height: number;
           entry: PlanillaEntry;
-          refLines: string[];
-          globalIdx: number;
+          measure: RowMeasure;
         };
 
     const blocks: Block[] = [];
     // Un encabezado por cliente (#197), agrupado igual que la pantalla.
-    let globalIdx = 0;
     groupPlanillaEntries(result.entries).forEach((group) => {
       const first = group.entries[0];
-      const rowRefLines = group.entries.map((e) => measureRow(e));
+      const rows = group.entries.map((e) => measureRow(e));
       const header = measureCustomerHeader(
         first.clientName,
         group.entries.length,
@@ -564,68 +596,61 @@ export class CollectionPdfService {
       blocks.push({
         kind: 'header',
         height: header.height,
-        pairedRowHeight: ROW.height,
-        groupHeight: header.height + ROW.height * group.entries.length,
+        pairedRowHeight: rows[0].height,
+        groupHeight: rows.reduce((sum, row) => sum + row.height, header.height),
         measure: header,
       });
       group.entries.forEach((entry, j) => {
-        blocks.push({
-          kind: 'row',
-          height: ROW.height,
-          entry,
-          refLines: rowRefLines[j],
-          globalIdx: globalIdx++,
-        });
+        blocks.push({ kind: 'row', height: rows[j].height, entry, measure: rows[j] });
       });
     });
 
-    const pageRowsBudget =
-      PAGE_H -
-      MARGIN_TOP -
-      HEAD.height -
-      TABLE.gapBefore -
-      TABLE.height -
-      TABLE.gapAfter -
-      PAGE.marginBottom -
-      PAGE.footerHeight;
-    const pageBuckets = paginatePlanillaBlocks(blocks, pageRowsBudget, {
-      gap: FRAME.gap,
-      continuationHeight: CUSTOMER.height,
-    });
-    const totalPages = Math.max(pageBuckets.length, 1);
+    // Un bucket por columna: dos por hoja, las de la primera bajo la cabecera completa.
+    const columns = paginatePlanillaBlocks(
+      blocks,
+      (i) => BOTTOM_Y - (i < 2 ? FIRST_PAGE_Y : NEXT_PAGE_Y),
+      { gap: FRAME.gap, continuationHeight: BAND_BASE_H },
+    );
+    const totalPages = Math.max(Math.ceil(columns.length / 2), 1);
 
-    // ── Render por página ────────────────────────────────────────────────────
-    // Nombre del último encabezado dibujado, para repetirlo si el cliente sigue en otra hoja.
+    // ── Render por hoja y columna ────────────────────────────────────────────
+    // Nombre del último encabezado dibujado, para repetirlo si el cliente continúa.
     let customerName = '';
-    pageBuckets.forEach((page, pageIdx) => {
-      if (pageIdx > 0) doc.addPage();
-      drawPdfHeader();
-      const tableY = MARGIN_TOP + HEAD.height + TABLE.gapBefore;
-      drawTableHeader(tableY);
-      let y = tableY + TABLE.height + TABLE.gapAfter;
-      // Un tramo por cliente: empieza en su encabezado o al tope de la página si continúa.
-      let segmentTop = y;
-      page.forEach((b, i) => {
-        if (b.kind === 'header') {
-          if (i > 0) {
-            drawCustomerFrame(segmentTop, y);
-            y += FRAME.gap;
+    for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+      if (pageIdx > 0) {
+        doc.addPage();
+        drawShortHeader();
+      } else {
+        drawPdfHeader();
+      }
+      columns.slice(pageIdx * 2, pageIdx * 2 + 2).forEach((column, side) => {
+        if (column.length === 0) return;
+        const x = MARGIN_X + side * (COL_W + COLUMNS.gap);
+        let y: number = pageIdx === 0 ? FIRST_PAGE_Y : NEXT_PAGE_Y;
+        // Un tramo por cliente: empieza en su encabezado o al tope de la columna si continúa.
+        let segmentTop = y;
+        column.forEach((b, i) => {
+          if (b.kind === 'header') {
+            if (i > 0) {
+              drawCustomerFrame(x, segmentTop, y);
+              y += FRAME.gap;
+            }
+            segmentTop = y;
+            customerName = b.measure.customerName;
+            drawCustomerHeader(x, y, b.measure);
+          } else {
+            if (i === 0) {
+              drawContinuation(x, y, customerName);
+              y += BAND_BASE_H;
+            }
+            drawRow(b.entry, x, y, b.measure);
           }
-          segmentTop = y;
-          customerName = b.measure.nameText;
-          drawCustomerHeader(y, b.measure);
-        } else {
-          if (i === 0) {
-            drawNameBand(y, CUSTOMER.height, `${customerName} (continúa)`);
-            y += CUSTOMER.height;
-          }
-          drawRow(b.entry, y, b.refLines);
-        }
-        y += b.height;
+          y += b.height;
+        });
+        drawCustomerFrame(x, segmentTop, y);
       });
-      drawCustomerFrame(segmentTop, y);
       drawFooter(pageIdx + 1, totalPages);
-    });
+    }
 
     return doc;
   }

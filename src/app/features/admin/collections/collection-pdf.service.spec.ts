@@ -208,17 +208,35 @@ describe('PDF compacto (#235)', () => {
   });
 
   it('las líneas para escribir a mano entran en la fila con al menos 4 mm cada una', () => {
-    const { height, firstLineY, secondLineY } = PDF_LAYOUT.row;
-    const { lineOffsetY } = PDF_LAYOUT.handwriting;
-    expect(secondLineY + lineOffsetY).toBeLessThan(height);
-    expect(firstLineY + lineOffsetY).toBeGreaterThanOrEqual(4);
-    expect(secondLineY - firstLineY).toBeGreaterThanOrEqual(4);
+    const { height, bottomOffset } = PDF_LAYOUT.row;
+    const { collectedRuleY, notesRuleOffset } = PDF_LAYOUT.handwriting;
+    const notesRuleY = height - bottomOffset + notesRuleOffset;
+    expect(notesRuleY).toBeLessThan(height - PDF_LAYOUT.customerFrame.lineWidth);
+    expect(collectedRuleY).toBeGreaterThanOrEqual(4);
+    expect(notesRuleY - collectedRuleY).toBeGreaterThanOrEqual(3.999);
   });
 
-  it('entran 16 clientes de una cuota por página y el 17 pasa a la segunda', () => {
+  /** Verifica que entren `first` clientes en la hoja 1 y `next` en la hoja 2. */
+  const expectCapacity = (build: (n: number) => any, first: number, next: number): void => {
     const svc = TestBed.inject(CollectionPdfService);
-    expect(svc.buildDocument(detail(16)).getNumberOfPages()).toBe(1);
-    expect(svc.buildDocument(detail(17)).getNumberOfPages()).toBe(2);
+    const pages = (n: number): number => svc.buildDocument(build(n)).getNumberOfPages();
+    expect(pages(first)).toBe(1);
+    expect(pages(first + 1)).toBe(2);
+    expect(pages(first + next)).toBe(2);
+    expect(pages(first + next + 1)).toBe(3);
+  };
+
+  it('con una línea de contacto entran 30 clientes en la hoja 1 y 32 en la 2', () => {
+    expectCapacity(detail, 30, 32);
+  });
+
+  it('sin contacto entran 36 clientes en la hoja 1 y 38 en la 2', () => {
+    const bare = (n: number): any => {
+      const data = detail(n);
+      data.items.forEach((i: any) => (i.customerPhone = i.customerAddress = null));
+      return data;
+    };
+    expectCapacity(bare, 36, 38);
   });
 
   it('dibuja el vencimiento en negrita 8,5 pt', () => {
@@ -243,7 +261,7 @@ describe('PDF compacto (#235)', () => {
       'PENDIENTE',
       'Tiene 3 cuotas vencidas',
       'Cobrado:',
-      'Obs/Visita:',
+      'Obs:',
     ].forEach((text) => expect(raw).toContain(text));
   });
 
@@ -316,21 +334,24 @@ describe('PDF: direcciones largas en el encabezado del cliente (#235)', () => {
       name,
       sameLine: texts.filter((t) => t.y === name.y),
       extra: texts.filter((t) => t.y < name.y && t.y > row.y && t.x === name.x),
+      contact: texts
+        .filter((t) => t.y < name.y && t.y > row.y && t.x === name.x)
+        .map((t) => t.text)
+        .join(' ')
+        .replace(/\s+/g, ' '),
     };
   };
 
-  it('la dirección corta queda en la línea del nombre y la larga pasa completa a la siguiente', () => {
-    const short = headerOf(drawnPages(build([item(1, 1, 'Calle Falsa 123')]))[0]);
-    expect(short.sameLine.some((t) => t.text.includes('Calle Falsa 123'))).toBeTrue();
-    expect(short.extra.length).toBe(0);
+  /** Línea de contacto esperada, con los espacios normalizados. */
+  const contactOf = (customerAddress: string): string => `Tel: 1155550000 · ${customerAddress}`;
 
-    const long = address(12);
-    const doc = build([item(1, 1, long)]);
+  it('el teléfono y la dirección van debajo del nombre', () => {
+    const doc = build([item(1, 1, 'Calle Falsa 123')]);
     const header = headerOf(drawnPages(doc)[0]);
-    expect(header.sameLine.some((t) => t.text.includes('Tel: 1155550000'))).toBeTrue();
-    expect(header.extra.map((t) => t.text)).toEqual([long]);
+    expect(header.sameLine.some((t) => t.text.includes('Calle Falsa 123'))).toBeFalse();
+    expect(header.contact).toBe(contactOf('Calle Falsa 123'));
     expect(header.name.y - header.extra[0].y).toBeCloseTo(
-      PDF_LAYOUT.customerHeader.extraLineStep * doc.internal.scaleFactor,
+      PDF_LAYOUT.customerHeader.lineStep * doc.internal.scaleFactor,
       1,
     );
   });
@@ -338,32 +359,23 @@ describe('PDF: direcciones largas en el encabezado del cliente (#235)', () => {
   it('una dirección que no entra en dos líneas se imprime completa', () => {
     const long = address(40);
     const header = headerOf(drawnPages(build([item(1, 1, long)]))[0]);
-    expect(header.extra.length).toBeGreaterThan(1);
-    expect(header.extra.map((t) => t.text).join(' ')).toBe(long);
+    expect(header.extra.length).toBeGreaterThan(2);
+    expect(header.contact).toBe(contactOf(long));
   });
 
-  it('el aviso y el contador no se superponen con la dirección', () => {
+  it('el aviso queda en la línea del nombre, sin pisar la dirección', () => {
     const notice = 'Tiene 3 cuotas vencidas';
-    const long = build([item(1, 1, address(40))]);
-    const header = headerOf(drawnPages(long)[0]);
-    const step = PDF_LAYOUT.customerHeader.extraLineStep * long.internal.scaleFactor;
-    const fixed = header.sameLine.filter((t) => t.text === notice || t.text === '1 cuota');
-    expect(fixed.length).toBe(2);
+    const doc = build([item(1, 1, address(40))]);
+    const header = headerOf(drawnPages(doc)[0]);
+    const step = PDF_LAYOUT.customerHeader.lineStep * doc.internal.scaleFactor;
+    expect(header.sameLine.some((t) => t.text === notice)).toBeTrue();
     expect(header.extra.length).toBeGreaterThan(0);
     header.extra.forEach((line) => expect(header.name.y - line.y).toBeGreaterThan(step - 0.1));
-
-    const short = build([item(1, 1, 'Calle Falsa 123')]);
-    const inline = headerOf(drawnPages(short)[0]).sameLine;
-    const contact = inline.find((t) => t.text.includes('Calle Falsa 123')) as Drawn;
-    short.setFont('helvetica', 'normal');
-    short.setFontSize(PDF_LAYOUT.font.customerMeta);
-    const end = contact.x + short.getTextWidth(contact.text) * short.internal.scaleFactor;
-    expect(end).toBeLessThanOrEqual((inline.find((t) => t.text === notice) as Drawn).x);
   });
 
-  it('el salto de página no separa al cliente de sus filas ni invade el pie', () => {
+  it('el salto de columna no separa al cliente de sus filas ni invade el pie', () => {
     const long = address(12);
-    const customers = Array.from({ length: 20 }, (_, i) => i + 1);
+    const customers = Array.from({ length: 30 }, (_, i) => i + 1);
     const doc = build(
       customers.flatMap((c) => (c % 3 === 0 ? [1, 2] : [1]).map((n) => item(c, n, long))),
     );
@@ -371,23 +383,23 @@ describe('PDF: direcciones largas en el encabezado del cliente (#235)', () => {
     const k = doc.internal.scaleFactor;
     const pageH = doc.internal.pageSize.getHeight();
     const { marginBottom, footerHeight } = PDF_LAYOUT.page;
-    const { firstLineY, height } = PDF_LAYOUT.row;
+    const { height, referenceY } = PDF_LAYOUT.row;
 
     expect(pages.length).toBeGreaterThan(1);
     customers.forEach((c) => {
       const page = pages.find((texts) => texts.some((t) => t.text === `CLIENTE ${c}`)) ?? [];
+      const name = page.find((t) => t.text === `CLIENTE ${c}`) as Drawn;
       const rows = page.filter((t) => t.text.startsWith(`REF-${c}-`));
       expect(rows.length).toBe(c % 3 === 0 ? 2 : 1);
-      // La dirección del cliente queda por encima del borde superior de su primera fila.
-      const nameY = (page.find((t) => t.text === `CLIENTE ${c}`) as Drawn).y;
-      const addressLine = page.find((t) => t.text === long && t.y < nameY) as Drawn;
-      expect(addressLine.y).toBeGreaterThan(rows[0].y + firstLineY * k);
       rows.forEach((r) => {
-        const bottom = pageH - r.y / k - firstLineY + height;
+        // Misma columna que el nombre y por debajo de él.
+        expect(r.x).toBeCloseTo(name.x, 2);
+        expect(r.y).toBeLessThan(name.y);
+        const bottom = pageH - r.y / k - referenceY + height;
         expect(bottom).toBeLessThanOrEqual(pageH - marginBottom - footerHeight);
       });
     });
-    expect(pages.flat().filter((t) => t.text === long).length).toBe(customers.length);
+    expect(pages.flat().filter((t) => t.text.startsWith('Tel: ')).length).toBe(customers.length);
   });
 });
 
@@ -500,46 +512,52 @@ describe('PDF: recuadro por cliente (#235)', () => {
     });
   });
 
-  it('un cliente partido entre dos hojas tiene un recuadro cerrado en cada una', () => {
-    const pages = drawnPages(build([40]));
+  it('un cliente partido tiene un recuadro cerrado en cada columna y hoja', () => {
+    const pages = drawnPages(build([70]));
     expect(pages.length).toBe(2);
+    expect(pages.map((p) => p.frames.length)).toEqual([2, 1]);
     pages.forEach((page) => {
-      expect(page.frames.length).toBe(1);
       const rows = page.texts.filter((t) => t.text.startsWith('REF-1-'));
       expect(rows.length).toBeGreaterThan(0);
-      rows.forEach((r) => expect(inside(r, page.frames[0])).toBeTrue());
+      rows.forEach((r) => expect(page.frames.some((f) => inside(r, f))).toBeTrue());
     });
   });
 
-  it('repite el nombre con "(continúa)" en cada hoja siguiente, dentro del recuadro', () => {
-    const pages = drawnPages(build([60]));
+  it('repite el nombre con "(continúa)" en cada columna siguiente, dentro del recuadro', () => {
+    const pages = drawnPages(build([120]));
     const continued = 'CLIENTE 1 (continúa)';
     const { marginBottom, footerHeight } = PDF_LAYOUT.page;
 
     expect(pages.length).toBe(3);
     pages.forEach((page, i) => {
-      const [frame] = page.frames;
       const bands = page.texts.filter((t) => t.text.includes('(continúa)'));
-      expect(bands.map((t) => t.text)).toEqual(i === 0 ? [] : [continued]);
-      const rows = page.texts.filter((t) => t.text.startsWith('REF-1-'));
+      expect(bands.length).toBe(page.frames.length - (i === 0 ? 1 : 0));
+      expect(bands.every((t) => t.text === continued)).toBeTrue();
       bands.forEach((band) => {
-        expect(inside(band, frame)).toBeTrue();
+        const frame = page.frames.find((f) => inside(band, f)) as Box;
+        expect(frame).toBeDefined();
+        const rows = page.texts.filter((t) => t.text.startsWith('REF-') && inside(t, frame));
         expect(band.y).toBeLessThan(rows[0].y);
         expect(page.fills.some((f) => Math.abs(f.top - frame.top) < 0.05)).toBeTrue();
         // Solo el nombre: sin contacto, aviso ni cantidad de cuotas.
-        expect(page.texts.filter((t) => Math.abs(t.y - band.y) < 0.05).length).toBe(1);
+        const sameLine = page.texts.filter(
+          (t) => Math.abs(t.y - band.y) < 0.05 && inside(t, frame),
+        );
+        expect(sameLine.length).toBe(1);
       });
-      expect(frame.bottom).toBeLessThanOrEqual(297 - marginBottom - footerHeight);
+      page.frames.forEach((frame) =>
+        expect(frame.bottom).toBeLessThanOrEqual(297 - marginBottom - footerHeight),
+      );
     });
     const refs = pages
       .flatMap((p) => p.texts)
       .filter((t) => t.text.startsWith('REF-'))
       .map((t) => t.text);
-    expect(refs).toEqual(Array.from({ length: 60 }, (_, n) => `REF-1-${n + 1};`));
+    expect(refs).toEqual(Array.from({ length: 120 }, (_, n) => `REF-1-${n + 1};`));
   });
 
   it('sin clientes partidos no imprime "(continúa)"', () => {
-    const pages = drawnPages(build(Array.from({ length: 30 }, () => 1)));
+    const pages = drawnPages(build(Array.from({ length: 40 }, () => 1)));
     expect(pages.length).toBe(2);
     expect(pages.flatMap((p) => p.texts).some((t) => t.text.includes('continúa'))).toBeFalse();
   });
@@ -553,8 +571,35 @@ describe('PDF: recuadro por cliente (#235)', () => {
     });
   });
 
+  it('cada renglón deja 0,8 mm de blanco hasta el borde inferior y hasta la fila siguiente', () => {
+    const pages = drawnPages(build([1, 3, 70, 1]));
+    const frameHalf = PDF_LAYOUT.customerFrame.lineWidth / 2;
+    // Medios trazos del renglón (0,25) y del separador de filas (0,15).
+    const ruleHalf = 0.125;
+    const separatorHalf = 0.075;
+    let checked = 0;
+    pages.forEach((page) => {
+      const sameColumn = (x: number, f: Box): boolean => x > f.left - 1 && x < f.right;
+      page.lines
+        .filter((l) => l.x2 - l.x1 < 40)
+        .forEach((rule) => {
+          const frame = page.frames.find(
+            (f) => sameColumn(rule.x1, f) && rule.y > f.top && rule.y < f.bottom,
+          ) as Box;
+          const inkBottom = rule.y + ruleHalf;
+          expect(frame.bottom - frameHalf - inkBottom).toBeGreaterThanOrEqual(0.8);
+          page.lines
+            .filter((l) => l.x2 - l.x1 > 90 && sameColumn(l.x1, frame))
+            .filter((l) => l.y > rule.y && l.y < frame.bottom)
+            .forEach((l) => expect(l.y - separatorHalf - inkBottom).toBeGreaterThanOrEqual(0.8));
+          checked++;
+        });
+    });
+    expect(checked).toBe(75 * 2);
+  });
+
   it('el borde no toca textos ni renglones, no se encima y respeta los márgenes', () => {
-    const doc = build([3, 1, 40, 2, 5]);
+    const doc = build([3, 1, 70, 2, 5]);
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
     const k = doc.internal.scaleFactor;
@@ -571,20 +616,24 @@ describe('PDF: recuadro por cliente (#235)', () => {
         expect(frame.right + half).toBeLessThanOrEqual(pageW - marginX + tolerance);
         expect(frame.top - half).toBeGreaterThanOrEqual(marginTop);
         expect(frame.bottom + half).toBeLessThanOrEqual(pageH - marginBottom - footerHeight);
-        const next = page.frames[i + 1];
+        // El siguiente de la misma columna.
+        const next = page.frames.slice(i + 1).find((f) => Math.abs(f.left - frame.left) < 0.1);
         if (next) expect(next.top - half).toBeGreaterThan(frame.bottom + half);
 
         [frame.top, frame.bottom].forEach((edge) => {
-          page.texts.forEach((t) => {
-            // Caja aproximada de Helvetica: 0,75 em sobre la base y 0,25 em debajo.
-            const em = t.size / k;
-            const clear = edge + half < t.y - em * 0.75 || edge - half > t.y + em * 0.25;
-            expect(clear).withContext(`${t.text} / ${edge}`).toBeTrue();
-          });
+          page.texts
+            .filter((t) => t.x > frame.left - half && t.x < frame.right + half)
+            .forEach((t) => {
+              // Caja aproximada de Helvetica: 0,75 em sobre la base y 0,25 em debajo.
+              const em = t.size / k;
+              const clear = edge + half < t.y - em * 0.75 || edge - half > t.y + em * 0.25;
+              expect(clear).withContext(`${t.text} / ${edge}`).toBeTrue();
+            });
         });
       });
       // Renglones para escribir a mano: enteros dentro de un recuadro, sin tocar el borde.
-      const handwriting = page.lines.filter((l) => l.x1 > marginX + PDF_LAYOUT.columns.customer);
+      // Los renglones son los únicos trazos cortos (las filas cruzan toda la columna).
+      const handwriting = page.lines.filter((l) => l.x2 - l.x1 < 40);
       expect(handwriting.length).toBeGreaterThan(0);
       handwriting.forEach((l) => {
         const holder = page.frames.some(
@@ -640,13 +689,14 @@ describe('PDF: estados de cuota en español (#235)', () => {
       .output();
 
   Object.entries(PRINTED).forEach(([status, label]) => {
-    it(`imprime ${status} como "${label}" y entra en la columna VENCE`, () => {
+    it(`imprime ${status} como "${label}" y entra en la zona izquierda`, () => {
       expect(build(status)).toContain(`(${label}) Tj`);
       expect(label).not.toContain('_');
       const doc = new jsPDF('p', 'mm', 'a4');
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(PDF_LAYOUT.font.status);
-      expect(doc.getTextWidth(label)).toBeLessThanOrEqual(PDF_LAYOUT.columns.dueDate);
+      const free = PDF_LAYOUT.row.zoneWidth - PDF_LAYOUT.columns.textInset * 2;
+      expect(doc.getTextWidth(label)).toBeLessThanOrEqual(free);
     });
   });
 
@@ -688,5 +738,253 @@ describe('PDF: estados de cuota en español (#235)', () => {
       expect(expected.color).toBeTruthy();
       expect(block(build(status), expected.encoded)).toContain(expected.color);
     });
+  });
+});
+
+describe('PDF a dos columnas (#235)', () => {
+  /** Texto dibujado, en mm desde arriba a la izquierda; size en pt. */
+  interface Drawn {
+    text: string;
+    x: number;
+    y: number;
+    width: number;
+    size: number;
+  }
+
+  /** Línea horizontal, en mm. */
+  interface Line {
+    x1: number;
+    x2: number;
+    y: number;
+  }
+
+  const LEFT_NAME_X = 11.5;
+  const RIGHT_NAME_X = 108;
+
+  /** Ítem de planilla; `over` pisa los campos que cada caso necesita. */
+  const item = (customer: number, installment: number, over: object = {}): any => ({
+    customerName: `Cliente ${customer}`,
+    customerId: `c-${customer}`,
+    customerOverdueInstallmentsCount: 3,
+    customerPhone: '1155550000',
+    customerAddress: 'Calle Falsa 123',
+    creditId: `cr-${customer}`,
+    creditType: 'SALE',
+    installmentNumber: installment,
+    amountDue: 1500,
+    amountPaid: 0,
+    remainingAmount: null,
+    dueDate: '2026-11-15',
+    installmentStatus: 'PENDING',
+    collectionReference: `REF-${customer}-${installment};`,
+    additionalInstallmentsCount: 0,
+    ...over,
+  });
+
+  /** Un cliente por posición, con la cantidad de cuotas indicada. */
+  const items = (installments: number[], over: object = {}): any[] =>
+    installments.flatMap((count, c) =>
+      Array.from({ length: count }, (_, n) => item(c + 1, n + 1, over)),
+    );
+
+  /** Dibuja el PDF de los ítems dados. */
+  const build = (list: any[], collectorName = 'Luis'): any =>
+    TestBed.inject(CollectionPdfService).buildDocument({
+      id: 'sheet-235',
+      collectorId: 'c1',
+      collectorName,
+      sheetDate: '2026-12-01',
+      items: list,
+    } as any);
+
+  /** Textos y líneas de cada página, con el ancho real de cada texto. */
+  const drawnPages = (doc: any): { texts: Drawn[]; lines: Line[] }[] => {
+    const k = doc.internal.scaleFactor;
+    const pageH = doc.internal.pageSize.getHeight();
+    doc.setFont('helvetica', 'bold');
+    const boldId = doc.internal.getFont().id;
+    return (doc.internal.pages as string[][]).slice(1).map((page) => {
+      const raw = page.join('\n');
+      const texts = Array.from(
+        raw.matchAll(
+          /\/(F\d+) ([\d.]+) Tf(?:(?!ET)[\s\S])*?([-\d.]+) ([-\d.]+) Td\s+\(((?:\\.|[^\\)])*)\) Tj/g,
+        ),
+        (m) => {
+          const text = m[5].replace(/\\(.)/g, '$1').replace(/\x85/g, '…').replace(/\x97/g, '—');
+          doc.setFont('helvetica', m[1] === boldId ? 'bold' : 'normal');
+          doc.setFontSize(Number(m[2]));
+          return {
+            text,
+            size: Number(m[2]),
+            x: Number(m[3]) / k,
+            y: pageH - Number(m[4]) / k,
+            width: doc.getTextWidth(text),
+          };
+        },
+      );
+      const lines = Array.from(
+        raw.matchAll(/(-?[\d.]+) (-?[\d.]+) m\s+(-?[\d.]+) (-?[\d.]+) l\s+S/g),
+        (m) => ({ x1: Number(m[1]) / k, y: pageH - Number(m[2]) / k, x2: Number(m[3]) / k }),
+      );
+      return { texts, lines };
+    });
+  };
+
+  /** Ningún texto se encima con otro ni con una línea, ni sale de los márgenes o su columna. */
+  const expectClean = (doc: any): void => {
+    drawnPages(doc).forEach(({ texts, lines }, p) => {
+      const boxes = texts.map((t) => {
+        const em = t.size / doc.internal.scaleFactor;
+        return {
+          ...t,
+          right: t.x + t.width,
+          top: t.y - em * 0.72,
+          bottom: t.y + em * 0.2,
+        };
+      });
+      boxes.forEach((a, i) => {
+        const where = `hoja ${p + 1}: ${a.text}`;
+        expect(a.x).withContext(where).toBeGreaterThanOrEqual(9.99);
+        expect(a.right).withContext(where).toBeLessThanOrEqual(200.01);
+        // En el cuerpo (sin cabecera ni pie) el texto no cruza el canal entre columnas.
+        if (a.y > 29 && a.y < 283) {
+          expect(a.right <= 103.51 || a.x >= 106.49)
+            .withContext(where)
+            .toBeTrue();
+        }
+        boxes.slice(i + 1).forEach((b) => {
+          const overlap =
+            Math.min(a.right, b.right) - Math.max(a.x, b.x) > 0.05 &&
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.05;
+          expect(overlap).withContext(`${where} | ${b.text}`).toBeFalse();
+        });
+        lines.forEach((l) => {
+          const crosses =
+            l.y > a.top &&
+            l.y < a.bottom - 0.05 &&
+            Math.min(a.right, l.x2) - Math.max(a.x, l.x1) > 0.05;
+          expect(crosses).withContext(`${where} / línea ${l.y}`).toBeFalse();
+        });
+      });
+    });
+  };
+
+  /** Nombres de cliente de una página, en la columna que empieza en `x`, de arriba a abajo. */
+  const names = (texts: Drawn[], x: number): string[] =>
+    texts
+      .filter((t) => t.text.startsWith('CLIENTE ') && Math.abs(t.x - x) < 0.1)
+      .sort((a, b) => a.y - b.y)
+      .map((t) => t.text);
+
+  /** "CLIENTE from" … "CLIENTE to". */
+  const range = (from: number, to: number): string[] =>
+    Array.from({ length: to - from + 1 }, (_, i) => `CLIENTE ${from + i}`);
+
+  it('lee columna izquierda, columna derecha y después la hoja siguiente', () => {
+    const doc = build(items(Array.from({ length: 62 }, () => 1)));
+    const pages = drawnPages(doc);
+    expect(pages.length).toBe(2);
+    expect(names(pages[0].texts, LEFT_NAME_X)).toEqual(range(1, 15));
+    expect(names(pages[0].texts, RIGHT_NAME_X)).toEqual(range(16, 30));
+    expect(names(pages[1].texts, LEFT_NAME_X)).toEqual(range(31, 46));
+    expect(names(pages[1].texts, RIGHT_NAME_X)).toEqual(range(47, 62));
+    expectClean(doc);
+  });
+
+  it('imprime el contador solo si el cliente tiene más de una cuota', () => {
+    const raw = build(items([1, 2])).output();
+    expect(raw).toContain('(2 cuotas)');
+    expect(raw).not.toContain('(1 cuota)');
+  });
+
+  it('pasa el estado a una línea propia cuando no entra con un monto grande', () => {
+    [
+      ['PENDING', 'PENDIENTE', 1250000],
+      ['REFINANCED', 'REFINANC.', 98765432],
+    ].forEach(([status, label, amount]) => {
+      const doc = build(items([1], { installmentStatus: status, amountDue: amount }));
+      const { texts } = drawnPages(doc)[0];
+      const state = texts.find((t) => t.text === label) as Drawn;
+      const due = texts.find((t) => t.text === formatIsoDate('2026-11-15')) as Drawn;
+      expect(state.y).toBeLessThan(due.y - 2);
+      expectClean(doc);
+    });
+  });
+
+  it('un nombre muy largo ocupa sus líneas y el aviso y el contador bajan', () => {
+    const name = 'Maria de los Angeles Fernandez Gutierrez de la Fuente y Rodriguez Larreta Paz';
+    const doc = build(items([2], { customerName: name }));
+    const { texts } = drawnPages(doc)[0];
+    const notice = texts.find((t) => t.text === 'Tiene 3 cuotas vencidas') as Drawn;
+    const lines = texts.filter((t) => t.x < 100 && t.y > 29 && t.y < notice.y - 0.1);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.map((t) => t.text).join(' ')).toBe(name.toUpperCase());
+    expect(texts.some((t) => t.text === '2 cuotas')).toBeTrue();
+    expectClean(doc);
+  });
+
+  it('la referencia larga y el texto de respaldo entran sin cortar el respaldo', () => {
+    const reference = 'Cuota 1 - Heladera con freezer no frost acero inoxidable '.repeat(3);
+    const doc = build(
+      items([1], {
+        collectionReference: reference,
+        customerOverdueInstallmentsCount: null,
+        additionalInstallmentsCount: 12,
+      }),
+    );
+    expect(drawnPages(doc)[0].texts.map((t) => t.text)).toContain('Además adeuda 12 cuotas más.');
+    expectClean(doc);
+  });
+
+  it('desde la hoja 2 la cabecera es de una línea, también con un cobrador largo', () => {
+    const doc = build(
+      items(Array.from({ length: 40 }, () => 1)),
+      'Juan Sebastian de la Santisima Trinidad Perez Gomez Fernandez Etcheverry Larralde',
+    );
+    const [first, second] = drawnPages(doc);
+    expect(first.texts.some((t) => t.text === 'Documento operativo de cobranza')).toBeTrue();
+    expect(second.texts.some((t) => t.text === 'Documento operativo de cobranza')).toBeFalse();
+    const title = second.texts.find((t) => t.text === 'PLANILLA DE COBRANZA') as Drawn;
+    const header = second.texts.filter((t) => Math.abs(t.y - title.y) < 0.05);
+    expect(header.length).toBe(3);
+    expect(header.some((t) => t.text.includes('…') && t.text.includes('01/12/2026'))).toBeTrue();
+    const firstCard = second.texts.find((t) => t.text === 'CLIENTE 31') as Drawn;
+    expect(firstCard.y).toBeCloseTo(16 + 3, 1);
+    ['CLIENTE', 'VENCE', 'ESPERADO', 'GESTIÓN'].forEach((t) =>
+      expect(first.texts.some((d) => d.text === t)).toBeFalse(),
+    );
+  });
+
+  it('un cliente más alto que una columna continúa en la columna y en la hoja siguiente', () => {
+    const doc = build(items([70], { customerName: 'Nombre '.repeat(20).trim() }));
+    const pages = drawnPages(doc);
+    expect(pages.length).toBe(2);
+    const continued = pages.flatMap((p) => p.texts).filter((t) => t.text.includes('(continúa)'));
+    expect(continued.length).toBe(2);
+    expect(continued.map((t) => t.x > 100)).toEqual([true, false]);
+    continued.forEach((t) => expect(t.text).toMatch(/… \(continúa\)$/));
+    const refs = pages.flatMap((p) => p.texts).filter((t) => t.text.startsWith('REF-1-'));
+    expect(refs.map((t) => t.text)).toEqual(
+      Array.from({ length: 70 }, (_, n) => `REF-1-${n + 1};`),
+    );
+    expectClean(doc);
+  });
+
+  it('paginate acepta un alto por columna y mantiene la forma numérica', () => {
+    const header = (rows: number) => ({
+      kind: 'header' as const,
+      height: 5,
+      pairedRowHeight: 10,
+      groupHeight: 5 + rows * 10,
+    });
+    const rows = (n: number) =>
+      Array.from({ length: n }, () => ({ kind: 'row' as const, height: 10 }));
+    const blocks = [header(1), ...rows(1), header(2), ...rows(2)];
+    const byIndex = (i: number) => (i === 0 ? 20 : 40);
+    expect(paginatePlanillaBlocks(blocks, byIndex as any).map((b) => b.length)).toEqual([2, 3]);
+    expect(paginatePlanillaBlocks(blocks, 40).map((b) => b.length)).toEqual([5]);
+    // No entra en la columna actual pero sí en la siguiente: no se parte.
+    const tall = [header(3), ...rows(3)];
+    expect(paginatePlanillaBlocks(tall, byIndex as any).map((b) => b.length)).toEqual([0, 4]);
   });
 });
