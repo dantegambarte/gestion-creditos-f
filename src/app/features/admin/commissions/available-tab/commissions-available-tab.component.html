@@ -1,4 +1,22 @@
 <div class="space-y-4">
+  @if (employeesError) {
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
+      role="alert"
+      data-cy="employees-error"
+    >
+      <span>No pudimos cargar la lista de empleados.</span>
+      <p-button
+        label="Reintentar"
+        size="small"
+        severity="secondary"
+        [outlined]="true"
+        styleClass="min-h-11 md:min-h-0"
+        (onClick)="retryEmployees.emit()"
+      />
+    </div>
+  }
+
   <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
     <div class="flex w-full flex-col gap-1.5 md:w-72">
       <span class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
@@ -47,6 +65,23 @@
           + sueldo {{ formatCurrency(salary) }}
         }
       </p>
+      @if (salaryUnknown) {
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
+          role="alert"
+          data-cy="salary-unknown"
+        >
+          <span>No pudimos leer el sueldo de este empleado. No está incluido.</span>
+          <p-button
+            label="Reintentar"
+            size="small"
+            severity="secondary"
+            [outlined]="true"
+            styleClass="min-h-11 md:min-h-0"
+            (onClick)="retrySalary.emit()"
+          />
+        </div>
+      }
       @if (salary > 0) {
         <label class="mt-3 flex cursor-pointer items-center gap-2 text-sm">
           <input

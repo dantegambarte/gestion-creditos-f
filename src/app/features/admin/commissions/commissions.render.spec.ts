@@ -1,0 +1,139 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { Subject, of, throwError } from 'rxjs';
+
+import { FormatService } from '../../../core/services/format.service';
+import { HeaderService } from '../../../core/services/header.service';
+import { AdminLiquidation, AdminLiquidationList, Commission } from '../models/commission.model';
+import { UsersService } from '../users/users.service';
+import { CommissionsComponent } from './commissions.component';
+import { CommissionsService } from './commissions.service';
+
+const liquidation = (id: string, status: 'PENDING' | 'PAID') =>
+  ({
+    id,
+    userId: 'u1',
+    userName: 'Vera Quintana',
+    status,
+    weekStart: '2026-12-07',
+    weekEnd: '2026-12-12',
+    commissionsTotal: 300,
+    salaryAmount: 0,
+    totalPaid: 300,
+    commissionsCount: 1,
+  }) as AdminLiquidation;
+
+describe('CommissionsComponent (pantalla renderizada)', () => {
+  let fixture: ComponentFixture<CommissionsComponent>;
+  let component: CommissionsComponent;
+  let api: jasmine.SpyObj<CommissionsService>;
+
+  const all = (selector: string): HTMLElement[] =>
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(selector));
+  const click = (element: Element | null | undefined) => {
+    (element as HTMLElement).click();
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    api = jasmine.createSpyObj<CommissionsService>('CommissionsService', [
+      'getCommissions',
+      'getAdminLiquidations',
+      'getSalary',
+      'getLiquidation',
+      'payLiquidation',
+    ]);
+    api.getCommissions.and.returnValue(
+      of([{ id: 'c1', userId: 'u1', userName: 'Vera Quintana', amount: 300 } as Commission]),
+    );
+    api.getAdminLiquidations.and.returnValue(
+      of({
+        items: [liquidation('l1', 'PENDING'), liquidation('l2', 'PAID')],
+        totalToPay: 300,
+      }),
+    );
+    api.getSalary.and.returnValue(throwError(() => ({ status: 404 })));
+    api.getLiquidation.and.returnValue(of(liquidation('l1', 'PENDING')));
+    api.payLiquidation.and.returnValue(of(liquidation('l1', 'PAID')));
+    const users = jasmine.createSpyObj<UsersService>('UsersService', ['list', 'listCollectors']);
+    users.list.and.returnValue(of([]));
+    users.listCollectors.and.returnValue(of([]));
+    const format = jasmine.createSpyObj<FormatService>('FormatService', ['currency']);
+    format.currency.and.callFake((value) => `$${value}`);
+
+    await TestBed.configureTestingModule({
+      imports: [CommissionsComponent],
+      providers: [
+        provideNoopAnimations(),
+        { provide: CommissionsService, useValue: api },
+        { provide: UsersService, useValue: users },
+        {
+          provide: HeaderService,
+          useValue: jasmine.createSpyObj('HeaderService', ['set', 'reset']),
+        },
+        { provide: FormatService, useValue: format },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CommissionsComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  const openLiquidations = () => {
+    component.vm.setTab('liquidaciones');
+    fixture.detectChanges();
+  };
+
+  it('solo la pendiente ofrece editar, liquidar y cancelar, y cada botón llega a su acción', () => {
+    const view = spyOn(component.list, 'openDetail');
+    const edit = spyOn(component.list, 'openEdit');
+    const pay = spyOn(component.actions, 'openPay');
+    const cancel = spyOn(component.actions, 'openCancel');
+    openLiquidations();
+    const [pendingRow, paidRow] = all('[data-cy="liquidation-row"]');
+    const button = (row: HTMLElement, name: string) =>
+      row.querySelector(`[data-cy="liquidation-${name}"] button`);
+
+    for (const name of ['edit', 'pay', 'cancel']) expect(button(paidRow, name)).toBeNull();
+    for (const name of ['view', 'edit', 'pay', 'cancel']) click(button(pendingRow, name));
+
+    for (const spy of [view, edit, pay, cancel]) {
+      expect(spy).toHaveBeenCalledOnceWith(jasmine.objectContaining({ id: 'l1' }));
+    }
+  });
+
+  it('la confirmación muestra los datos y paga', () => {
+    openLiquidations();
+    click(all('[data-cy="liquidation-row"] [data-cy="liquidation-pay"] button')[0]);
+    expect(all('[data-cy="confirm-total"]')[0].textContent).toContain('$300');
+    click(all('[data-cy="confirm-submit"] button')[0]);
+    expect(api.payLiquidation).toHaveBeenCalledOnceWith('l1', {
+      paymentMethod: 'CASH',
+      expectedTotal: 300,
+    });
+  });
+
+  it('el check de la lista llega a la selección', () => {
+    component.available.setEmployee('u1');
+    fixture.detectChanges();
+    click(all('[data-cy="commission-check"]')[0]);
+    expect([...component.available.selectedIds()]).toEqual(['c1']);
+  });
+
+  it('"Total a pagar" no muestra un monto mientras carga ni con error', () => {
+    openLiquidations();
+    const card = () => all('[data-cy="total-to-pay-card"]')[0].textContent;
+    expect(card()).toContain('$300');
+
+    api.getAdminLiquidations.and.returnValue(new Subject<AdminLiquidationList>());
+    component.list.load();
+    fixture.detectChanges();
+    expect(card()).not.toContain('$');
+
+    api.getAdminLiquidations.and.returnValue(throwError(() => ({ status: 500, message: 'x' })));
+    component.list.load();
+    fixture.detectChanges();
+    expect(card()).not.toContain('$');
+  });
+});

@@ -35,6 +35,9 @@ export class AvailableCommissionsFacade {
   /** Sueldo semanal del empleado elegido; 0 si no tiene. */
   readonly salary = signal(0);
   readonly includeSalary = signal(false);
+  /** No se pudo leer el sueldo: no es lo mismo que no tenerlo. */
+  readonly salaryUnknown = signal(false);
+  readonly loadingSalary = signal(false);
   readonly saving = signal(false);
 
   private readonly selected = computed(() =>
@@ -48,7 +51,12 @@ export class AvailableCommissionsFacade {
     ),
   );
   readonly canSubmit = computed(
-    () => !!this.userId() && this.total() > 0 && !this.saving() && !this.loading(),
+    () =>
+      !!this.userId() &&
+      this.total() > 0 &&
+      !this.saving() &&
+      !this.loading() &&
+      !this.loadingSalary(),
   );
 
   constructor() {
@@ -79,18 +87,13 @@ export class AvailableCommissionsFacade {
 
     this.salary$
       .pipe(
-        switchMap((userId) =>
-          userId
-            ? this.api.getSalary(userId).pipe(
-                map((s) => (s.active === false ? 0 : s.weeklyAmount)),
-                catchError(() => of(0)),
-              )
-            : of(0),
-        ),
+        switchMap((userId) => (userId ? this.actions.salaryOf(userId) : of(0))),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((amount) => {
-        this.salary.set(amount);
+        this.loadingSalary.set(false);
+        this.salaryUnknown.set(amount === null);
+        this.salary.set(amount ?? 0);
         if (!amount) this.includeSalary.set(false);
       });
   }
@@ -100,11 +103,13 @@ export class AvailableCommissionsFacade {
     this.loading.set(true);
     this.error.set(null);
     this.commissions$.next(this.userId());
-    this.salary$.next(this.userId());
+    this.reloadSalary();
   }
 
   /** Vuelve a leer el sueldo del empleado elegido. */
   reloadSalary(): void {
+    this.salaryUnknown.set(false);
+    this.loadingSalary.set(!!this.userId());
     this.salary$.next(this.userId());
   }
 
@@ -151,6 +156,7 @@ export class AvailableCommissionsFacade {
       commissionsTotal: round2(this.selected().reduce((sum, c) => sum + c.amount, 0)),
       salaryAmount: this.salary(),
       includeSalary: this.includeSalary(),
+      salaryUnknown: this.salaryUnknown(),
     };
   }
 

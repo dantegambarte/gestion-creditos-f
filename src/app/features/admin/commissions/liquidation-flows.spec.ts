@@ -31,6 +31,7 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
   let actions: LiquidationActionsFacade;
   let list: LiquidationsFacade;
   let changed: number;
+  let users: jasmine.SpyObj<UsersService>;
 
   const salary = (userId: string): Observable<Salary> =>
     of({ userId, weeklyAmount: 1000, active: true });
@@ -56,6 +57,7 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
     api.getSalary.and.callFake(salary);
     api.getAdminLiquidations.and.returnValue(of({ items: [pending], totalToPay: 300 }));
     msg = jasmine.createSpyObj<MessageService>('MessageService', ['add']);
+    users = jasmine.createSpyObj<UsersService>('UsersService', ['list']);
     TestBed.configureTestingModule({
       providers: [
         AvailableCommissionsFacade,
@@ -63,7 +65,7 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
         LiquidationsFacade,
         CommissionEmployeesStore,
         { provide: CommissionsService, useValue: api },
-        { provide: UsersService, useValue: {} },
+        { provide: UsersService, useValue: users },
         { provide: MessageService, useValue: msg },
       ],
     });
@@ -347,5 +349,108 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
         expect(available.includeSalary()).toBeTrue();
       });
     }
+  });
+
+  describe('sueldo que no se pudo leer', () => {
+    const fails = (status: number) => throwError(() => ({ status, message: 'x' }));
+    const saved = { ...pending, salaryAmount: 800, totalPaid: 1100 };
+
+    it('en la pestaña distingue error de "sin sueldo"', () => {
+      api.getSalary.and.returnValue(fails(500));
+      selectAll();
+      expect(available.salaryUnknown()).toBeTrue();
+      expect(available.canSubmit()).toBeTrue();
+      api.getSalary.and.returnValue(fails(404));
+      available.reloadSalary();
+      expect(available.salaryUnknown()).toBeFalse();
+    });
+
+    it('no deja guardar ni liquidar hasta que responde, y permite reintentar', () => {
+      const slow = new Subject<Salary>();
+      api.getSalary.and.returnValue(slow);
+      selectAll();
+      expect(available.canSubmit()).toBeFalse();
+      slow.error({ status: 0 });
+      expect(available.canSubmit()).toBeTrue();
+      api.getSalary.and.callFake(salary);
+      available.reloadSalary();
+      expect(available.salaryUnknown()).toBeFalse();
+      expect(available.salary()).toBe(1000);
+    });
+
+    it('al liquidar ahora la confirmación lo sabe y permite reintentar', () => {
+      api.getSalary.and.returnValue(fails(0));
+      selectAll();
+      available.payNow();
+      expect(actions.salaryUnknown()).toBeTrue();
+      api.getSalary.and.callFake(salary);
+      actions.retrySalary();
+      expect(actions.salaryUnknown()).toBeFalse();
+      expect(actions.salaryOffer()).toBe(1000);
+    });
+
+    for (const [name, liq] of [
+      ['con sueldo', saved],
+      ['sin sueldo', pending],
+    ] as const) {
+      it(`al pagar una guardada ${name} avisa y reintenta`, () => {
+        api.getSalary.and.returnValue(fails(503));
+        actions.openPay(liq);
+        expect(actions.salaryUnknown()).toBeTrue();
+        expect(actions.total()).toBe(liq.totalPaid);
+        api.getSalary.and.callFake(salary);
+        actions.retrySalary();
+        expect(actions.salaryUnknown()).toBeFalse();
+        expect(liq.salaryAmount ? actions.total() : actions.salaryOffer()).toBe(
+          liq.salaryAmount ? 1300 : 1000,
+        );
+      });
+    }
+  });
+
+  describe('edición', () => {
+    it('si la carga falla muestra el error y permite reintentar', () => {
+      api.getLiquidation.and.returnValue(throwError(() => ({ status: 500, message: 'Caído' })));
+      list.openEdit(pending);
+      expect(list.editing()).not.toBeNull();
+      expect(list.editError()).toBe('Caído');
+      expect(list.canSaveEdit()).toBeFalse();
+      api.getLiquidation.and.returnValue(of({ ...pending, commissions: [] }));
+      list.retryEdit();
+      expect(list.editError()).toBeNull();
+      expect(list.editCommissions().length).toBe(2);
+    });
+
+    it('mientras guarda no se puede cerrar ni abrir otra', () => {
+      const response = new Subject<AdminLiquidation>();
+      api.getLiquidation.and.returnValue(of({ ...pending, commissions: [] }));
+      api.updateLiquidation.and.returnValue(response);
+      list.openEdit(pending);
+      list.toggleEdit('c1');
+      list.saveEdit();
+      list.closeEdit();
+      list.openEdit({ ...pending, id: 'l2' });
+      expect(list.editing()?.id).toBe('l1');
+      response.next(pending);
+      expect(list.editing()).toBeNull();
+    });
+  });
+
+  it('mientras guarda no se puede liquidar ahora', () => {
+    api.createLiquidation.and.returnValue(new Subject<AdminLiquidation>());
+    selectAll();
+    available.save();
+    available.payNow();
+    expect(actions.request()).toBeNull();
+  });
+
+  it('si falla la lista de empleados lo informa y permite reintentar', () => {
+    const store = TestBed.inject(CommissionEmployeesStore);
+    users.list.and.returnValue(throwError(() => ({ status: 500 })));
+    store.load();
+    expect(store.error()).toBeTrue();
+    users.list.and.returnValue(of([]));
+    store.load();
+    expect(store.error()).toBeFalse();
   });
 });

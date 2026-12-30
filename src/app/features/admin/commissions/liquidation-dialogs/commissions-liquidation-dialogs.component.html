@@ -50,6 +50,32 @@
         </p>
       }
 
+      @if (request.kind === 'pay' && salaryUnknown) {
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
+          role="alert"
+          data-cy="confirm-salary-unknown"
+        >
+          <span>
+            No pudimos leer el sueldo de este empleado.
+            {{
+              request.includedSalary > 0
+                ? 'Se muestra el sueldo guardado.'
+                : 'El sueldo NO está incluido.'
+            }}
+          </span>
+          <p-button
+            label="Reintentar"
+            size="small"
+            severity="secondary"
+            [outlined]="true"
+            styleClass="min-h-11 md:min-h-0"
+            [disabled]="busy"
+            (onClick)="retrySalary.emit()"
+          />
+        </div>
+      }
+
       @if (request.kind === 'pay') {
         @if (salaryOffer > 0) {
           <label class="flex cursor-pointer items-center gap-2 text-sm">
@@ -220,6 +246,8 @@
       <p class="font-semibold">{{ editing.userName }}</p>
       @if (loadingEdit) {
         <p class="py-3 text-center text-xs text-[var(--ff-text-secondary)]">Cargando...</p>
+      } @else if (editError) {
+        <app-error-state [message]="editError" [showRetry]="true" (retry)="editRetried.emit()" />
       } @else {
         @if (editSalary > 0) {
           <label class="flex cursor-pointer items-center gap-2 text-sm">

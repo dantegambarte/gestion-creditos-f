@@ -17,6 +17,7 @@ export interface NewLiquidation {
   commissionsTotal: number;
   salaryAmount: number;
   includeSalary: boolean;
+  salaryUnknown: boolean;
 }
 
 /** Lo que se muestra en la confirmación de pago o cancelación. */
@@ -24,6 +25,7 @@ export interface ConfirmRequest {
   kind: 'pay' | 'cancel';
   /** null cuando se liquida directo, sin guardar antes. */
   liquidationId: string | null;
+  userId: string;
   draft: NewLiquidation | null;
   userName: string;
   commissionsCount: number;
@@ -67,6 +69,7 @@ export class LiquidationActionsFacade {
   readonly paymentMethod = signal<PaymentMethod>('CASH');
   readonly transferReference = signal('');
   readonly reason = signal('');
+  readonly salaryUnknown = signal(false);
   readonly busy = signal(false);
 
   readonly salaryAmount = computed(() =>
@@ -88,6 +91,7 @@ export class LiquidationActionsFacade {
     this.open({
       kind: 'pay',
       liquidationId: null,
+      userId: draft.userId,
       draft,
       userName: draft.userName,
       commissionsCount: draft.commissionIds.length,
@@ -96,21 +100,18 @@ export class LiquidationActionsFacade {
       baseTotal: round2(draft.commissionsTotal + included),
     });
     if (!draft.includeSalary) this.salaryOffer.set(draft.salaryAmount);
+    this.salaryUnknown.set(draft.salaryUnknown);
   }
 
   /** @param {AdminLiquidation} liq - pendiente a pagar */
   openPay(liq: AdminLiquidation): void {
     this.open(this.fromSaved('pay', liq));
-    const request = this.request();
-    if (!request) return;
-    this.loadingSalary.set(true);
-    this.salaryOf(liq.userId).subscribe((amount) => {
-      // Se pudo cerrar o abrir otra mientras llegaba el sueldo.
-      if (this.request() !== request) return;
-      this.loadingSalary.set(false);
-      if (liq.salaryAmount > 0) this.applyCurrentSalary(request, amount);
-      else this.salaryOffer.set(amount ?? 0);
-    });
+    this.readSalary();
+  }
+
+  /** Vuelve a leer el sueldo desde la confirmación de pago. */
+  retrySalary(): void {
+    if (this.salaryUnknown() && !this.busy()) this.readSalary();
   }
 
   /** @param {AdminLiquidation} liq - pendiente a cancelar */
@@ -215,6 +216,22 @@ export class LiquidationActionsFacade {
     }
   }
 
+  private readSalary(): void {
+    const request = this.request();
+    if (!request) return;
+    this.salaryUnknown.set(false);
+    this.loadingSalary.set(true);
+    this.salaryOf(request.userId).subscribe((amount) => {
+      // Se pudo cerrar o abrir otra mientras llegaba el sueldo.
+      if (this.request() !== request) return;
+      this.loadingSalary.set(false);
+      this.salaryUnknown.set(amount === null);
+      // Una guardada con sueldo se actualiza; en el resto el sueldo se ofrece.
+      if (!request.draft && request.includedSalary > 0) this.applyCurrentSalary(request, amount);
+      else this.salaryOffer.set(amount ?? 0);
+    });
+  }
+
   /**
    * El back vuelve a leer el sueldo al pagar, así que se confirma con el vigente.
    * Sin dato o sin sueldo vigente queda el guardado y decide el back.
@@ -234,6 +251,7 @@ export class LiquidationActionsFacade {
     if (this.busy()) return;
     this.salaryOffer.set(0);
     this.loadingSalary.set(false);
+    this.salaryUnknown.set(false);
     this.addSalary.set(false);
     this.paymentMethod.set('CASH');
     this.transferReference.set('');
@@ -245,6 +263,7 @@ export class LiquidationActionsFacade {
     return {
       kind,
       liquidationId: liq.id,
+      userId: liq.userId,
       draft: null,
       userName: liq.userName,
       commissionsCount: liq.commissionsCount,

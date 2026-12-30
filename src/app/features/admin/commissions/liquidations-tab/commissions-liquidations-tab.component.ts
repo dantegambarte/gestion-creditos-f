@@ -44,6 +44,7 @@ export class CommissionsLiquidationsTabComponent {
   @Input() userId: string | null = null;
   @Input() items: AdminLiquidation[] = [];
   @Input() totalToPay = 0;
+  @Input() employeesError = false;
   @Input() loading = false;
   @Input() error: string | null = null;
   @Input() formatCurrency!: (value: number) => string;
@@ -56,4 +57,5 @@ export class CommissionsLiquidationsTabComponent {
   @Output() pay = new EventEmitter<AdminLiquidation>();
   @Output() cancelRequest = new EventEmitter<AdminLiquidation>();
   @Output() reload = new EventEmitter<void>();
+  @Output() retryEmployees = new EventEmitter<void>();
 }

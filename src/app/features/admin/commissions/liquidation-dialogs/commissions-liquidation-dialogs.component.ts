@@ -5,6 +5,7 @@ import { DialogModule } from 'primeng/dialog';
 import { DropdownModule } from 'primeng/dropdown';
 import { TagModule } from 'primeng/tag';
 
+import { ErrorStateComponent } from '../../../../shared/states/error-state/error-state.component';
 import { paymentMethodLabel } from '../../../../shared/models/payment-method-labels';
 import {
   AdminLiquidation,
@@ -26,6 +27,7 @@ import { ConfirmRequest } from '../liquidation-actions.facade';
     DropdownModule,
     TagModule,
     CommissionChecklistComponent,
+    ErrorStateComponent,
   ],
   templateUrl: './commissions-liquidation-dialogs.component.html',
 })
@@ -43,6 +45,7 @@ export class CommissionsLiquidationDialogsComponent {
 
   @Input() request: ConfirmRequest | null = null;
   @Input() salaryOffer = 0;
+  @Input() salaryUnknown = false;
   @Input() addSalary = false;
   @Input() salaryAmount = 0;
   @Input() total = 0;
@@ -62,6 +65,7 @@ export class CommissionsLiquidationDialogsComponent {
   @Input() editIncludeSalary = false;
   @Input() editTotal = 0;
   @Input() loadingEdit = false;
+  @Input() editError: string | null = null;
   @Input() savingEdit = false;
   @Input() canSaveEdit = false;
 
@@ -71,6 +75,8 @@ export class CommissionsLiquidationDialogsComponent {
   @Output() transferReferenceChange = new EventEmitter<string>();
   @Output() reasonChange = new EventEmitter<string>();
   @Output() confirmed = new EventEmitter<void>();
+  @Output() retrySalary = new EventEmitter<void>();
+  @Output() editRetried = new EventEmitter<void>();
 
   @Output() detailClosed = new EventEmitter<void>();
 

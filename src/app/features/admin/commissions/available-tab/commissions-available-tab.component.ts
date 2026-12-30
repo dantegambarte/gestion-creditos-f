@@ -31,6 +31,8 @@ export class CommissionsAvailableTabComponent {
   @Input() selectedCount = 0;
   @Input() salary = 0;
   @Input() includeSalary = false;
+  @Input() salaryUnknown = false;
+  @Input() employeesError = false;
   @Input() total = 0;
   @Input() canSubmit = false;
   @Input() saving = false;
@@ -44,6 +46,8 @@ export class CommissionsAvailableTabComponent {
   @Output() save = new EventEmitter<void>();
   @Output() payNow = new EventEmitter<void>();
   @Output() reload = new EventEmitter<void>();
+  @Output() retrySalary = new EventEmitter<void>();
+  @Output() retryEmployees = new EventEmitter<void>();
 
   /** @param {Event} event - cambio del check de sueldo */
   onIncludeSalary(event: Event): void {

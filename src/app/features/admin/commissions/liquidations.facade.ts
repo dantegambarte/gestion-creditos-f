@@ -40,6 +40,7 @@ export class LiquidationsFacade {
   readonly editSalary = signal(0);
   readonly editIncludeSalary = signal(false);
   readonly loadingEdit = signal(false);
+  readonly editError = signal<string | null>(null);
   readonly savingEdit = signal(false);
 
   readonly editTotal = computed(() =>
@@ -50,7 +51,12 @@ export class LiquidationsFacade {
     ),
   );
   readonly canSaveEdit = computed(
-    () => !!this.editing() && !this.loadingEdit() && !this.savingEdit() && this.editTotal() > 0,
+    () =>
+      !!this.editing() &&
+      !this.loadingEdit() &&
+      !this.editError() &&
+      !this.savingEdit() &&
+      this.editTotal() > 0,
   );
 
   constructor() {
@@ -102,8 +108,7 @@ export class LiquidationsFacade {
                 salary: this.actions.salaryOf(liq.userId),
               }).pipe(
                 catchError((err: AppError) => {
-                  this.fail(err);
-                  this.editing.set(null);
+                  this.editError.set(err.message ?? 'No se pudo cargar la liquidación.');
                   return of(null);
                 }),
               )
@@ -169,6 +174,8 @@ export class LiquidationsFacade {
 
   /** @param {AdminLiquidation} liq - pendiente a editar */
   openEdit(liq: AdminLiquidation): void {
+    if (this.savingEdit()) return;
+    this.editError.set(null);
     this.editing.set(liq);
     this.editCommissions.set([]);
     this.editSelectedIds.set(new Set());
@@ -178,7 +185,15 @@ export class LiquidationsFacade {
     this.edit$.next(liq);
   }
 
+  /** Reintenta la carga de la edición abierta. */
+  retryEdit(): void {
+    const liq = this.editing();
+    if (liq) this.openEdit(liq);
+  }
+
+  /** No hace nada mientras se está guardando. */
   closeEdit(): void {
+    if (this.savingEdit()) return;
     this.editing.set(null);
     this.edit$.next(null);
   }
@@ -217,7 +232,8 @@ export class LiquidationsFacade {
       .subscribe({
         next: () => {
           this.savingEdit.set(false);
-          this.closeEdit();
+          // Solo cierra la edición que se guardó.
+          if (this.editing() === liq) this.closeEdit();
           this.msg.add({
             severity: 'success',
             summary: 'Liquidación actualizada',

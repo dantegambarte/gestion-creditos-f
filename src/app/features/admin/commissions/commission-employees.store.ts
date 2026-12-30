@@ -1,5 +1,4 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { catchError, of } from 'rxjs';
 
 import { UsersService } from '../users/users.service';
 
@@ -16,6 +15,7 @@ export interface EmployeeOption {
 @Injectable()
 export class CommissionEmployeesStore {
   private readonly usersService = inject(UsersService);
+  readonly error = signal(false);
   private readonly names = signal<ReadonlyMap<string, string>>(new Map());
 
   readonly options = computed<EmployeeOption[]>(() =>
@@ -26,12 +26,13 @@ export class CommissionEmployeesStore {
 
   /** Carga los empleados activos con rol de venta o cobranza. */
   load(): void {
+    this.error.set(false);
     this.usersService
       .list({ roles: 'SELLER,COLLECTOR,SELLER_COLLECTOR', status: 'ACTIVE' })
-      .pipe(catchError(() => of([])))
-      .subscribe((users) =>
-        this.register(users.map((u) => ({ userId: u.id, userName: u.fullName }))),
-      );
+      .subscribe({
+        next: (users) => this.register(users.map((u) => ({ userId: u.id, userName: u.fullName }))),
+        error: () => this.error.set(true),
+      });
   }
 
   /**
