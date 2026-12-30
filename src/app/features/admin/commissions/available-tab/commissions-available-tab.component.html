@@ -1,0 +1,124 @@
+<div class="space-y-4">
+  <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+    <div class="flex w-full flex-col gap-1.5 md:w-72">
+      <span class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
+        >Empleado</span
+      >
+      <p-dropdown
+        data-cy="available-employee-filter"
+        [options]="employeeOptions"
+        [ngModel]="userId"
+        (ngModelChange)="employeeChange.emit($event)"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Todos los empleados"
+        [showClear]="true"
+        [filter]="employeeOptions.length > 10"
+        filterBy="label"
+        styleClass="w-full"
+        appendTo="body"
+      />
+    </div>
+    <p-button
+      icon="pi pi-refresh"
+      ariaLabel="Actualizar"
+      severity="secondary"
+      [outlined]="true"
+      [loading]="loading"
+      (onClick)="reload.emit()"
+    />
+  </div>
+
+  @if (userId) {
+    <section
+      class="rounded-2xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-4"
+      data-cy="selected-total-card"
+    >
+      <p class="text-xs uppercase tracking-wide text-[var(--ff-text-muted)]">Total seleccionado</p>
+      <p
+        class="font-mono text-2xl font-bold text-[var(--ff-text-primary)]"
+        data-cy="selected-total"
+      >
+        {{ formatCurrency(total) }}
+      </p>
+      <p class="text-xs text-[var(--ff-text-secondary)]">
+        {{ selectedCount }} {{ selectedCount === 1 ? 'comisión' : 'comisiones' }}
+        @if (includeSalary) {
+          + sueldo {{ formatCurrency(salary) }}
+        }
+      </p>
+      @if (salary > 0) {
+        <label class="mt-3 flex cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            class="h-5 w-5 accent-blue-600"
+            data-cy="include-salary"
+            [checked]="includeSalary"
+            (change)="onIncludeSalary($event)"
+          />
+          <span class="text-[var(--ff-text-primary)]"
+            >Incluir sueldo semanal ({{ formatCurrency(salary) }})</span
+          >
+        </label>
+      }
+      <div class="mt-3 grid grid-cols-1 gap-2 sm:flex sm:justify-end">
+        <p-button
+          label="Guardar liquidación"
+          icon="pi pi-save"
+          severity="secondary"
+          [outlined]="true"
+          styleClass="h-11 w-full justify-center rounded-xl px-5"
+          data-cy="save-liquidation"
+          [loading]="saving"
+          [disabled]="!canSubmit"
+          (onClick)="save.emit()"
+        />
+        <p-button
+          label="Liquidar ahora"
+          icon="pi pi-send"
+          styleClass="h-11 w-full justify-center rounded-xl px-5"
+          data-cy="pay-now"
+          [disabled]="!canSubmit"
+          (onClick)="payNow.emit()"
+        />
+      </div>
+    </section>
+  } @else {
+    <p
+      class="rounded-xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-3 text-sm text-[var(--ff-text-secondary)]"
+      data-cy="choose-employee-hint"
+    >
+      <i class="pi pi-info-circle mr-1.5"></i>Elegí un empleado para liquidar: cada liquidación es
+      de una sola persona.
+    </p>
+  }
+
+  @if (loading) {
+    <div class="admin-table-skeleton" data-cy="commissions-available-skeleton">
+      @for (_ of [1, 2, 3]; track _) {
+        <div class="admin-table-skeleton__row">
+          <p-skeleton width="8rem" height="0.9rem" />
+          <p-skeleton width="5rem" height="1rem" />
+        </div>
+      }
+    </div>
+  } @else if (error) {
+    <app-error-state [message]="error" [showRetry]="true" (retry)="reload.emit()" />
+  } @else if (commissions.length === 0) {
+    <p class="py-10 text-center text-sm text-[var(--ff-text-muted)]">
+      No hay comisiones para liquidar
+    </p>
+  } @else {
+    <app-commission-checklist
+      class="block"
+      [commissions]="commissions"
+      [selectable]="!!userId"
+      [showEmployee]="!userId"
+      [selectedIds]="selectedIds"
+      [formatCurrency]="formatCurrency"
+      [formatDate]="formatDate"
+      (toggled)="toggled.emit($event)"
+      (allToggled)="allToggled.emit($event)"
+    />
+  }
+</div>

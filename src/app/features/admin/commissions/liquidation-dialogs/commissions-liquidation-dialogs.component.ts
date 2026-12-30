@@ -3,10 +3,20 @@ import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { DropdownModule } from 'primeng/dropdown';
-import { TableModule } from 'primeng/table';
-import { Commission, PaymentMethod, WeeklySummaryEmployee } from '../../models/commission.model';
-import { CommissionProductsPipe } from '../commission-products.pipe';
+import { TagModule } from 'primeng/tag';
 
+import { paymentMethodLabel } from '../../../../shared/models/payment-method-labels';
+import {
+  AdminLiquidation,
+  Commission,
+  PaymentMethod,
+  liquidationStatusLabel,
+  liquidationStatusSeverity,
+} from '../../models/commission.model';
+import { CommissionChecklistComponent } from '../commission-checklist/commission-checklist.component';
+import { ConfirmRequest } from '../liquidation-actions.facade';
+
+/** Diálogos de confirmación (pago/cancelación), detalle y edición de liquidaciones. */
 @Component({
   selector: 'app-commissions-liquidation-dialogs',
   imports: [
@@ -14,74 +24,64 @@ import { CommissionProductsPipe } from '../commission-products.pipe';
     ButtonModule,
     DialogModule,
     DropdownModule,
-    TableModule,
-    CommissionProductsPipe,
+    TagModule,
+    CommissionChecklistComponent,
   ],
   templateUrl: './commissions-liquidation-dialogs.component.html',
 })
 export class CommissionsLiquidationDialogsComponent {
-  @Input() showLiquidateDialog = false;
-  @Input() showConfirmDialog = false;
-  @Input() selectedEmployee: WeeklySummaryEmployee | null = null;
-  @Input() liquidating = false;
-  @Input() liquidatePaymentMethod: PaymentMethod = 'CASH';
-  @Input() liquidateTransferReference = '';
-  @Input() paymentMethodOptions: Array<{
-    label: string;
-    value: PaymentMethod;
-  }> = [];
+  readonly paymentMethodOptions = (['CASH', 'TRANSFER'] as PaymentMethod[]).map((value) => ({
+    value,
+    label: paymentMethodLabel(value),
+  }));
+  readonly methodLabel = paymentMethodLabel;
+  readonly statusLabel = liquidationStatusLabel;
+  readonly statusSeverity = liquidationStatusSeverity;
+
   @Input() formatCurrency!: (value: number) => string;
-  @Input() employeeCommissions: Commission[] = [];
-  @Input() loadingCommissions = false;
+  @Input() formatDate!: (iso: string) => string;
 
-  @Output() showLiquidateDialogChange = new EventEmitter<boolean>();
-  @Output() showConfirmDialogChange = new EventEmitter<boolean>();
-  @Output() liquidatePaymentMethodChange = new EventEmitter<PaymentMethod>();
-  @Output() liquidateTransferReferenceChange = new EventEmitter<string>();
-  @Output() openConfirm = new EventEmitter<void>();
-  @Output() confirmLiquidate = new EventEmitter<void>();
+  @Input() request: ConfirmRequest | null = null;
+  @Input() salaryOffer = 0;
+  @Input() addSalary = false;
+  @Input() salaryAmount = 0;
+  @Input() total = 0;
+  @Input() paymentMethod: PaymentMethod = 'CASH';
+  @Input() transferReference = '';
+  @Input() reason = '';
+  @Input() busy = false;
+  @Input() canConfirm = false;
 
-  /**
-   * Cierra el diálogo de liquidación principal.
-   */
-  closeLiquidateDialog(): void {
-    this.showLiquidateDialogChange.emit(false);
-  }
+  @Input() detail: AdminLiquidation | null = null;
+  @Input() loadingDetail = false;
 
-  /**
-   * Cierra el diálogo de confirmación.
-   */
-  closeConfirmDialog(): void {
-    this.showConfirmDialogChange.emit(false);
-  }
+  @Input() editing: AdminLiquidation | null = null;
+  @Input() editCommissions: Commission[] = [];
+  @Input() editSelectedIds: ReadonlySet<string> = new Set();
+  @Input() editSalary = 0;
+  @Input() editIncludeSalary = false;
+  @Input() editTotal = 0;
+  @Input() loadingEdit = false;
+  @Input() savingEdit = false;
+  @Input() canSaveEdit = false;
 
-  /**
-   * Propaga el cambio de método de pago hacia el componente padre.
-   * @param value
-   */
-  onPaymentMethodChange(value: PaymentMethod): void {
-    this.liquidatePaymentMethodChange.emit(value);
-  }
+  @Output() confirmClosed = new EventEmitter<void>();
+  @Output() addSalaryChange = new EventEmitter<boolean>();
+  @Output() paymentMethodChange = new EventEmitter<PaymentMethod>();
+  @Output() transferReferenceChange = new EventEmitter<string>();
+  @Output() reasonChange = new EventEmitter<string>();
+  @Output() confirmed = new EventEmitter<void>();
 
-  /**
-   * Propaga la referencia de transferencia hacia el componente padre.
-   * @param value
-   */
-  onTransferReferenceChange(value: string): void {
-    this.liquidateTransferReferenceChange.emit(value);
-  }
+  @Output() detailClosed = new EventEmitter<void>();
 
-  /**
-   * Solicita abrir el diálogo de confirmación antes de liquidar.
-   */
-  requestOpenConfirm(): void {
-    this.openConfirm.emit();
-  }
+  @Output() editClosed = new EventEmitter<void>();
+  @Output() editToggled = new EventEmitter<string>();
+  @Output() editAllToggled = new EventEmitter<boolean>();
+  @Output() editIncludeSalaryChange = new EventEmitter<boolean>();
+  @Output() editSaved = new EventEmitter<void>();
 
-  /**
-   * Solicita la ejecución final de la liquidación.
-   */
-  requestConfirmLiquidate(): void {
-    this.confirmLiquidate.emit();
+  /** @param {Event} event - cambio de un checkbox */
+  checked(event: Event): boolean {
+    return (event.target as HTMLInputElement).checked;
   }
 }
