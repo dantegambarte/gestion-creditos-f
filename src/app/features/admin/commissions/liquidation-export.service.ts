@@ -8,6 +8,7 @@ import { formatIsoDate } from '../../../shared/utils/date-format.util';
 import { AdminLiquidation, Commission } from '../models/commission.model';
 import { argentinaDay, formatArgentinaDay } from './argentina-day';
 import { formatMoney, round2 } from './commission-money';
+import { pdfText } from './pdf-text';
 import { CommissionProductsPipe } from './commission-products.pipe';
 import { salaryWeekLabel } from './salary-week';
 
@@ -137,8 +138,8 @@ export class LiquidationExportService {
     });
     if (grandTotal) {
       this.font(doc, 11, 'bold');
-      doc.text(grandTotal, PAGE.margin, y);
-      doc.text(this.money(sum(items, (l) => l.totalPaid)), PAGE.width - PAGE.margin, y, {
+      this.write(doc, grandTotal, PAGE.margin, y);
+      this.write(doc, this.money(sum(items, (l) => l.totalPaid)), PAGE.width - PAGE.margin, y, {
         align: 'right',
       });
     }
@@ -146,7 +147,9 @@ export class LiquidationExportService {
     for (let page = 1; page <= pages; page++) {
       doc.setPage(page);
       this.font(doc, 7);
-      doc.text(`Página ${page} de ${pages}`, PAGE.width / 2, PAGE.footer, { align: 'center' });
+      this.write(doc, `Página ${page} de ${pages}`, PAGE.width / 2, PAGE.footer, {
+        align: 'center',
+      });
     }
     return doc.output('blob');
   }
@@ -156,8 +159,19 @@ export class LiquidationExportService {
     doc.setFontSize(size);
   }
 
+  /** Se mide sobre el texto ya limpio, que es el que se dibuja. */
   private wrap(doc: jsPDF, text: string, width: number): string[] {
-    return doc.splitTextToSize(text, width) as string[];
+    return doc.splitTextToSize(pdfText(text), width) as string[];
+  }
+
+  private write(
+    doc: jsPDF,
+    text: string,
+    x: number,
+    y: number,
+    options?: { align: 'center' | 'right' },
+  ): void {
+    doc.text(pdfText(text), x, y, options);
   }
 
   /**
@@ -173,7 +187,7 @@ export class LiquidationExportService {
     const nameLines = this.wrap(doc, liq.userName, CONTENT - 36);
     const payment =
       `Pagada el ${formatArgentinaDay(liq.paidAt)} · ${paymentMethodLabel(liq.paymentMethod)}` +
-      (liq.transferReference ? ` · Ref. ${liq.transferReference}` : '');
+      (liq.transferReference ? ` · Ref. ${pdfText(liq.transferReference)}` : '');
     this.font(doc, 9);
     const paymentLines = this.wrap(doc, payment, CONTENT);
     const headerHeight = nameLines.length * 5 + paymentLines.length * PAGE.line + 3;
@@ -195,12 +209,12 @@ export class LiquidationExportService {
 
     y += 4;
     this.font(doc, 9);
-    doc.text(`Folio ${folio(liq)}`, right, y, { align: 'right' });
+    this.write(doc, `Folio ${folio(liq)}`, right, y, { align: 'right' });
     this.font(doc, 12, 'bold');
-    nameLines.forEach((line, i) => doc.text(line, PAGE.margin, y + i * 5));
+    nameLines.forEach((line, i) => this.write(doc, line, PAGE.margin, y + i * 5));
     y += nameLines.length * 5;
     this.font(doc, 9);
-    paymentLines.forEach((line, i) => doc.text(line, PAGE.margin, y + i * PAGE.line));
+    paymentLines.forEach((line, i) => this.write(doc, line, PAGE.margin, y + i * PAGE.line));
     y += paymentLines.length * PAGE.line;
 
     const tableHead = (): void => {
@@ -223,7 +237,7 @@ export class LiquidationExportService {
         if (y + needed > PAGE.bottom) {
           newPage();
           this.font(doc, 8);
-          doc.text(`Folio ${folio(liq)} (continuación)`, PAGE.margin, y + 3);
+          this.write(doc, `Folio ${folio(liq)} (continuación)`, PAGE.margin, y + 3);
           y += 5;
           tableHead();
         }
@@ -232,14 +246,14 @@ export class LiquidationExportService {
       });
     } else if (isUnlinked(liq)) {
       this.font(doc, 9);
-      doc.text(UNLINKED_LEGEND, PAGE.margin, y + 5);
+      this.write(doc, UNLINKED_LEGEND, PAGE.margin, y + 5);
       y += 8;
     }
 
     const amount = (label: string, value: number, bold = false): void => {
       this.font(doc, bold ? 11 : 9, bold ? 'bold' : 'normal');
-      doc.text(label, PAGE.margin, y);
-      doc.text(this.money(value), right, y, { align: 'right' });
+      this.write(doc, label, PAGE.margin, y);
+      this.write(doc, this.money(value), right, y, { align: 'right' });
       y += 5;
     };
     doc.setDrawColor(150);
@@ -256,7 +270,7 @@ export class LiquidationExportService {
     doc.setDrawColor(60);
     doc.line(right - 70, y, right, y);
     this.font(doc, 9);
-    doc.text('Recibí conforme', right - 35, y + 4, { align: 'center' });
+    this.write(doc, 'Recibí conforme', right - 35, y + 4, { align: 'center' });
     return y + 12;
   }
 
@@ -281,8 +295,8 @@ export class LiquidationExportService {
     COLUMNS.forEach((column, i) => {
       cells[i].forEach((line, n) =>
         column.right
-          ? doc.text(line, x + column.width - 2, y + n * PAGE.line, { align: 'right' })
-          : doc.text(line, x, y + n * PAGE.line),
+          ? this.write(doc, line, x + column.width - 2, y + n * PAGE.line, { align: 'right' })
+          : this.write(doc, line, x, y + n * PAGE.line),
       );
       x += column.width;
     });

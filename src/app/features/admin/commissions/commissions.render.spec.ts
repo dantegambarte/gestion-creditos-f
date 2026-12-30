@@ -325,10 +325,18 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
     expect(listButtons().every((b) => b.disabled)).toBeTrue();
     expect(fixture.nativeElement.textContent).toContain(notice);
 
+    component.list.setStatus('PAID');
     component.list.setEmployee('u1');
     fixture.detectChanges();
     expect(listButtons().some((b) => b.disabled)).toBeFalse();
     expect(fixture.nativeElement.textContent).not.toContain(notice);
+
+    for (const status of ['PENDING', 'CANCELLED'] as const) {
+      component.list.setStatus(status);
+      fixture.detectChanges();
+      expect(listButtons().every((b) => b.disabled)).toBeTrue();
+      expect(fixture.nativeElement.textContent).toContain('Solo se exportan las liquidadas');
+    }
   });
 
   it('el filtro de fechas solo se usa en las liquidadas', async () => {

@@ -40,7 +40,7 @@ export class LiquidationExportFacade {
    */
   exportList(format: ExportFormat): Promise<void> {
     const userId = this.list.userId();
-    if (!userId) return Promise.resolve();
+    if (!userId || this.list.status() !== 'PAID') return Promise.resolve();
     const range = this.list.appliedRange();
     return this.run(async () => {
       const { items } = await firstValueFrom(
@@ -76,10 +76,13 @@ export class LiquidationExportFacade {
       const api = err as { status?: number; message?: string };
       if (!(typeof err === 'object' && err && 'status' in err)) {
         this.fail('No se pudo generar el archivo. Reintentá.');
-      } else if (api.status) {
-        this.fail(api.message ?? 'No se pudieron leer las liquidaciones.');
-      } else {
+      } else if (!api.status) {
         this.fail('No se pudo conectar con el servidor. Revisá tu conexión y reintentá.');
+      } else if (api.status >= 400 && api.message && !api.message.startsWith('Http failure')) {
+        this.fail(api.message);
+      } else {
+        // Respuesta cortada o ilegible: el mensaje es del navegador, en inglés.
+        this.fail('No se pudieron leer las liquidaciones. Reintentá.');
       }
     } finally {
       this.exporting.set(false);

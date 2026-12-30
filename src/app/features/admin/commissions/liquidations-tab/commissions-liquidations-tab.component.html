@@ -104,6 +104,9 @@
       @if (!userId) {
         <p data-cy="export-employee-notice">Elegí un empleado para exportar su listado</p>
       }
+      @if (status !== 'PAID') {
+        <p data-cy="export-status-notice">Solo se exportan las liquidadas</p>
+      }
       @if (status === 'PAID' && !loading && !error && items.length) {
         <p class="font-semibold text-[var(--ff-text-primary)]" data-cy="paid-total">
           Total liquidado: {{ formatCurrency(paidTotal()) }}
@@ -119,7 +122,7 @@
         [outlined]="true"
         styleClass="w-full justify-center whitespace-nowrap px-2 max-md:h-11 max-md:text-sm [&_.p-button-label]:flex-none"
         data-cy="export-list-pdf"
-        [disabled]="!userId || exporting"
+        [disabled]="!userId || status !== 'PAID' || exporting"
         (onClick)="exportList.emit('pdf')"
       />
       <p-button
@@ -130,7 +133,7 @@
         [outlined]="true"
         styleClass="w-full justify-center whitespace-nowrap px-2 max-md:h-11 max-md:text-sm [&_.p-button-label]:flex-none"
         data-cy="export-list-excel"
-        [disabled]="!userId || exporting"
+        [disabled]="!userId || status !== 'PAID' || exporting"
         (onClick)="exportList.emit('xlsx')"
       />
     </div>

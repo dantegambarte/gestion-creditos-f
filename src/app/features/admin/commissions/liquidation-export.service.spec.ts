@@ -195,6 +195,44 @@ describe('LiquidationExportService (#243)', () => {
     });
   });
 
+  describe('caracteres fuera de la fuente del PDF', () => {
+    // Acentos descompuestos (NFD), como llegan de algunos teclados.
+    const userName = 'José Núñez 😀'.normalize('NFD');
+    const liq = () =>
+      paid({
+        userName,
+        transferReference: 'TR\u20111 👍🏽 Ω',
+        commissions: [
+          commission({
+            customerName: 'Ana\u2010María\u202FO\u2032Neil 5\u2033 👨‍👩‍👧❤️',
+            products: [
+              { title: 'Тв LG', color: '€ – “x” •', size: null, capacity: null, quantity: 1 },
+            ],
+          }),
+          commission({ id: 'c2', customerName: '🎉🇦🇷' }),
+        ],
+      });
+
+    it('el PDF limpia cada texto y ninguna línea queda ilegible', async () => {
+      await service.exportList([liq()], { dateFrom: null, dateTo: null }, 'pdf');
+      const pages = await pdfPages(files[0].blob);
+      const lines = pages.join('\n').split('\n');
+      for (const expected of ['José Núñez', 'Ana-María O\'Neil 5"', '?? LG € – “x” •', '-']) {
+        expect(lines).toContain(expected);
+      }
+      expect(lines.join(' ')).toContain('Ref. TR-1 ?');
+      // Un solo carácter no soportado hace que jsPDF escriba la línea en UTF-16.
+      expect(lines.join('')).not.toContain('\u0000');
+    });
+
+    it('el Excel conserva el texto original', async () => {
+      await service.exportOne(liq(), 'xlsx');
+      const sheet = (await workbook(files[0].blob)).getWorksheet('Detalle')!;
+      expect(texts(sheet)).toContain(userName);
+      expect(texts(sheet)).toContain('🎉🇦🇷');
+    });
+  });
+
   describe('nombres de archivo', () => {
     it('sanea acentos, barras y caracteres reservados', async () => {
       await service.exportOne(paid({ userName: 'Ñandú / Pérez: "A*B?" <x>|\\' }), 'pdf');

@@ -116,6 +116,29 @@ describe('Filtro por fecha y exportación de liquidaciones (#243)', () => {
     );
   });
 
+  it('con pendientes o canceladas en pantalla no exporta el listado', async () => {
+    list.setEmployee('u1');
+    for (const status of ['PENDING', 'CANCELLED'] as const) {
+      list.status.set(status);
+      api.getAdminLiquidations.calls.reset();
+      await exporter.exportList('pdf');
+      expect(api.getAdminLiquidations).not.toHaveBeenCalled();
+    }
+    expect(files.exportList).not.toHaveBeenCalled();
+  });
+
+  it('un error inesperado se muestra en español y el mensaje del back se respeta', async () => {
+    const shown = async (status: number, message: string) => {
+      api.getLiquidation.and.returnValue(throwError(() => ({ status, message })));
+      await exporter.exportOne(paid(), 'pdf');
+      return msg.add.calls.mostRecent().args[0].detail;
+    };
+    const unreadable = 'No se pudieron leer las liquidaciones. Reintentá.';
+    expect(await shown(200, 'Unterminated string in JSON at position 10')).toBe(unreadable);
+    expect(await shown(502, 'Http failure response for http://x/api: 502')).toBe(unreadable);
+    expect(await shown(404, 'Liquidación no encontrada')).toBe('Liquidación no encontrada');
+  });
+
   it('sin empleado no pide ni genera nada', async () => {
     await exporter.exportList('xlsx');
     expect(api.getAdminLiquidations).not.toHaveBeenCalled();
