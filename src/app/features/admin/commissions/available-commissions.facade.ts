@@ -41,6 +41,8 @@ export class AvailableCommissionsFacade {
   readonly loadingSalary = signal(false);
   readonly saving = signal(false);
   readonly salaryWeek = signal(currentSalaryWeek());
+  /** El Admin eligió la semana: ya no se mueve sola. */
+  private weekPicked = false;
 
   private readonly selected = computed(() =>
     this.commissions().filter((c) => this.selectedIds().has(c.id)),
@@ -125,7 +127,7 @@ export class AvailableCommissionsFacade {
     this.selectedIds.set(new Set());
     this.salary.set(0);
     this.includeSalary.set(false);
-    this.salaryWeek.set(currentSalaryWeek());
+    this.resetSalaryWeek();
     this.load();
   }
 
@@ -145,18 +147,23 @@ export class AvailableCommissionsFacade {
 
   /** @param {boolean} value - incluir el sueldo semanal */
   setIncludeSalary(value: boolean): void {
+    if (value) this.refreshDefaultWeek();
     this.includeSalary.set(value);
   }
 
   /** @param {string} week - lunes de la semana del sueldo */
   setSalaryWeek(week: string): void {
-    if (!this.saving()) this.salaryWeek.set(week);
+    if (this.saving()) return;
+    this.weekPicked = true;
+    this.salaryWeek.set(week);
   }
 
   /** @returns {NewLiquidation | null} lo seleccionado, o null si no se puede liquidar */
   snapshot(): NewLiquidation | null {
     const userId = this.userId();
     if (!userId || !this.canSubmit()) return null;
+    // La pantalla pudo quedar abierta de una semana a la otra.
+    this.refreshDefaultWeek();
     return {
       userId,
       userName: this.employees.nameOf(userId),
@@ -166,6 +173,7 @@ export class AvailableCommissionsFacade {
       includeSalary: this.includeSalary(),
       salaryUnknown: this.salaryUnknown(),
       salaryWeek: this.salaryWeek(),
+      weekPicked: this.weekPicked,
     };
   }
 
@@ -210,7 +218,16 @@ export class AvailableCommissionsFacade {
     if (this.userId() !== draft.userId) return;
     this.selectedIds.set(new Set());
     this.includeSalary.set(false);
-    this.salaryWeek.set(currentSalaryWeek());
+    this.resetSalaryWeek();
+  }
+
+  private refreshDefaultWeek(): void {
+    if (!this.weekPicked) this.salaryWeek.set(currentSalaryWeek());
+  }
+
+  private resetSalaryWeek(): void {
+    this.weekPicked = false;
+    this.refreshDefaultWeek();
   }
 
   /** Abre la confirmación para pagar en el momento. */

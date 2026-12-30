@@ -47,6 +47,8 @@ export class LiquidationsFacade {
   readonly editSalaryUnknown = signal(false);
   readonly savingEdit = signal(false);
   readonly editSalaryWeek = signal(currentSalaryWeek());
+  /** Semana elegida o ya guardada: no se mueve sola. */
+  private keepEditWeek = false;
 
   readonly editTotal = computed(() =>
     round2(
@@ -130,8 +132,12 @@ export class LiquidationsFacade {
       )
       .subscribe((data) => {
         this.loadingEdit.set(false);
-        const liq = this.editing();
-        if (!data || !liq) return;
+        const row = this.editing();
+        if (!data || !row) return;
+        // La fila del listado pudo quedar vieja: manda el detalle recién leído.
+        const liq = { ...row, ...data.detail };
+        this.editing.set(liq);
+        this.seedEditWeek(liq.salaryWeekStart);
         const own = data.detail.commissions ?? [];
         const ownIds = new Set(own.map((c) => c.id));
         const extra = data.available.filter(
@@ -207,7 +213,7 @@ export class LiquidationsFacade {
     this.editIncludeSalary.set(false);
     this.editSalaryUnknown.set(false);
     // La guardada no se mueve sola a la semana actual.
-    this.editSalaryWeek.set(liq.salaryWeekStart ?? currentSalaryWeek());
+    this.seedEditWeek(liq.salaryWeekStart);
     this.loadingEdit.set(true);
     this.editSalary$.next(null);
     this.edit$.next(liq);
@@ -252,17 +258,21 @@ export class LiquidationsFacade {
   /** @param {boolean} value - incluir el sueldo */
   setEditIncludeSalary(value: boolean): void {
     if (this.savingEdit()) return;
+    if (value) this.refreshDefaultWeek();
     this.editIncludeSalary.set(value);
   }
 
   /** @param {string} week - lunes de la semana del sueldo */
   setEditSalaryWeek(week: string): void {
-    if (!this.savingEdit()) this.editSalaryWeek.set(week);
+    if (this.savingEdit()) return;
+    this.keepEditWeek = true;
+    this.editSalaryWeek.set(week);
   }
 
   saveEdit(): void {
     const liq = this.editing();
     if (!liq || !this.canSaveEdit()) return;
+    this.refreshDefaultWeek();
     this.savingEdit.set(true);
     this.api
       .updateLiquidation(liq.id, {
@@ -297,6 +307,15 @@ export class LiquidationsFacade {
   private applyEditSalary(liq: AdminLiquidation, salary: number | null): void {
     this.editSalaryUnknown.set(salary === null);
     this.editSalary.set(salary || liq.salaryAmount);
+  }
+
+  private seedEditWeek(saved: string | null | undefined): void {
+    this.keepEditWeek = !!saved;
+    this.editSalaryWeek.set(saved ?? currentSalaryWeek());
+  }
+
+  private refreshDefaultWeek(): void {
+    if (!this.keepEditWeek) this.editSalaryWeek.set(currentSalaryWeek());
   }
 
   private fail(err: AppError): void {

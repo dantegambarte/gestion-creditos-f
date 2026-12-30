@@ -56,6 +56,7 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
       ),
     );
     api.getSalary.and.callFake(salary);
+    api.getLiquidation.and.returnValue(of(pending));
     api.getAdminLiquidations.and.returnValue(of({ items: [pending], totalToPay: 300 }));
     msg = jasmine.createSpyObj<MessageService>('MessageService', ['add']);
     users = jasmine.createSpyObj<UsersService>('UsersService', ['list']);
@@ -670,5 +671,114 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
         );
       });
     }
+  });
+
+  describe('semana por defecto al pasar el lunes y datos frescos', () => {
+    const BEFORE = '2026-12-28';
+    const AFTER = '2027-01-04';
+    const PICKED = '2026-12-14';
+    const row = { ...pending, salaryAmount: 1000, totalPaid: 1300, salaryWeekStart: PICKED };
+    const fresh = { ...row, salaryWeekStart: '2026-12-07', commissions: [] };
+    const nextMonday = () => jasmine.clock().mockDate(new Date('2027-01-04T00:30:00-03:00'));
+
+    beforeEach(() => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(new Date('2027-01-03T23:30:00-03:00'));
+      api.createLiquidation.and.returnValue(of(pending));
+      api.updateLiquidation.and.returnValue(of(pending));
+      api.payLiquidation.and.returnValue(of(pending));
+    });
+    afterEach(() => jasmine.clock().uninstall());
+
+    const sent = () => api.createLiquidation.calls.mostRecent().args[0].salaryWeekStart;
+
+    it('al tildar el sueldo toma la semana vigente', () => {
+      selectAll();
+      nextMonday();
+      available.setIncludeSalary(true);
+      expect(available.salaryWeek()).toBe(AFTER);
+    });
+
+    for (const [name, run] of Object.entries({
+      guardar: () => available.save(),
+      'liquidar ahora': () => {
+        available.payNow();
+        expect(actions.salaryWeek()).toBe(AFTER);
+        actions.confirm();
+      },
+    })) {
+      it(`${name} recalcula la semana que no se eligió`, () => {
+        selectAll();
+        available.setIncludeSalary(true);
+        expect(available.salaryWeek()).toBe(BEFORE);
+        nextMonday();
+        run();
+        expect(sent()).toBe(AFTER);
+      });
+    }
+
+    it('la semana elegida a mano no se cambia', () => {
+      selectAll();
+      available.setSalaryWeek(BEFORE);
+      nextMonday();
+      available.setIncludeSalary(true);
+      available.payNow();
+      actions.confirm();
+      expect(sent()).toBe(BEFORE);
+    });
+
+    it('al agregar el sueldo en la confirmación toma la vigente y manda la mostrada', () => {
+      selectAll();
+      available.payNow();
+      nextMonday();
+      actions.setAddSalary(true);
+      expect(actions.salaryWeek()).toBe(AFTER);
+      jasmine.clock().mockDate(new Date('2027-01-11T00:30:00-03:00'));
+      actions.confirm();
+      expect(sent()).toBe(AFTER);
+    });
+
+    it('la edición toma semana y sueldo del detalle, no de la fila vieja', () => {
+      api.getLiquidation.and.returnValue(of(fresh));
+      list.openEdit({ ...row, salaryAmount: 0 });
+      expect(list.editIncludeSalary()).toBeTrue();
+      expect(list.editSalaryWeek()).toBe('2026-12-07');
+      expect(list.editing()?.salaryWeekStart).toBe('2026-12-07');
+    });
+
+    it('editar sin semana guardada recalcula al guardar', () => {
+      api.getLiquidation.and.returnValue(of({ ...pending, commissions: [] }));
+      list.openEdit(pending);
+      list.setEditIncludeSalary(true);
+      nextMonday();
+      list.saveEdit();
+      expect(api.updateLiquidation.calls.mostRecent().args[1].salaryWeekStart).toBe(AFTER);
+    });
+
+    it('pagar una guardada usa la semana fresca y no confirma hasta tenerla', () => {
+      const detail = new Subject<AdminLiquidation>();
+      const amount = new Subject<Salary>();
+      api.getLiquidation.and.returnValue(detail);
+      api.getSalary.and.returnValue(amount);
+      actions.openPay(row);
+      detail.next(fresh);
+      amount.next({ userId: 'u1', weeklyAmount: 1000, active: true });
+      expect(actions.salaryWeek()).toBe('2026-12-07');
+      expect(actions.request()?.savedSalaryWeek).toBe('2026-12-07');
+      actions.confirm();
+      expect(api.payLiquidation.calls.mostRecent().args[1].salaryWeekStart).toBe('2026-12-07');
+
+      api.getLiquidation.and.returnValue(new Subject<AdminLiquidation>());
+      api.getSalary.and.callFake(salary);
+      actions.openPay(row);
+      expect(actions.canConfirm()).toBeFalse();
+    });
+
+    it('si no puede leer la semana vigente cierra la confirmación y avisa', () => {
+      api.getLiquidation.and.returnValue(throwError(() => ({ status: 0 })));
+      actions.openPay(row);
+      expect(actions.request()).toBeNull();
+      expect(msg.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'error' }));
+    });
   });
 });

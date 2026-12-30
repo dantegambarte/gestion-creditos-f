@@ -20,6 +20,8 @@ export interface NewLiquidation {
   includeSalary: boolean;
   salaryUnknown: boolean;
   salaryWeek: string;
+  /** El Admin eligió la semana: no se recalcula. */
+  weekPicked: boolean;
 }
 
 /** Lo que se muestra en la confirmación de pago o cancelación. */
@@ -76,6 +78,11 @@ export class LiquidationActionsFacade {
   readonly salaryUnknown = signal(false);
   readonly busy = signal(false);
   readonly salaryWeek = signal(currentSalaryWeek());
+  readonly loadingWeek = signal(false);
+  /** Semana elegida o ya guardada: no se mueve sola. */
+  private keepWeek = false;
+  /** Cuenta las confirmaciones abiertas, para descartar respuestas atrasadas. */
+  private opened = 0;
 
   readonly salaryAmount = computed(() =>
     this.addSalary() ? this.salaryOffer() : (this.request()?.includedSalary ?? 0),
@@ -87,7 +94,7 @@ export class LiquidationActionsFacade {
     const request = this.request();
     if (!request || this.busy()) return false;
     if (request.kind === 'cancel') return !!this.reason().trim();
-    return !this.loadingSalary() && this.total() > 0;
+    return !this.loadingSalary() && !this.loadingWeek() && this.total() > 0;
   });
 
   /** @param {NewLiquidation} draft - selección a pagar en el momento */
@@ -107,14 +114,16 @@ export class LiquidationActionsFacade {
     if (!draft.includeSalary) this.salaryOffer.set(draft.salaryAmount);
     this.salaryUnknown.set(draft.salaryUnknown);
     this.salaryWeek.set(draft.salaryWeek);
+    this.keepWeek = draft.weekPicked;
   }
 
   /** @param {AdminLiquidation} liq - pendiente a pagar */
   openPay(liq: AdminLiquidation): void {
     this.open(this.fromSaved('pay', liq));
     // La guardada no se mueve sola a la semana actual.
-    if (liq.salaryWeekStart) this.salaryWeek.set(liq.salaryWeekStart);
+    if (liq.salaryWeekStart) this.setSavedWeek(liq.salaryWeekStart);
     this.readSalary();
+    if (liq.salaryAmount > 0) this.readSavedWeek(liq.id);
   }
 
   /** Vuelve a leer el sueldo desde la confirmación de pago. */
@@ -146,12 +155,15 @@ export class LiquidationActionsFacade {
 
   /** @param {boolean} value - agregar el sueldo al pago */
   setAddSalary(value: boolean): void {
+    if (value && !this.keepWeek) this.salaryWeek.set(currentSalaryWeek());
     this.addSalary.set(value);
   }
 
   /** @param {string} week - lunes de la semana del sueldo */
   setSalaryWeek(week: string): void {
-    if (!this.busy()) this.salaryWeek.set(week);
+    if (this.busy()) return;
+    this.keepWeek = true;
+    this.salaryWeek.set(week);
   }
 
   /** @param {PaymentMethod} value - medio de pago */
@@ -230,13 +242,15 @@ export class LiquidationActionsFacade {
   }
 
   private readSalary(): void {
-    const request = this.request();
-    if (!request) return;
+    const userId = this.request()?.userId;
+    if (!userId) return;
+    const opened = this.opened;
     this.salaryUnknown.set(false);
     this.loadingSalary.set(true);
-    this.salaryOf(request.userId).subscribe((amount) => {
+    this.salaryOf(userId).subscribe((amount) => {
       // Se pudo cerrar o abrir otra mientras llegaba el sueldo.
-      if (this.request() !== request) return;
+      const request = this.request();
+      if (opened !== this.opened || !request) return;
       this.loadingSalary.set(false);
       this.salaryUnknown.set(amount === null);
       // Una guardada con sueldo se actualiza; en el resto el sueldo se ofrece.
@@ -260,8 +274,49 @@ export class LiquidationActionsFacade {
     });
   }
 
+  private setSavedWeek(week: string): void {
+    this.salaryWeek.set(week);
+    this.keepWeek = true;
+  }
+
+  /**
+   * La fila del listado pudo quedar vieja: la semana guardada se toma del
+   * detalle, para no revertir la que cambió otro Admin.
+   */
+  private readSavedWeek(id: string): void {
+    const opened = this.opened;
+    const stillOpen = () => opened === this.opened && !!this.request();
+    this.loadingWeek.set(true);
+    this.api
+      .getLiquidation(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (detail) => {
+          if (!stillOpen()) return;
+          this.loadingWeek.set(false);
+          const week = detail.salaryWeekStart ?? null;
+          this.request.update((r) => ({ ...r!, savedSalaryWeek: week }));
+          if (week) this.setSavedWeek(week);
+        },
+        error: () => {
+          if (!stillOpen()) return;
+          // Sin la semana vigente no se puede mostrar lo que se va a pagar.
+          this.request.set(null);
+          this.msg.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'No pudimos cargar la liquidación. Reintentá.',
+            life: 6000,
+          });
+        },
+      });
+  }
+
   private open(request: ConfirmRequest): void {
     if (this.busy()) return;
+    this.opened++;
+    this.keepWeek = false;
+    this.loadingWeek.set(false);
     this.salaryOffer.set(0);
     this.loadingSalary.set(false);
     this.salaryUnknown.set(false);
