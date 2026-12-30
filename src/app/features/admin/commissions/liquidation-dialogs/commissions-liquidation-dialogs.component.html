@@ -95,7 +95,7 @@
             class="block"
             [value]="salaryWeek"
             [savedWeek]="request.savedSalaryWeek ?? null"
-            [disabled]="busy || loadingWeek"
+            [disabled]="busy || loadingSaved"
             (valueChange)="salaryWeekChange.emit($event)"
           />
         }

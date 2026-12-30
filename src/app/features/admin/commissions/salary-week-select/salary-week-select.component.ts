@@ -19,7 +19,7 @@ import { salaryWeekOptions } from '../salary-week';
         ariaLabel="Semana del sueldo"
         [options]="options"
         [ngModel]="value"
-        (ngModelChange)="valueChange.emit($event)"
+        (onChange)="valueChange.emit($event.value)"
         [disabled]="disabled"
         optionLabel="label"
         optionValue="value"
@@ -34,6 +34,7 @@ export class SalaryWeekSelectComponent implements OnChanges {
   /** Semana ya guardada: se ofrece aunque sea más vieja que las de la lista. */
   @Input() savedWeek: string | null = null;
   @Input() disabled = false;
+  /** Solo lo que elige el usuario: ngModelChange también emite al dibujarse. */
   @Output() valueChange = new EventEmitter<string>();
 
   options: { value: string; label: string }[] = [];

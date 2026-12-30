@@ -42,6 +42,8 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
       'getSalary',
       'getLiquidation',
       'payLiquidation',
+      'createLiquidation',
+      'updateLiquidation',
     ]);
     api.getCommissions.and.returnValue(
       of([{ id: 'c1', userId: 'u1', userName: 'Vera Quintana', amount: 300 } as Commission]),
@@ -153,6 +155,7 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
       salaryAmount: 1000,
       salaryWeekStart: '2026-12-14',
     };
+    api.getLiquidation.and.returnValue(of(saved));
     component.actions.openPay(saved);
     fixture.detectChanges();
     expect(selectors()).toBe(1);
@@ -194,7 +197,7 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
       await fixture.whenStable();
     };
     /** Abre la lista, y verifica que el primer Escape la cierra y el segundo el diálogo. */
-    const check = async (selector: string, open: () => unknown) => {
+    const check = async (selector: string, open: () => unknown, from?: Element) => {
       fixture.detectChanges();
       await fixture.whenStable();
       const dropdown = all(selector)[0];
@@ -203,7 +206,8 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
       const focus = dropdown.querySelector('[role="combobox"]')!;
       expect(focus.getAttribute('aria-expanded')).toBe('true');
 
-      await escape(focus);
+      // Al clickear el borde de la lista el foco queda en el body.
+      await escape(from ?? focus);
       expect(focus.getAttribute('aria-expanded')).toBe('false');
       expect(open()).not.toBeNull();
 
@@ -228,9 +232,66 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
       });
     }
 
+    it('con el foco fuera de la lista también cierra primero la lista', async () => {
+      component.list.openEdit(saved);
+      await check('[data-cy="salary-week"]', () => component.list.editing(), document.body);
+    });
+
     it('en la edición cierra primero la lista', async () => {
       component.list.openEdit(saved);
       await check('[data-cy="salary-week"]', () => component.list.editing());
+    });
+  });
+
+  describe('el lunes pasa con el selector ya dibujado', () => {
+    const AFTER = '2027-01-04';
+    const render = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    const nextMonday = () => jasmine.clock().mockDate(new Date('2027-01-04T00:30:00-03:00'));
+
+    beforeEach(() => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(new Date('2027-01-03T23:30:00-03:00'));
+      api.getSalary.and.returnValue(of({ userId: 'u1', weeklyAmount: 1000, active: true }));
+      api.createLiquidation.and.returnValue(of(liquidation('l1', 'PENDING')));
+      api.updateLiquidation.and.returnValue(of(liquidation('l1', 'PENDING')));
+      api.getLiquidation.and.returnValue(of({ ...liquidation('l1', 'PENDING'), commissions: [] }));
+    });
+    afterEach(() => jasmine.clock().uninstall());
+
+    const choose = async () => {
+      component.available.setEmployee('u1');
+      component.available.setIncludeSalary(true);
+      await render();
+      expect(all('[data-cy="salary-week"]').length).toBe(1);
+      nextMonday();
+    };
+
+    it('guardar usa la semana nueva', async () => {
+      await choose();
+      component.available.save();
+      expect(api.createLiquidation.calls.mostRecent().args[0].salaryWeekStart).toBe(AFTER);
+    });
+
+    it('liquidar ahora usa la semana nueva', async () => {
+      await choose();
+      component.available.payNow();
+      await render();
+      expect(component.actions.salaryWeek()).toBe(AFTER);
+    });
+
+    it('la edición que agrega el sueldo usa la semana nueva', async () => {
+      component.list.openEdit(liquidation('l1', 'PENDING'));
+      component.list.setEditIncludeSalary(true);
+      await render();
+      expect(all('[data-cy="salary-week"]').length).toBe(1);
+      nextMonday();
+      component.list.saveEdit();
+      expect(api.updateLiquidation.calls.mostRecent().args[1].salaryWeekStart).toBe(AFTER);
     });
   });
 

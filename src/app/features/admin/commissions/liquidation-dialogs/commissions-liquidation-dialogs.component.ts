@@ -52,7 +52,7 @@ export class CommissionsLiquidationDialogsComponent {
   @Input() request: ConfirmRequest | null = null;
   @Input() salaryOffer = 0;
   @Input() salaryWeek = '';
-  @Input() loadingWeek = false;
+  @Input() loadingSaved = false;
   @Input() editSalaryWeek = '';
   @Input() salaryUnknown = false;
   @Input() addSalary = false;

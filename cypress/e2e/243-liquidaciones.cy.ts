@@ -305,7 +305,9 @@ describe('Liquidaciones de comisiones (#243)', () => {
         cy.screenshot(`semana-sueldo-edicion-${width}`, { capture: 'viewport' });
         cy.get('[data-cy="salary-week"] .p-dropdown').click();
         cy.get('.p-dropdown-panel').should('be.visible');
-        cy.focused().type('{esc}');
+        // Clic en el borde de la lista: el foco queda en el body.
+        cy.get('.p-overlay-content').click(1, 1);
+        cy.get('body').type('{esc}');
         cy.get('.p-dropdown-panel').should('not.exist');
         cy.get('[data-cy="edit-include-salary"]').should('be.checked');
         cy.get('[data-cy="salary-week"] [role="combobox"]').focus().type('{esc}');
@@ -352,6 +354,9 @@ describe('Liquidaciones de comisiones (#243)', () => {
             data: [liquidation({ salary_amount: 15000, total_paid: 23000 })],
             summary: { total_to_pay: 23000 },
           },
+        });
+        cy.intercept('GET', '**/api/commissions/liquidations/liq-1', {
+          body: { ok: true, data: liquidation({ salary_amount: 15000, total_paid: 23000 }) },
         });
         openLiquidations();
         rowAction('pay').click();

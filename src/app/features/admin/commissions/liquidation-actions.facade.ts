@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, Subject, forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
 import { AppError } from '../../../core/models/app-error';
@@ -55,6 +55,18 @@ export function isUnknownResult(err: AppError): boolean {
   return !err.status || err.status >= 500;
 }
 
+const CHANGED_MESSAGE =
+  'La liquidación cambió desde que la abriste. Revisá los datos y confirmá de nuevo.';
+/** Lo que se compara para saber si otro Admin tocó la liquidación. */
+const WATCHED = [
+  'status',
+  'salaryAmount',
+  'salaryWeekStart',
+  'commissionsTotal',
+  'commissionsCount',
+  'totalPaid',
+] as const;
+
 /** Confirmación de pago y cancelación, y manejo común de errores (#243). */
 @Injectable()
 export class LiquidationActionsFacade {
@@ -78,7 +90,10 @@ export class LiquidationActionsFacade {
   readonly salaryUnknown = signal(false);
   readonly busy = signal(false);
   readonly salaryWeek = signal(currentSalaryWeek());
-  readonly loadingWeek = signal(false);
+  /** Leyendo el detalle vigente de una guardada: todavía no se puede confirmar. */
+  readonly loadingSaved = signal(false);
+  /** La guardada tal como se está mostrando. */
+  private shown: AdminLiquidation | null = null;
   /** Semana elegida o ya guardada: no se mueve sola. */
   private keepWeek = false;
   /** Cuenta las confirmaciones abiertas, para descartar respuestas atrasadas. */
@@ -94,7 +109,7 @@ export class LiquidationActionsFacade {
     const request = this.request();
     if (!request || this.busy()) return false;
     if (request.kind === 'cancel') return !!this.reason().trim();
-    return !this.loadingSalary() && !this.loadingWeek() && this.total() > 0;
+    return !this.loadingSalary() && !this.loadingSaved() && this.total() > 0;
   });
 
   /** @param {NewLiquidation} draft - selección a pagar en el momento */
@@ -119,11 +134,11 @@ export class LiquidationActionsFacade {
 
   /** @param {AdminLiquidation} liq - pendiente a pagar */
   openPay(liq: AdminLiquidation): void {
+    if (this.busy()) return;
     this.open(this.fromSaved('pay', liq));
     // La guardada no se mueve sola a la semana actual.
     if (liq.salaryWeekStart) this.setSavedWeek(liq.salaryWeekStart);
-    this.readSalary();
-    if (liq.salaryAmount > 0) this.readSavedWeek(liq.id);
+    this.loadSaved(liq);
   }
 
   /** Vuelve a leer el sueldo desde la confirmación de pago. */
@@ -190,6 +205,32 @@ export class LiquidationActionsFacade {
     const request = this.request();
     if (!request || !this.canConfirm()) return;
     this.busy.set(true);
+    if (request.kind === 'pay' && !request.draft) this.verifyAndPay(request);
+    else this.send(request);
+  }
+
+  /**
+   * Antes de pagar una guardada se vuelve a leer: un cambio con el mismo total
+   * (la semana, por ejemplo) pasaría el control de expected_total sin aviso.
+   */
+  private verifyAndPay(request: ConfirmRequest): void {
+    this.api
+      .getLiquidation(request.liquidationId!)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (detail) => {
+          const fresh = { ...this.shown!, ...detail };
+          if (WATCHED.every((key) => fresh[key] === this.shown![key])) this.send(request);
+          else this.showChanged(fresh);
+        },
+        error: () => {
+          this.busy.set(false);
+          this.toast('error', 'Error', 'No pudimos verificar la liquidación. Reintentá.');
+        },
+      });
+  }
+
+  private send(request: ConfirmRequest): void {
     const call = request.kind === 'cancel' ? this.cancelCall(request) : this.payCall(request);
     call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
@@ -207,7 +248,12 @@ export class LiquidationActionsFacade {
       error: (err: AppError) => {
         this.busy.set(false);
         if (request.draft && isUnknownResult(err)) this.draftSent$.next(request.draft);
-        this.handleError(err, request.kind);
+        // El sueldo se quitó entre la verificación y el pago.
+        if (err.status === 400 && err.message?.includes('salary_week_start') && !request.draft) {
+          this.showChanged(this.shown!);
+        } else {
+          this.handleError(err, request.kind);
+        }
       },
     });
   }
@@ -249,14 +295,77 @@ export class LiquidationActionsFacade {
     this.loadingSalary.set(true);
     this.salaryOf(userId).subscribe((amount) => {
       // Se pudo cerrar o abrir otra mientras llegaba el sueldo.
-      const request = this.request();
-      if (opened !== this.opened || !request) return;
-      this.loadingSalary.set(false);
-      this.salaryUnknown.set(amount === null);
-      // Una guardada con sueldo se actualiza; en el resto el sueldo se ofrece.
-      if (!request.draft && request.includedSalary > 0) this.applyCurrentSalary(request, amount);
-      else this.salaryOffer.set(amount ?? 0);
+      if (opened === this.opened) this.applySalary(amount);
     });
+  }
+
+  private applySalary(amount: number | null): void {
+    const request = this.request();
+    if (!request) return;
+    this.loadingSalary.set(false);
+    this.salaryUnknown.set(amount === null);
+    // Una guardada con sueldo se actualiza; en el resto el sueldo se ofrece.
+    if (!request.draft && request.includedSalary > 0) this.applyCurrentSalary(request, amount);
+    else this.salaryOffer.set(amount ?? 0);
+  }
+
+  /**
+   * La fila del listado pudo quedar vieja: antes de habilitar el pago se lee la
+   * liquidación y se muestra lo que dice ahora.
+   */
+  private loadSaved(row: AdminLiquidation): void {
+    const opened = this.opened;
+    const stillOpen = () => opened === this.opened && !!this.request();
+    this.shown = row;
+    this.salaryUnknown.set(false);
+    this.loadingSalary.set(true);
+    this.loadingSaved.set(true);
+    forkJoin({
+      detail: this.api.getLiquidation(row.id),
+      amount: this.salaryOf(row.userId),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ detail, amount }) => {
+          if (!stillOpen()) return;
+          const fresh = { ...row, ...detail };
+          if (fresh.status !== 'PENDING') {
+            this.request.set(null);
+            this.toast('warn', 'No se pudo completar', 'La liquidación ya no está pendiente.');
+            this.notifyChanged();
+            return;
+          }
+          this.shown = fresh;
+          this.loadingSaved.set(false);
+          this.request.set({
+            ...this.fromSaved('pay', fresh),
+            savedSalaryWeek: fresh.salaryWeekStart ?? null,
+          });
+          this.addSalary.set(false);
+          this.keepWeek = false;
+          if (fresh.salaryWeekStart) this.setSavedWeek(fresh.salaryWeekStart);
+          else this.salaryWeek.set(currentSalaryWeek());
+          this.applySalary(amount);
+        },
+        error: () => {
+          if (!stillOpen()) return;
+          // Sin los datos vigentes no se puede mostrar lo que se va a pagar.
+          this.request.set(null);
+          this.toast('error', 'Error', 'No pudimos cargar la liquidación. Reintentá.');
+        },
+      });
+  }
+
+  /** Avisa que cambió, muestra lo vigente y recarga el listado sin cerrar. */
+  private showChanged(row: AdminLiquidation): void {
+    this.busy.set(false);
+    this.toast('warn', 'Cambió la liquidación', CHANGED_MESSAGE);
+    this.opened++;
+    this.loadSaved(row);
+  }
+
+  private toast(severity: 'warn' | 'error', summary: string, detail: string): void {
+    this.msg.add({ severity, summary, detail, life: 6000 });
   }
 
   /**
@@ -279,44 +388,11 @@ export class LiquidationActionsFacade {
     this.keepWeek = true;
   }
 
-  /**
-   * La fila del listado pudo quedar vieja: la semana guardada se toma del
-   * detalle, para no revertir la que cambió otro Admin.
-   */
-  private readSavedWeek(id: string): void {
-    const opened = this.opened;
-    const stillOpen = () => opened === this.opened && !!this.request();
-    this.loadingWeek.set(true);
-    this.api
-      .getLiquidation(id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (detail) => {
-          if (!stillOpen()) return;
-          this.loadingWeek.set(false);
-          const week = detail.salaryWeekStart ?? null;
-          this.request.update((r) => ({ ...r!, savedSalaryWeek: week }));
-          if (week) this.setSavedWeek(week);
-        },
-        error: () => {
-          if (!stillOpen()) return;
-          // Sin la semana vigente no se puede mostrar lo que se va a pagar.
-          this.request.set(null);
-          this.msg.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: 'No pudimos cargar la liquidación. Reintentá.',
-            life: 6000,
-          });
-        },
-      });
-  }
-
   private open(request: ConfirmRequest): void {
     if (this.busy()) return;
     this.opened++;
     this.keepWeek = false;
-    this.loadingWeek.set(false);
+    this.loadingSaved.set(false);
     this.salaryOffer.set(0);
     this.loadingSalary.set(false);
     this.salaryUnknown.set(false);
