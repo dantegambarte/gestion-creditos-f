@@ -8,7 +8,7 @@ import { CommissionEmployeesStore } from './commission-employees.store';
 import { CommissionsService } from './commissions.service';
 import { LiquidationActionsFacade } from './liquidation-actions.facade';
 import { LiquidationExportFacade } from './liquidation-export.facade';
-import { LiquidationExportService } from './liquidation-export.service';
+import { ExporterLoadError, LiquidationExportService } from './liquidation-export.service';
 import { LiquidationsFacade } from './liquidations.facade';
 
 const paid = (over: Partial<AdminLiquidation> = {}) =>
@@ -218,10 +218,25 @@ describe('Filtro por fecha y exportación de liquidaciones (#243)', () => {
     expect(exporter.exporting()).toBeFalse();
 
     api.getLiquidation.and.returnValue(of(paid()));
+    spyOn(console, 'error');
     files.exportOne.and.rejectWith(new TypeError('chunk'));
     await exporter.exportOne(paid(), 'pdf');
     expect(msg.add).toHaveBeenCalledWith(
       jasmine.objectContaining({ detail: 'No se pudo generar el archivo. Reintentá.' }),
     );
+  });
+
+  it('si no carga el exportador pide recargar y registra el error original', async () => {
+    const log = spyOn(console, 'error');
+    const original = new TypeError('Failed to fetch dynamically imported module');
+    api.getLiquidation.and.returnValue(of(paid()));
+    files.exportOne.and.rejectWith(new ExporterLoadError(original));
+    await exporter.exportOne(paid(), 'pdf');
+    expect(msg.add).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        detail: 'No se pudo cargar el exportador. Recargá la página y probá de nuevo.',
+      }),
+    );
+    expect(log).toHaveBeenCalledOnceWith('Falló la exportación de liquidaciones', original);
   });
 });

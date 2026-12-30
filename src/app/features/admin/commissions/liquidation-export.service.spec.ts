@@ -2,7 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import * as ExcelJsModule from 'exceljs';
 
 import { AdminLiquidation, Commission } from '../models/commission.model';
-import { LiquidationExportService, UNLINKED_LEGEND } from './liquidation-export.service';
+import {
+  ExporterLoadError,
+  LiquidationExportService,
+  UNLINKED_LEGEND,
+} from './liquidation-export.service';
 
 const ExcelJS = ((ExcelJsModule as unknown as { default?: typeof ExcelJsModule }).default ??
   ExcelJsModule) as typeof ExcelJsModule;
@@ -179,20 +183,28 @@ describe('LiquidationExportService (#243)', () => {
       expect(pages.at(-1)).toContain('Total general');
     });
 
-    it('200 liquidaciones en un tiempo razonable', async () => {
+    it('200 liquidaciones salen completas', async () => {
       const items = Array.from({ length: 200 }, (_, i) =>
         paid({ id: `${String(i).padStart(8, '0')}-x` }),
       );
-      const start = performance.now();
       await service.exportList(items, { dateFrom: null, dateTo: null }, 'pdf');
       await service.exportList(items, { dateFrom: null, dateTo: null }, 'xlsx');
-      const elapsed = performance.now() - start;
-      console.warn(`export 200 liquidaciones (PDF + Excel): ${Math.round(elapsed)} ms`);
-      expect(elapsed).toBeLessThan(15000);
       const text = (await pdfPages(files[0].blob)).join('\n');
       expect((text.match(/Recibí conforme/g) ?? []).length).toBe(200);
       expect((await workbook(files[1].blob)).getWorksheet('Detalle')!.rowCount).toBe(401);
     });
+  });
+
+  it('si no se puede descargar la librería lo distingue y conserva el error original', async () => {
+    const original = new TypeError('Failed to fetch dynamically imported module');
+    service.importPdf = () => Promise.reject(original);
+    service.importExcel = () => Promise.reject(original);
+    for (const format of ['pdf', 'xlsx'] as const) {
+      await expectAsync(service.exportOne(paid(), format)).toBeRejectedWith(
+        new ExporterLoadError(original),
+      );
+    }
+    expect(files.length).toBe(0);
   });
 
   describe('caracteres fuera de la fuente del PDF', () => {

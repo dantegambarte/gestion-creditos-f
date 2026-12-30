@@ -14,6 +14,12 @@ import { salaryWeekLabel } from './salary-week';
 
 export const UNLINKED_LEGEND = 'Liquidación anterior al nuevo sistema: sin detalle de comisiones';
 
+export class ExporterLoadError extends Error {
+  constructor(readonly original: unknown) {
+    super('exporter load failed');
+  }
+}
+
 export type ExportFormat = 'pdf' | 'xlsx';
 /** Fechas de pago aplicadas al listado, YYYY-MM-DD. */
 export interface PaidRange {
@@ -81,6 +87,9 @@ const sum = (items: AdminLiquidation[], pick: (l: AdminLiquidation) => number): 
 export class LiquidationExportService {
   private readonly format = inject(FormatService);
   private readonly products = new CommissionProductsPipe();
+  /** Las librerías se descargan al exportar; reemplazables en las pruebas. */
+  importPdf = () => import('jspdf');
+  importExcel = () => import('exceljs');
 
   /**
    * @param {AdminLiquidation} liq - pagada, con sus comisiones
@@ -111,6 +120,15 @@ export class LiquidationExportService {
     this.download(blob, `${name}.${format}`);
   }
 
+  /** Separa el fallo de descarga (pestaña abierta durante un deploy) del de generación. */
+  private async load<T>(importer: () => Promise<T>): Promise<T> {
+    try {
+      return await importer();
+    } catch (err) {
+      throw new ExporterLoadError(err);
+    }
+  }
+
   private download(blob: Blob, name: string): void {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -126,7 +144,7 @@ export class LiquidationExportService {
   }
 
   private async pdf(items: AdminLiquidation[], withGrandTotal: boolean): Promise<Blob> {
-    const { jsPDF } = await import('jspdf');
+    const { jsPDF } = await this.load(this.importPdf);
     const doc = new jsPDF('p', 'mm', 'a4');
     const grandTotal = withGrandTotal
       ? `Total general (${items.length} ${items.length === 1 ? 'liquidación' : 'liquidaciones'})`
@@ -303,7 +321,7 @@ export class LiquidationExportService {
   }
 
   private async excel(items: AdminLiquidation[]): Promise<Blob> {
-    const module = await import('exceljs');
+    const module = await this.load(this.importExcel);
     const ExcelJS = (module as unknown as { default?: typeof module }).default ?? module;
     const book: Workbook = new ExcelJS.Workbook();
 

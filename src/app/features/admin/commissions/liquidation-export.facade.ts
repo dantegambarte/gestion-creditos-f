@@ -4,7 +4,11 @@ import { firstValueFrom } from 'rxjs';
 
 import { AdminLiquidation } from '../models/commission.model';
 import { CommissionsService } from './commissions.service';
-import { ExportFormat, LiquidationExportService } from './liquidation-export.service';
+import {
+  ExporterLoadError,
+  ExportFormat,
+  LiquidationExportService,
+} from './liquidation-export.service';
 import { LiquidationsFacade } from './liquidations.facade';
 
 const MISSING_DETAIL = 'El servidor no envió el detalle de comisiones. No se generó el archivo.';
@@ -75,7 +79,14 @@ export class LiquidationExportFacade {
       // Los errores del API traen `status`; sin él falló la generación del archivo.
       const api = err as { status?: number; message?: string };
       if (!(typeof err === 'object' && err && 'status' in err)) {
-        this.fail('No se pudo generar el archivo. Reintentá.');
+        // Sin nombres ni montos: solo el error original.
+        const load = err instanceof ExporterLoadError;
+        console.error('Falló la exportación de liquidaciones', load ? err.original : err);
+        this.fail(
+          load
+            ? 'No se pudo cargar el exportador. Recargá la página y probá de nuevo.'
+            : 'No se pudo generar el archivo. Reintentá.',
+        );
       } else if (!api.status) {
         this.fail('No se pudo conectar con el servidor. Revisá tu conexión y reintentá.');
       } else if (api.status >= 400 && api.message && !api.message.startsWith('Http failure')) {
