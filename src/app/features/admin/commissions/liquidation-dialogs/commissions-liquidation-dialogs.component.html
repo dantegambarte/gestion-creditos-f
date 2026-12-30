@@ -238,10 +238,35 @@
         />
       } @else if (detail.commissionsTotal > 0) {
         <p class="py-3 text-center text-sm text-[var(--ff-text-muted)]">
-          Detalle de comisiones no disponible
+          {{ unlinkedLegend }}
         </p>
       } @else {
         <p class="py-3 text-center text-sm text-[var(--ff-text-muted)]">Solo sueldo</p>
+      }
+
+      @if (detail.status === 'PAID') {
+        <div class="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+          <p-button
+            label="Exportar PDF"
+            icon="pi pi-file-pdf"
+            severity="secondary"
+            [outlined]="true"
+            styleClass="w-full justify-center px-3 min-h-11"
+            data-cy="detail-export-pdf"
+            [disabled]="exporting"
+            (onClick)="exportRequested.emit({ liquidation: detail, format: 'pdf' })"
+          />
+          <p-button
+            label="Exportar Excel"
+            icon="pi pi-file-excel"
+            severity="secondary"
+            [outlined]="true"
+            styleClass="w-full justify-center px-3 min-h-11"
+            data-cy="detail-export-excel"
+            [disabled]="exporting"
+            (onClick)="exportRequested.emit({ liquidation: detail, format: 'xlsx' })"
+          />
+        </div>
       }
     </div>
   }

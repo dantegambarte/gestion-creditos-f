@@ -17,6 +17,7 @@ import {
 import { EscapeClosesListDirective } from '../escape-closes-list.directive';
 import { CommissionChecklistComponent } from '../commission-checklist/commission-checklist.component';
 import { ConfirmRequest } from '../liquidation-actions.facade';
+import { ExportFormat, UNLINKED_LEGEND } from '../liquidation-export.service';
 import { salaryWeekLabel } from '../salary-week';
 import { SalaryWeekSelectComponent } from '../salary-week-select/salary-week-select.component';
 
@@ -42,6 +43,7 @@ export class CommissionsLiquidationDialogsComponent {
     label: paymentMethodLabel(value),
   }));
   readonly methodLabel = paymentMethodLabel;
+  readonly unlinkedLegend = UNLINKED_LEGEND;
   readonly weekLabel = salaryWeekLabel;
   readonly statusLabel = liquidationStatusLabel;
   readonly statusSeverity = liquidationStatusSeverity;
@@ -66,6 +68,7 @@ export class CommissionsLiquidationDialogsComponent {
 
   @Input() detail: AdminLiquidation | null = null;
   @Input() loadingDetail = false;
+  @Input() exporting = false;
 
   @Input() editing: AdminLiquidation | null = null;
   @Input() editCommissions: Commission[] = [];
@@ -90,6 +93,10 @@ export class CommissionsLiquidationDialogsComponent {
   @Output() editSalaryRetried = new EventEmitter<void>();
 
   @Output() detailClosed = new EventEmitter<void>();
+  @Output() exportRequested = new EventEmitter<{
+    liquidation: AdminLiquidation;
+    format: ExportFormat;
+  }>();
 
   @Output() editClosed = new EventEmitter<void>();
   @Output() editToggled = new EventEmitter<string>();
