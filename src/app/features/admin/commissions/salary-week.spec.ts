@@ -26,7 +26,7 @@ describe('semana del sueldo (hora de Argentina, #243)', () => {
     expect(options.length).toBe(12);
     expect(options[0]).toEqual({
       value: '2027-01-04',
-      label: '04/01/2027 al 10/01/2027 (actual)',
+      label: 'Actual: 04/01/2027 al 10/01/2027',
     });
     expect(options[1].label).toBe('28/12/2026 al 03/01/2027');
     expect(options[11].value).toBe('2026-10-19');

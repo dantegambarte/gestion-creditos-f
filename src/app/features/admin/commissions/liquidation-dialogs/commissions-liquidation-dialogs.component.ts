@@ -14,6 +14,7 @@ import {
   liquidationStatusLabel,
   liquidationStatusSeverity,
 } from '../../models/commission.model';
+import { EscapeClosesListDirective } from '../escape-closes-list.directive';
 import { CommissionChecklistComponent } from '../commission-checklist/commission-checklist.component';
 import { ConfirmRequest } from '../liquidation-actions.facade';
 import { salaryWeekLabel } from '../salary-week';
@@ -31,6 +32,7 @@ import { SalaryWeekSelectComponent } from '../salary-week-select/salary-week-sel
     CommissionChecklistComponent,
     ErrorStateComponent,
     SalaryWeekSelectComponent,
+    EscapeClosesListDirective,
   ],
   templateUrl: './commissions-liquidation-dialogs.component.html',
 })

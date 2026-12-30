@@ -2,18 +2,20 @@ import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core
 import { FormsModule } from '@angular/forms';
 import { DropdownModule } from 'primeng/dropdown';
 
+import { EscapeClosesListDirective } from '../escape-closes-list.directive';
 import { salaryWeekOptions } from '../salary-week';
 
 /** Selector de la semana a la que corresponde el sueldo (#243). */
 @Component({
   selector: 'app-salary-week-select',
-  imports: [FormsModule, DropdownModule],
+  imports: [FormsModule, DropdownModule, EscapeClosesListDirective],
   template: `
     <div class="flex w-full min-w-0 flex-col gap-1.5" data-cy="salary-week">
       <span class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
         >Semana del sueldo</span
       >
       <p-dropdown
+        appEscapeClosesList
         ariaLabel="Semana del sueldo"
         [options]="options"
         [ngModel]="value"
@@ -21,7 +23,7 @@ import { salaryWeekOptions } from '../salary-week';
         [disabled]="disabled"
         optionLabel="label"
         optionValue="value"
-        styleClass="w-full max-md:min-h-11 max-md:items-center"
+        styleClass="w-full max-md:min-h-11 max-md:items-center max-md:[&_.p-dropdown-label]:!px-1 max-md:[&_.p-dropdown-label]:!text-sm max-md:[&_.p-dropdown-trigger]:!w-8"
         appendTo="body"
       />
     </div>

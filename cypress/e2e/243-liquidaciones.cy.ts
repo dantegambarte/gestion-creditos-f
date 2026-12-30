@@ -135,6 +135,13 @@ function openLiquidations(): void {
   cy.contains('.ff-tab', 'Liquidaciones').click();
 }
 
+/** El texto del selector cerrado se ve completo, sin puntos suspensivos. */
+function labelFits(): void {
+  cy.get('[data-cy="salary-week"] .p-dropdown-label').should(([label]) => {
+    expect(label.scrollWidth).to.be.lte(label.clientWidth);
+  });
+}
+
 function chooseWeek(label: string): void {
   cy.get('[data-cy="salary-week"] .p-dropdown').click();
   cy.contains('.p-dropdown-item', label).click();
@@ -226,7 +233,11 @@ describe('Liquidaciones de comisiones (#243)', () => {
         selectAll();
         cy.get('[data-cy="salary-week"]').should('not.exist');
         cy.get('[data-cy="include-salary"]').check();
-        cy.get('[data-cy="salary-week"]').should('contain.text', '03/01/2027 (actual)');
+        cy.get('[data-cy="salary-week"]').should(
+          'contain.text',
+          'Actual: 28/12/2026 al 03/01/2027',
+        );
+        labelFits();
         cy.get('[data-cy="salary-week"] .p-dropdown').invoke('outerHeight').should('be.gte', 40);
         if (width < 768) {
           cy.get('[data-cy="salary-week"] .p-dropdown').invoke('outerHeight').should('be.gte', 44);
@@ -246,11 +257,12 @@ describe('Liquidaciones de comisiones (#243)', () => {
           });
         // La segunda es solo sueldo y vuelve a la semana en curso.
         cy.get('[data-cy="include-salary"]').should('not.be.checked').check();
-        cy.get('[data-cy="salary-week"]').should('contain.text', '(actual)');
+        cy.get('[data-cy="salary-week"]').should('contain.text', 'Actual:');
         cy.get('[data-cy="pay-now"] button').click();
         cy.get('[data-cy="confirm-dialog"] [data-cy="salary-week"]')
-          .should('contain.text', '28/12/2026 al 03/01/2027')
+          .should('contain.text', 'Actual: 28/12/2026 al 03/01/2027')
           .scrollIntoView();
+        labelFits();
         noHorizontalScroll();
         cy.screenshot(`semana-sueldo-confirmacion-${width}`, { capture: 'viewport' });
         cy.get('[data-cy="confirm-submit"] button').click();
@@ -282,6 +294,22 @@ describe('Liquidaciones de comisiones (#243)', () => {
         cy.contains('Otra liquidación pendiente ya tiene esa semana').should('be.visible');
         cy.get('[data-cy="confirm-add-salary"]').should('be.checked');
         cy.get('[data-cy="salary-week"] .p-dropdown').should('not.have.class', 'p-disabled');
+      });
+
+      it('en la edición entra la semana y el primer Escape cierra solo la lista', () => {
+        openLiquidations();
+        rowAction('edit').click();
+        cy.get('[data-cy="edit-include-salary"]').check();
+        cy.get('[data-cy="salary-week"]').should('contain.text', 'Actual:').scrollIntoView();
+        labelFits();
+        cy.screenshot(`semana-sueldo-edicion-${width}`, { capture: 'viewport' });
+        cy.get('[data-cy="salary-week"] .p-dropdown').click();
+        cy.get('.p-dropdown-panel').should('be.visible');
+        cy.focused().type('{esc}');
+        cy.get('.p-dropdown-panel').should('not.exist');
+        cy.get('[data-cy="edit-include-salary"]').should('be.checked');
+        cy.get('[data-cy="salary-week"] [role="combobox"]').focus().type('{esc}');
+        cy.get('[data-cy="edit-dialog"]').should('not.exist');
       });
 
       it('edita una pendiente', () => {

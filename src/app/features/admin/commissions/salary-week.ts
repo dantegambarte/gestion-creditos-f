@@ -53,6 +53,6 @@ export function salaryWeekOptions(
   }
   return weeks.map((value) => ({
     value,
-    label: salaryWeekLabel(value) + (value === current ? ' (actual)' : ''),
+    label: (value === current ? 'Actual: ' : '') + salaryWeekLabel(value),
   }));
 }

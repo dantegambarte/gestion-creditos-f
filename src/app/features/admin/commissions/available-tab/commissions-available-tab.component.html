@@ -98,7 +98,7 @@
       }
       @if (includeSalary) {
         <app-salary-week-select
-          class="mt-3 block sm:max-w-xs"
+          class="mt-3 block sm:max-w-sm"
           [value]="salaryWeek"
           [disabled]="saving"
           (valueChange)="salaryWeekChange.emit($event)"

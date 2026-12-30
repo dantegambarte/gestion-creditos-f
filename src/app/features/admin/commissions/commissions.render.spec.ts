@@ -185,6 +185,55 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
     expect(all('[data-cy="detail-dialog"]')[0].textContent).toContain(week);
   });
 
+  describe('Escape con una lista abierta', () => {
+    const escape = async (target: Element) => {
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    /** Abre la lista, y verifica que el primer Escape la cierra y el segundo el diálogo. */
+    const check = async (selector: string, open: () => unknown) => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const dropdown = all(selector)[0];
+      click(dropdown.querySelector('.p-dropdown'));
+      await fixture.whenStable();
+      const focus = dropdown.querySelector('[role="combobox"]')!;
+      expect(focus.getAttribute('aria-expanded')).toBe('true');
+
+      await escape(focus);
+      expect(focus.getAttribute('aria-expanded')).toBe('false');
+      expect(open()).not.toBeNull();
+
+      await escape(focus);
+      expect(open()).toBeNull();
+    };
+    const saved = {
+      ...liquidation('l1', 'PENDING'),
+      salaryAmount: 1000,
+      salaryWeekStart: '2026-12-14',
+    };
+
+    beforeEach(() => {
+      api.getSalary.and.returnValue(of({ userId: 'u1', weeklyAmount: 1000, active: true }));
+      api.getLiquidation.and.returnValue(of({ ...saved, commissions: [] }));
+    });
+
+    for (const selector of ['[data-cy="salary-week"]', '[data-cy="confirm-method-select"]']) {
+      it(`en la confirmación (${selector}) cierra primero la lista`, async () => {
+        component.actions.openPay(saved);
+        await check(selector, () => component.actions.request());
+      });
+    }
+
+    it('en la edición cierra primero la lista', async () => {
+      component.list.openEdit(saved);
+      await check('[data-cy="salary-week"]', () => component.list.editing());
+    });
+  });
+
   it('en la edición muestra el aviso de sueldo y deshabilita los checks al guardar', () => {
     api.getSalary.and.returnValue(throwError(() => ({ status: 500 })));
     api.getLiquidation.and.returnValue(
