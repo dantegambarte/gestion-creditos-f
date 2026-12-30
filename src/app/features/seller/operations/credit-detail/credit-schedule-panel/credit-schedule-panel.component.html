@@ -26,20 +26,24 @@
       </button>
     </div>
 
-    <!-- Contexto del crédito (el cliente pidió cliente + saldo acá). Tira única
-         responsive: fluye junto a las tabs y envuelve en mobile, sin posición
-         absoluta ni "Adeuda" pegado al borde derecho. -->
+    <!-- Contexto del crédito: vendedor y montos. Desde lg el nombre del cliente vive
+         solo en el encabezado; debajo de lg las columnas se apilan y el encabezado
+         queda fuera de vista, así que la tira lo repite. Tira única responsive: fluye
+         junto a las tabs y envuelve en mobile, sin posición absoluta ni "Adeuda"
+         pegado al borde derecho. -->
     @if (credit) {
       <div
-        class="flex flex-wrap lg:flex-nowrap items-center gap-x-3 gap-y-1 py-2 text-sm lg:absolute lg:bottom-0 lg:left-1/2 lg:-translate-x-1/2"
+        class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm"
         data-cy="credit-schedule-context"
       >
-        <span class="whitespace-nowrap">
-          <span style="color: var(--ff-text-muted)">Cliente: </span>
-          <span class="font-semibold" style="color: var(--ff-accent)">{{
-            credit.customerName
-          }}</span>
-        </span>
+        @if (credit.customerName) {
+          <span
+            class="lg:hidden w-full min-w-0 break-words text-lg font-semibold"
+            style="color: var(--ff-accent)"
+            data-cy="credit-schedule-customer"
+            >{{ credit.customerName }}</span
+          >
+        }
         @if (credit.createdByName) {
           <span class="whitespace-nowrap">
             <span style="color: var(--ff-text-muted)">Vendedor: </span>
@@ -55,6 +59,14 @@
         >
           <i class="pi pi-wallet" style="font-size: 10px"></i>
           Falta pagar {{ owedAmount | currencyArs: 0 }}
+        </span>
+        <span
+          class="inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-bold"
+          style="border-color: var(--ff-success); color: var(--ff-success)"
+          data-cy="credit-schedule-paid"
+        >
+          <i class="pi pi-check-circle" style="font-size: 10px"></i>
+          Pagado {{ paidAmount | currencyArs: 0 }}
         </span>
       </div>
     }
@@ -201,7 +213,7 @@
 
   <!-- Table + side panel row -->
   @if (mainTab === 'installments' && credit) {
-    <div class="flex flex-col lg:flex-row flex-1 overflow-hidden">
+    <div class="flex flex-col lg:flex-row flex-1 min-h-0 overflow-y-auto lg:overflow-hidden">
       <!-- Table -->
       <div class="flex-1 overflow-y-auto">
         <p-table

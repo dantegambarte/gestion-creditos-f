@@ -65,6 +65,11 @@ export class CreditSchedulePanelComponent implements OnChanges, OnDestroy {
    * (settlementTotalAmount) y se recibe por Input para no duplicar la fórmula.
    */
   @Input() owedAmount = 0;
+  /**
+   * Total ya pagado del crédito. Lo calcula el padre (paidTotalAmount), igual
+   * que owedAmount.
+   */
+  @Input() paidAmount = 0;
   /** Emite cuando penalty/waive actualiza una cuota localmente. */
   @Output() installmentPatched = new EventEmitter<Partial<Installment>>();
   /** Emite cuando el cobro directo exige recargar el crédito completo. */
