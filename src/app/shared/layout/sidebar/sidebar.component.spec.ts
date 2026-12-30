@@ -62,9 +62,7 @@ describe('SidebarComponent', () => {
     userSubject.next(makeUser(['ADMIN']));
     fixture.detectChanges();
 
-    const adminItems = NAV_CONFIG.filter((i: NavItem) =>
-      i.requiredRoles.includes('ADMIN'),
-    );
+    const adminItems = NAV_CONFIG.filter((i: NavItem) => i.requiredRoles.includes('ADMIN'));
     expect(component.visibleItems.length).toBe(adminItems.length);
   });
 
@@ -79,26 +77,20 @@ describe('SidebarComponent', () => {
   it('debería mostrar "Mora y Canc." para ADMIN', () => {
     userSubject.next(makeUser(['ADMIN']));
     fixture.detectChanges();
-    expect(component.visibleItems.map((i) => i.label)).toContain(
-      'Mora y Canc.',
-    );
+    expect(component.visibleItems.map((i) => i.label)).toContain('Mora y Canc.');
   });
 
   // ── Rol SELLER: NO debe ver ítems de admin ────────────────────────────────
   it('debería NO mostrar "Aprobaciones" para SELLER', () => {
     userSubject.next(makeUser(['SELLER']));
     fixture.detectChanges();
-    expect(component.visibleItems.map((i) => i.label)).not.toContain(
-      'Aprobaciones',
-    );
+    expect(component.visibleItems.map((i) => i.label)).not.toContain('Aprobaciones');
   });
 
   it('debería NO mostrar "Mora y Canc." para SELLER', () => {
     userSubject.next(makeUser(['SELLER']));
     fixture.detectChanges();
-    expect(component.visibleItems.map((i) => i.label)).not.toContain(
-      'Mora y Canc.',
-    );
+    expect(component.visibleItems.map((i) => i.label)).not.toContain('Mora y Canc.');
   });
 
   it('debería mostrar "Operaciones" y "Clientes" para SELLER', () => {
