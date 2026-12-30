@@ -10,6 +10,7 @@ import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
 import { InputTextModule } from 'primeng/inputtext';
 import { SkeletonModule } from 'primeng/skeleton';
+import { TooltipModule } from 'primeng/tooltip';
 import { AuthServiceBase } from '../../../../core/auth/auth-service.base';
 import { HeaderService } from '../../../../core/services/header.service';
 import { CustomersService } from '../customers.service';
@@ -23,6 +24,7 @@ import { AppRoutes } from '../../../../shared/models/enums/routes.enum';
 import { FfBackTopFabComponent } from '../../../../shared/components/back-top-fab/ff-back-top-fab.component';
 import { UsersService } from '../../../admin/users/users.service';
 import { ListUrlFilters } from '../../../../shared/utils/list-url-filters.util';
+import { buildWhatsAppUrl } from '../../../../shared/utils/whatsapp-link.util';
 
 @Component({
   selector: 'app-clients-list',
@@ -35,6 +37,7 @@ import { ListUrlFilters } from '../../../../shared/utils/list-url-filters.util';
     DropdownModule,
     InputTextModule,
     SkeletonModule,
+    TooltipModule,
     LoadingStateComponent,
     ErrorStateComponent,
     EmptyStateComponent,
@@ -146,6 +149,15 @@ export class ClientsListComponent implements OnInit, OnDestroy {
    */
   navigateToDetail(id: string): void {
     this.router.navigate(['/seller', AppRoutes.CLIENTS, id]);
+  }
+
+  /**
+   * Abre WhatsApp con el número normalizado del cliente y un saludo pre-cargado.
+   * @param {Customer} customer - cliente a contactar; sin teléfono no hace nada
+   */
+  openWhatsApp(customer: Customer): void {
+    if (!customer.phone) return;
+    window.open(buildWhatsAppUrl(customer.phone, customer.fullName), '_blank');
   }
 
   /**

@@ -71,6 +71,19 @@ describe('ClientsComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  describe('openWhatsApp', () => {
+    it('debería abrir WhatsApp con el número normalizado y el saludo', () => {
+      const openSpy = spyOn(window, 'open');
+
+      component.openWhatsApp('381 000-0000', 'Juan');
+
+      expect(openSpy).toHaveBeenCalledOnceWith(
+        'https://wa.me/5493810000000?text=Hola%20Juan!%20',
+        '_blank',
+      );
+    });
+  });
+
   describe('openView', () => {
     it('debería navegar usando el ID del cliente (UUID), no el DNI', () => {
       const client = component.filteredClients[0];
