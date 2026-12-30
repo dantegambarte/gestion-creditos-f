@@ -943,4 +943,68 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
       expect(actions.request()).not.toBeNull();
     });
   });
+
+  describe('rechazo real de la semana (express-validator)', () => {
+    const rejected = () =>
+      throwError(() => ({
+        status: 400,
+        message: 'Datos inválidos. Revisá los campos marcados.',
+        errors: [
+          {
+            field: 'salary_week_start',
+            message: 'salary_week_start debe ser un lunes y no posterior a la semana actual.',
+          },
+        ],
+      }));
+    const shown = () => msg.add.calls.allArgs().map(([m]) => m.detail);
+    const invalid = ['La semana del sueldo elegida no es válida. Elegí otra.'];
+    const select = () => {
+      selectAll();
+      available.setIncludeSalary(true);
+    };
+    const expectKept = () => {
+      expect(available.selectedIds().size).toBe(2);
+      expect(available.includeSalary()).toBeTrue();
+      expect(shown()).toEqual(invalid);
+    };
+
+    it('al guardar conserva la selección y el sueldo', () => {
+      api.createLiquidation.and.returnValue(rejected());
+      select();
+      available.save();
+      expectKept();
+    });
+
+    it('al liquidar ahora deja la confirmación abierta', () => {
+      api.createLiquidation.and.returnValue(rejected());
+      select();
+      available.payNow();
+      actions.confirm();
+      expect(actions.request()).not.toBeNull();
+      expectKept();
+    });
+
+    it('al editar deja la edición como estaba', () => {
+      api.getLiquidation.and.returnValue(of({ ...pending, commissions: [] }));
+      api.updateLiquidation.and.returnValue(rejected());
+      list.openEdit(pending);
+      list.toggleEdit('c1');
+      list.setEditIncludeSalary(true);
+      list.saveEdit();
+      expect(list.editing()).not.toBeNull();
+      expect(list.editIncludeSalary()).toBeTrue();
+      expect([...list.editSelectedIds()]).toEqual(['c1']);
+      expect(shown()).toEqual(invalid);
+    });
+
+    it('al pagar una guardada conserva el sueldo agregado', () => {
+      api.payLiquidation.and.returnValue(rejected());
+      actions.openPay(pending);
+      actions.setAddSalary(true);
+      actions.confirm();
+      expect(actions.addSalary()).toBeTrue();
+      expect(actions.busy()).toBeFalse();
+      expect(shown()).toEqual(invalid);
+    });
+  });
 });

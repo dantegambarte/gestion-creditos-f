@@ -76,6 +76,20 @@ function commissionKey(liq: AdminLiquidation): string {
     .join();
 }
 
+/**
+ * Rechazo de la semana del sueldo: express-validator lo manda en `errors[]` con
+ * un mensaje genérico; el servicio, en `message`.
+ * @param {AppError} err - error normalizado
+ */
+function isSalaryWeekRejection(err: AppError): boolean {
+  if (err.status !== 400) return false;
+  const errors = Array.isArray(err.errors) ? (err.errors as { field?: string }[]) : [];
+  return (
+    errors.some((e) => e.field === 'salary_week_start') ||
+    !!err.message?.includes('salary_week_start')
+  );
+}
+
 /** Confirmación de pago y cancelación, y manejo común de errores (#243). */
 @Injectable()
 export class LiquidationActionsFacade {
@@ -269,7 +283,7 @@ export class LiquidationActionsFacade {
         this.busy.set(false);
         if (request.draft && isUnknownResult(err)) this.draftSent$.next(request.draft);
         // El sueldo pudo cambiar tras la verificación, o la semana no es válida.
-        if (err.status === 400 && err.message?.includes('salary_week_start') && !request.draft) {
+        if (isSalaryWeekRejection(err) && !request.draft) {
           this.busy.set(true);
           this.reread(request, () => {
             this.busy.set(false);
@@ -297,6 +311,8 @@ export class LiquidationActionsFacade {
         detail: `No pudimos confirmar si se registró ${what}. Verificá en Liquidaciones antes de volver a intentar.`,
         life: 10000,
       });
+    } else if (isSalaryWeekRejection(err)) {
+      this.toast('warn', 'Semana no válida', INVALID_WEEK_MESSAGE);
     } else {
       this.msg.add({
         severity: err.status === 409 ? 'warn' : 'error',
