@@ -67,6 +67,14 @@ const WATCHED = [
   'totalPaid',
 ] as const;
 
+/** Los ids de las comisiones sin importar el orden. */
+function commissionKey(liq: AdminLiquidation): string {
+  return (liq.commissions ?? [])
+    .map((c) => c.id)
+    .sort()
+    .join();
+}
+
 /** Confirmación de pago y cancelación, y manejo común de errores (#243). */
 @Injectable()
 export class LiquidationActionsFacade {
@@ -220,7 +228,10 @@ export class LiquidationActionsFacade {
       .subscribe({
         next: (detail) => {
           const fresh = { ...this.shown!, ...detail };
-          if (WATCHED.every((key) => fresh[key] === this.shown![key])) this.send(request);
+          const same =
+            WATCHED.every((key) => fresh[key] === this.shown![key]) &&
+            commissionKey(fresh) === commissionKey(this.shown!);
+          if (same) this.send(request);
           else this.showChanged(fresh);
         },
         error: () => {
@@ -313,7 +324,7 @@ export class LiquidationActionsFacade {
    * La fila del listado pudo quedar vieja: antes de habilitar el pago se lee la
    * liquidación y se muestra lo que dice ahora.
    */
-  private loadSaved(row: AdminLiquidation): void {
+  private loadSaved(row: AdminLiquidation, notice?: string): void {
     const opened = this.opened;
     const stillOpen = () => opened === this.opened && !!this.request();
     this.shown = row;
@@ -335,6 +346,7 @@ export class LiquidationActionsFacade {
             this.notifyChanged();
             return;
           }
+          if (notice) this.toast('warn', 'Cambió la liquidación', notice);
           this.shown = fresh;
           this.loadingSaved.set(false);
           this.request.set({
@@ -359,9 +371,8 @@ export class LiquidationActionsFacade {
   /** Avisa que cambió, muestra lo vigente y recarga el listado sin cerrar. */
   private showChanged(row: AdminLiquidation): void {
     this.busy.set(false);
-    this.toast('warn', 'Cambió la liquidación', CHANGED_MESSAGE);
     this.opened++;
-    this.loadSaved(row);
+    this.loadSaved(row, CHANGED_MESSAGE);
   }
 
   private toast(severity: 'warn' | 'error', summary: string, detail: string): void {

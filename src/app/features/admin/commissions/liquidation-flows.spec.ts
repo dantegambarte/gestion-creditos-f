@@ -850,6 +850,38 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
       });
     }
 
+    const list = (...ids: string[]) => ids.map((id) => commission(id, 'u1', 150));
+
+    it('no paga si cambiaron las comisiones con la misma cantidad y total', () => {
+      detail({ ...added, commissions: list('c1', 'c2') });
+      actions.openPay(row);
+      detail({ ...added, commissions: list('c1', 'c3') });
+      actions.confirm();
+      expect(api.payLiquidation).not.toHaveBeenCalled();
+      warned(/cambió desde que la abriste/);
+    });
+
+    it('el mismo conjunto de comisiones en otro orden paga', () => {
+      detail({ ...added, commissions: list('c1', 'c2') });
+      actions.openPay(row);
+      detail({ ...added, commissions: list('c2', 'c1') });
+      actions.confirm();
+      expect(api.payLiquidation).toHaveBeenCalledTimes(1);
+    });
+
+    for (const status of ['PAID', 'CANCELLED']) {
+      it(`si al confirmar está ${status} avisa solo que ya no está pendiente`, () => {
+        detail(added);
+        actions.openPay(row);
+        detail({ ...added, status });
+        actions.confirm();
+        expect(api.payLiquidation).not.toHaveBeenCalled();
+        expect(actions.request()).toBeNull();
+        expect(msg.add).toHaveBeenCalledTimes(1);
+        warned(/ya no está pendiente/);
+      });
+    }
+
     it('si no puede verificar antes de confirmar no paga y deja el diálogo', () => {
       detail(added);
       actions.openPay(row);
