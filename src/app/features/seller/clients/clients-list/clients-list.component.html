@@ -1,8 +1,6 @@
 <div class="p-0 md:p-4" data-cy="seller-clients-page">
   <div class="ff-panel">
-    <div
-      class="ff-list-header flex-col items-stretch gap-3 md:flex-row md:items-center"
-    >
+    <div class="ff-list-header flex-col items-stretch gap-3 md:flex-row md:items-center">
       <div
         class="ff-list-header__actions flex-col items-stretch gap-3 md:flex-row md:items-center"
         style="flex: 1; flex-wrap: wrap"
@@ -141,34 +139,46 @@
               <td class="font-medium">{{ customer.fullName }}</td>
               <td class="ff-mono">{{ customer.dni }}</td>
               <td style="color: var(--ff-text-secondary)">
-                {{ customer.phone ?? "—" }}
+                {{ customer.phone ?? '—' }}
               </td>
               <td>
                 <span
                   class="ff-badge"
                   [class.ff-badge--activo]="customer.status === 'ACTIVE'"
                   [class.ff-badge--inactivo]="customer.status !== 'ACTIVE'"
-                  >{{
-                    customer.status === "ACTIVE" ? "Activo" : "Inactivo"
-                  }}</span
+                  >{{ customer.status === 'ACTIVE' ? 'Activo' : 'Inactivo' }}</span
                 >
               </td>
               <td class="hidden xl:table-cell" style="color: var(--ff-text-secondary)">
-                {{ customer.collectorName ?? "—" }}
+                {{ customer.collectorName ?? '—' }}
               </td>
               <td class="hidden xl:table-cell" style="color: var(--ff-text-secondary)">
-                {{ customer.createdAt | date: "dd/MM/yyyy" }}
+                {{ customer.createdAt | date: 'dd/MM/yyyy' }}
               </td>
               <td>
-                <p-button
-                  data-cy="seller-clients-view-detail-action"
-                  label="Ver"
-                  icon="pi pi-eye"
-                  severity="secondary"
-                  [outlined]="true"
-                  size="small"
-                  (onClick)="navigateToDetail(customer.id)"
-                />
+                <div class="flex items-center justify-end gap-2">
+                  <p-button
+                    data-cy="seller-clients-view-detail-action"
+                    label="Ver"
+                    icon="pi pi-eye"
+                    severity="secondary"
+                    [outlined]="true"
+                    size="small"
+                    (onClick)="navigateToDetail(customer.id)"
+                  />
+                  @if (customer.phone) {
+                    <p-button
+                      data-cy="seller-clients-whatsapp-action"
+                      icon="pi pi-whatsapp"
+                      styleClass="p-button-whatsapp seller-clients-whatsapp"
+                      [rounded]="true"
+                      ariaLabel="WhatsApp"
+                      pTooltip="WhatsApp"
+                      tooltipPosition="top"
+                      (onClick)="openWhatsApp(customer)"
+                    />
+                  }
+                </div>
               </td>
             </tr>
           </ng-template>
@@ -183,9 +193,7 @@
             >
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0 flex-1">
-                  <h2
-                    class="truncate text-sm font-bold leading-5 text-[var(--ff-text-primary)]"
-                  >
+                  <h2 class="truncate text-sm font-bold leading-5 text-[var(--ff-text-primary)]">
                     {{ customer.fullName }}
                   </h2>
                   <p class="ff-mono mt-0.5 text-xs text-[var(--ff-text-muted)]">
@@ -196,52 +204,54 @@
                   class="ff-badge shrink-0"
                   [class.ff-badge--activo]="customer.status === 'ACTIVE'"
                   [class.ff-badge--inactivo]="customer.status !== 'ACTIVE'"
-                  >{{
-                    customer.status === "ACTIVE" ? "Activo" : "Inactivo"
-                  }}</span
+                  >{{ customer.status === 'ACTIVE' ? 'Activo' : 'Inactivo' }}</span
                 >
               </div>
 
               <div class="mt-3 grid grid-cols-2 gap-2 text-xs">
                 <div class="rounded-lg bg-[var(--ff-secondary)] p-2">
-                  <div
-                    class="text-[10px] uppercase tracking-[0.08em] text-[var(--ff-text-muted)]"
-                  >
+                  <div class="text-[10px] uppercase tracking-[0.08em] text-[var(--ff-text-muted)]">
                     Teléfono
                   </div>
-                  <div
-                    class="mt-1 truncate font-medium text-[var(--ff-text-secondary)]"
-                  >
-                    {{ customer.phone ?? "—" }}
+                  <div class="mt-1 truncate font-medium text-[var(--ff-text-secondary)]">
+                    {{ customer.phone ?? '—' }}
                   </div>
                 </div>
                 <div class="rounded-lg bg-[var(--ff-secondary)] p-2">
-                  <div
-                    class="text-[10px] uppercase tracking-[0.08em] text-[var(--ff-text-muted)]"
-                  >
+                  <div class="text-[10px] uppercase tracking-[0.08em] text-[var(--ff-text-muted)]">
                     Cobrador
                   </div>
-                  <div
-                    class="mt-1 truncate font-medium text-[var(--ff-text-secondary)]"
-                  >
-                    {{ customer.collectorName ?? "—" }}
+                  <div class="mt-1 truncate font-medium text-[var(--ff-text-secondary)]">
+                    {{ customer.collectorName ?? '—' }}
                   </div>
                 </div>
               </div>
 
               <div class="mt-3 flex items-center justify-between gap-3">
                 <span class="text-xs text-[var(--ff-text-muted)]">
-                  Alta {{ customer.createdAt | date: "dd/MM/yyyy" }}
+                  Alta {{ customer.createdAt | date: 'dd/MM/yyyy' }}
                 </span>
-                <p-button
-                  data-cy="seller-clients-view-detail-action-mobile"
-                  label="Ver cliente"
-                  icon="pi pi-eye"
-                  severity="secondary"
-                  [outlined]="true"
-                  styleClass="h-12 px-4 rounded-xl"
-                  (onClick)="navigateToDetail(customer.id)"
-                />
+                <div class="flex shrink-0 items-center gap-2">
+                  <p-button
+                    data-cy="seller-clients-view-detail-action-mobile"
+                    label="Ver cliente"
+                    icon="pi pi-eye"
+                    severity="secondary"
+                    [outlined]="true"
+                    styleClass="h-12 px-4 rounded-xl"
+                    (onClick)="navigateToDetail(customer.id)"
+                  />
+                  @if (customer.phone) {
+                    <p-button
+                      data-cy="seller-clients-whatsapp-action-mobile"
+                      icon="pi pi-whatsapp"
+                      styleClass="p-button-whatsapp seller-clients-whatsapp seller-clients-whatsapp--mobile"
+                      [rounded]="true"
+                      ariaLabel="WhatsApp"
+                      (onClick)="openWhatsApp(customer)"
+                    />
+                  }
+                </div>
               </div>
             </article>
           }
