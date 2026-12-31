@@ -8,6 +8,7 @@ import { CommissionsAvailableTabComponent } from './available-tab/commissions-av
 import { CommissionEmployeesStore } from './commission-employees.store';
 import { CommissionsFacade } from './commissions.facade';
 import { LiquidationActionsFacade } from './liquidation-actions.facade';
+import { LiquidationExportFacade } from './liquidation-export.facade';
 import { CommissionsLiquidationDialogsComponent } from './liquidation-dialogs/commissions-liquidation-dialogs.component';
 import { CommissionsLiquidationsTabComponent } from './liquidations-tab/commissions-liquidations-tab.component';
 import { LiquidationsFacade } from './liquidations.facade';
@@ -30,6 +31,7 @@ import { CommissionsSalariesTabComponent } from './salaries-tab/commissions-sala
     AvailableCommissionsFacade,
     LiquidationsFacade,
     CommissionsFacade,
+    LiquidationExportFacade,
   ],
   templateUrl: './commissions.component.html',
 })
@@ -39,6 +41,7 @@ export class CommissionsComponent implements OnInit, OnDestroy {
   readonly list = inject(LiquidationsFacade);
   readonly actions = inject(LiquidationActionsFacade);
   readonly employees = inject(CommissionEmployeesStore);
+  readonly exporter = inject(LiquidationExportFacade);
   readonly formatCurrency = (value: number): string => this.vm.formatCurrency(value);
   readonly formatDate = (iso: string): string => this.vm.formatDate(iso);
 

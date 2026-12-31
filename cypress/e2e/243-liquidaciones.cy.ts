@@ -149,7 +149,30 @@ function chooseWeek(label: string): void {
 
 /** Botón de acción visible (tabla en escritorio, tarjeta en móvil). */
 function rowAction(name: string) {
-  return cy.get(`[data-cy="liquidation-${name}"]:visible button`);
+  // En móvil la tarjeta puede quedar debajo del pliegue: se desplaza hasta ella.
+  return cy
+    .get(`[data-cy="liquidation-${name}"] button`)
+    .filter((_, el) => el.getClientRects().length > 0)
+    .first()
+    .scrollIntoView();
+}
+
+/** Elige un día del mes en curso en el calendario "from" o "to". */
+function pickDay(which: 'from' | 'to', day: number): void {
+  cy.get(`[data-cy="liquidations-date-${which}"] input`).click();
+  cy.get('.p-datepicker-calendar td:not(.p-datepicker-other-month) > span')
+    .contains(new RegExp(`^\\s*${day}\\s*$`))
+    .click();
+  cy.get('.p-datepicker').should('not.exist');
+}
+
+/** Espera a que el último pedido del listado de liquidadas tenga esos parámetros. */
+function lastPaidRequest(...params: string[]): void {
+  cy.get('@paidList.all').should((calls) => {
+    const all = calls as unknown as { request: { url: string } }[];
+    const url = all[all.length - 1]?.request.url ?? '';
+    params.forEach((param) => expect(url).to.include(param));
+  });
 }
 
 describe('Liquidaciones de comisiones (#243)', () => {
@@ -402,8 +425,82 @@ describe('Liquidaciones de comisiones (#243)', () => {
         cy.contains('.p-dropdown-item', 'Liquidadas').click();
         cy.get('[data-cy="liquidation-edit"]').should('not.exist');
         rowAction('view').click();
-        cy.contains('Detalle de comisiones no disponible').should('be.visible');
+        cy.contains('Liquidación anterior al nuevo sistema: sin detalle de comisiones').should(
+          'be.visible',
+        );
         noHorizontalScroll();
+      });
+
+      it('sin empleado no deja exportar el listado y el filtro espera a las liquidadas', () => {
+        openLiquidations();
+        cy.contains('Elegí un empleado para exportar su listado').should('be.visible');
+        cy.get('[data-cy="export-list-pdf"] button').should('be.disabled');
+        cy.get('[data-cy="export-list-excel"] button').should('be.disabled');
+        cy.get('[data-cy="liquidations-date-filter"] input').should('be.disabled');
+        cy.get('[data-cy="date-filter-hint"]').should('be.visible');
+        if (width < 768) {
+          cy.get('[data-cy^="export-list-"] button').then((buttons) => {
+            const [pdf, excel] = buttons.toArray().map((b) => b.getBoundingClientRect());
+            expect(pdf.height).to.be.gte(44);
+            expect(excel.height).to.eq(pdf.height);
+          });
+          cy.get('[data-cy^="export-list-"] .p-button-label').each((label) => {
+            const lineHeight = parseFloat(getComputedStyle(label[0]).lineHeight);
+            const fontSize = parseFloat(getComputedStyle(label[0]).fontSize);
+            expect(label[0].getBoundingClientRect().height).to.be.lt(
+              2 * (lineHeight || fontSize * 1.2),
+            );
+          });
+        }
+        noHorizontalScroll();
+      });
+
+      it('filtra por fecha de pago y descarga el listado en PDF y Excel', () => {
+        const paid = liquidation({
+          status: 'PAID',
+          payment_method: 'CASH',
+          paid_at: '2026-12-14T10:00:00Z',
+          paid_by_name: 'Admin Demo',
+        });
+        cy.intercept('GET', '**/api/commissions/liquidations?*', (req) => {
+          const data = req.query['include_commissions']
+            ? [{ ...paid, commissions: [commission('c9', 'Iván Lozano', 8000, 'liq-1')] }]
+            : [paid];
+          req.reply({ body: { ok: true, data, summary: { total_to_pay: 0 } } });
+        }).as('paidList');
+        cy.intercept('GET', '**/api/commissions/liquidations/liq-1', {
+          body: {
+            ok: true,
+            data: { ...paid, commissions: [commission('c9', 'Iván Lozano', 8000, 'liq-1')] },
+          },
+        });
+        openLiquidations();
+        cy.get('[data-cy="liquidations-status-filter"] .p-dropdown').click();
+        cy.contains('.p-dropdown-item', 'Liquidadas').click();
+        cy.wait('@paidList');
+        cy.get('[data-cy="liquidations-employee-filter"] .p-dropdown').click();
+        cy.contains('.p-dropdown-item', 'Vera Quintana').click();
+        cy.wait('@paidList');
+        pickDay('from', 1);
+        lastPaidRequest('date_from=2026-12-01');
+        pickDay('to', 20);
+        lastPaidRequest('date_to=2026-12-20');
+        cy.get('[data-cy="paid-total"]').should('contain.text', '8.000');
+        noHorizontalScroll();
+
+        const name = 'cypress/downloads/liquidaciones-vera-quintana-2026-12-01-2026-12-20';
+        cy.get('[data-cy="export-list-pdf"] button').click();
+        lastPaidRequest('include_commissions=true', 'user_id=u-1', 'date_to=2026-12-20');
+        cy.readFile(`${name}.pdf`, 'latin1', { timeout: 15000 })
+          .should('contain', 'Recib')
+          .and('contain', 'Total general');
+        cy.get('[data-cy="export-list-excel"] button').should('be.enabled').click();
+        cy.readFile(`${name}.xlsx`, 'latin1', { timeout: 15000 }).should('match', /^PK/);
+
+        rowAction('pdf').click();
+        cy.readFile('cypress/downloads/liquidacion-vera-quintana-2026-12-14-liq-1.pdf', 'latin1', {
+          timeout: 15000,
+        }).should('contain', 'Recib');
       });
     });
   });

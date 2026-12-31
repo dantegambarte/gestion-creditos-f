@@ -40,7 +40,8 @@
               "core-js",
               "raf",
               "rgbcolor",
-              "jspdf"
+              "jspdf",
+              "exceljs"
             ],
             "server": "src/main.server.ts",
             "prerender": true,

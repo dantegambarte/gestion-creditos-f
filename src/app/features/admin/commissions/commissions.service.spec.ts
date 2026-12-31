@@ -191,6 +191,25 @@ describe('CommissionsService', () => {
       http.verify();
     });
 
+    it('filtra por fecha de pago y pide las comisiones para exportar', () => {
+      const http = TestBed.inject(HttpTestingController);
+      service
+        .getAdminLiquidations({
+          status: 'PAID',
+          userId: 'u1',
+          dateFrom: '2026-12-01',
+          dateTo: '2026-12-31',
+          includeCommissions: true,
+        })
+        .subscribe();
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/commissions/liquidations?status=PAID&user_id=u1` +
+          '&date_from=2026-12-01&date_to=2026-12-31&include_commissions=true',
+      );
+      req.flush({ ok: true, data: [] });
+      http.verify();
+    });
+
     it('getLiquidations sin argumentos no cambia para vendedor y cobrador', () => {
       apiSpy.get.and.returnValue(of([]));
       service.getLiquidations().subscribe();

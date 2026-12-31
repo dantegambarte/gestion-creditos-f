@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
+import { CalendarModule } from 'primeng/calendar';
 import { DropdownModule } from 'primeng/dropdown';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
@@ -15,6 +16,8 @@ import {
   liquidationStatusSeverity,
 } from '../../models/commission.model';
 import { EmployeeOption } from '../commission-employees.store';
+import { round2 } from '../commission-money';
+import { ExportFormat } from '../liquidation-export.service';
 
 import { salaryWeekLabel } from '../salary-week';
 
@@ -24,6 +27,7 @@ import { salaryWeekLabel } from '../salary-week';
     NgTemplateOutlet,
     FormsModule,
     ButtonModule,
+    CalendarModule,
     DropdownModule,
     SkeletonModule,
     TagModule,
@@ -45,6 +49,9 @@ export class CommissionsLiquidationsTabComponent {
   @Input() status: LiquidationStatus = 'PENDING';
   @Input() employeeOptions: EmployeeOption[] = [];
   @Input() userId: string | null = null;
+  @Input() dateFrom: Date | null = null;
+  @Input() dateTo: Date | null = null;
+  @Input() exporting = false;
   @Input() items: AdminLiquidation[] = [];
   @Input() totalToPay = 0;
   @Input() employeesError = false;
@@ -61,4 +68,16 @@ export class CommissionsLiquidationsTabComponent {
   @Output() cancelRequest = new EventEmitter<AdminLiquidation>();
   @Output() reload = new EventEmitter<void>();
   @Output() retryEmployees = new EventEmitter<void>();
+  @Output() dateFromChange = new EventEmitter<Date | null>();
+  @Output() dateToChange = new EventEmitter<Date | null>();
+  @Output() exportOne = new EventEmitter<{
+    liquidation: AdminLiquidation;
+    format: ExportFormat;
+  }>();
+  @Output() exportList = new EventEmitter<ExportFormat>();
+
+  /** @returns {number} suma de las liquidadas que se ven en pantalla */
+  paidTotal(): number {
+    return round2(this.items.reduce((sum, liq) => sum + liq.totalPaid, 0));
+  }
 }

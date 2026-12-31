@@ -205,7 +205,7 @@
               <p-tag [value]="paymentMethodLabel(liq.paymentMethod)" severity="secondary" />
             </td>
             <td class="text-sm text-[var(--ff-text-muted)]">
-              {{ formatDate(liq.paidAt) }}
+              {{ formatDay(liq.paidAt) }}
             </td>
           </tr>
         </ng-template>
@@ -242,7 +242,7 @@
               </span>
             </div>
             <p class="mt-2 text-xs text-[var(--ff-text-muted)]">
-              {{ formatDate(liq.paidAt) }}
+              {{ formatDay(liq.paidAt) }}
             </p>
           </article>
         }

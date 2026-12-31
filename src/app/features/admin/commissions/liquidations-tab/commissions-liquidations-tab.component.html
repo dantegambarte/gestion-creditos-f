@@ -17,7 +17,7 @@
     </div>
   }
 
-  <div class="flex flex-col gap-3 md:flex-row md:items-end">
+  <div class="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end">
     <div class="flex w-full flex-col gap-1.5 md:w-52">
       <span class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
         >Estado</span
@@ -50,6 +50,91 @@
         filterBy="label"
         styleClass="w-full"
         appendTo="body"
+      />
+    </div>
+    <div class="grid grid-cols-2 gap-3 md:flex" data-cy="liquidations-date-filter">
+      <div class="flex min-w-0 flex-col gap-1.5 md:w-40" data-cy="liquidations-date-from">
+        <span class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
+          >Pagada desde</span
+        >
+        <p-calendar
+          [ngModel]="dateFrom"
+          (ngModelChange)="dateFromChange.emit($event)"
+          [disabled]="status !== 'PAID'"
+          [maxDate]="dateTo!"
+          [readonlyInput]="true"
+          [showClear]="!!dateFrom && status === 'PAID'"
+          dateFormat="dd/mm/yy"
+          placeholder="Desde"
+          ariaLabel="Pagada desde"
+          styleClass="w-full"
+          inputStyleClass="w-full min-w-0 h-11"
+          appendTo="body"
+        />
+      </div>
+      <div class="flex min-w-0 flex-col gap-1.5 md:w-40" data-cy="liquidations-date-to">
+        <span class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
+          >Pagada hasta</span
+        >
+        <p-calendar
+          [ngModel]="dateTo"
+          (ngModelChange)="dateToChange.emit($event)"
+          [disabled]="status !== 'PAID'"
+          [minDate]="dateFrom!"
+          [readonlyInput]="true"
+          [showClear]="!!dateTo && status === 'PAID'"
+          dateFormat="dd/mm/yy"
+          placeholder="Hasta"
+          ariaLabel="Pagada hasta"
+          styleClass="w-full"
+          inputStyleClass="w-full min-w-0 h-11"
+          appendTo="body"
+        />
+      </div>
+    </div>
+  </div>
+  @if (status !== 'PAID') {
+    <p class="text-xs text-[var(--ff-text-muted)]" data-cy="date-filter-hint">
+      El filtro por fecha de pago se aplica solo a las liquidadas.
+    </p>
+  }
+
+  <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div class="text-sm text-[var(--ff-text-secondary)]">
+      @if (!userId) {
+        <p data-cy="export-employee-notice">Elegí un empleado para exportar su listado</p>
+      }
+      @if (status !== 'PAID') {
+        <p data-cy="export-status-notice">Solo se exportan las liquidadas</p>
+      }
+      @if (status === 'PAID' && !loading && !error && items.length) {
+        <p class="font-semibold text-[var(--ff-text-primary)]" data-cy="paid-total">
+          Total liquidado: {{ formatCurrency(paidTotal()) }}
+        </p>
+      }
+    </div>
+    <div class="grid grid-cols-2 gap-2 md:flex">
+      <p-button
+        label="Exportar PDF"
+        icon="pi pi-file-pdf"
+        size="small"
+        severity="secondary"
+        [outlined]="true"
+        styleClass="w-full justify-center whitespace-nowrap px-2 max-md:h-11 max-md:text-sm [&_.p-button-label]:flex-none"
+        data-cy="export-list-pdf"
+        [disabled]="!userId || status !== 'PAID' || exporting"
+        (onClick)="exportList.emit('pdf')"
+      />
+      <p-button
+        label="Exportar Excel"
+        icon="pi pi-file-excel"
+        size="small"
+        severity="secondary"
+        [outlined]="true"
+        styleClass="w-full justify-center whitespace-nowrap px-2 max-md:h-11 max-md:text-sm [&_.p-button-label]:flex-none"
+        data-cy="export-list-excel"
+        [disabled]="!userId || status !== 'PAID' || exporting"
+        (onClick)="exportList.emit('xlsx')"
       />
     </div>
   </div>
@@ -182,6 +267,28 @@
     data-cy="liquidation-view"
     (onClick)="view.emit(liq)"
   />
+  @if (liq.status === 'PAID') {
+    <p-button
+      label="PDF"
+      size="small"
+      severity="secondary"
+      [outlined]="true"
+      styleClass="w-full justify-center px-3 max-md:min-h-11"
+      data-cy="liquidation-pdf"
+      [disabled]="exporting"
+      (onClick)="exportOne.emit({ liquidation: liq, format: 'pdf' })"
+    />
+    <p-button
+      label="Excel"
+      size="small"
+      severity="secondary"
+      [outlined]="true"
+      styleClass="w-full justify-center px-3 max-md:min-h-11"
+      data-cy="liquidation-excel"
+      [disabled]="exporting"
+      (onClick)="exportOne.emit({ liquidation: liq, format: 'xlsx' })"
+    />
+  }
   @if (liq.status === 'PENDING') {
     <p-button
       label="Editar"

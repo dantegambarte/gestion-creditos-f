@@ -5,6 +5,7 @@ import { Subject, forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 
 import { AppError } from '../../../core/models/app-error';
+import { DateService } from '../../../core/services/date.service';
 import { AdminLiquidation, Commission, LiquidationStatus } from '../models/commission.model';
 import { CommissionEmployeesStore } from './commission-employees.store';
 import { round2 } from './commission-money';
@@ -20,6 +21,7 @@ export class LiquidationsFacade {
   private readonly actions = inject(LiquidationActionsFacade);
   private readonly msg = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly date = inject(DateService);
 
   private readonly list$ = new Subject<void>();
   private readonly detail$ = new Subject<string | null>();
@@ -28,6 +30,8 @@ export class LiquidationsFacade {
 
   readonly status = signal<LiquidationStatus>('PENDING');
   readonly userId = signal<string | null>(null);
+  readonly dateFrom = signal<Date | null>(null);
+  readonly dateTo = signal<Date | null>(null);
   readonly items = signal<AdminLiquidation[]>([]);
   readonly totalToPay = signal(0);
   readonly loading = signal(false);
@@ -50,6 +54,18 @@ export class LiquidationsFacade {
   /** Semana elegida o ya guardada: no se mueve sola. */
   private keepEditWeek = false;
 
+  /** El filtro es por fecha de pago: solo se aplica a las liquidadas. */
+  readonly appliedRange = computed(() => {
+    const paid = this.status() === 'PAID';
+    const from = paid ? this.dateFrom() : null;
+    const to = paid ? this.dateTo() : null;
+    // El día elegido en el calendario, sin conversión de zona horaria.
+    return {
+      dateFrom: from ? this.date.toLocalIso(from) : null,
+      dateTo: to ? this.date.toLocalIso(to) : null,
+    };
+  });
+
   readonly editTotal = computed(() =>
     round2(
       this.editCommissions()
@@ -71,12 +87,20 @@ export class LiquidationsFacade {
   constructor() {
     this.list$
       .pipe(
-        switchMap(() =>
-          this.api.getAdminLiquidations({ status: this.status(), userId: this.userId() }).pipe(
-            map((list) => ({ ...list, error: null as string | null })),
-            catchError((err: AppError) => of({ items: [], totalToPay: 0, error: err.message })),
-          ),
-        ),
+        switchMap(() => {
+          const { dateFrom, dateTo } = this.appliedRange();
+          return this.api
+            .getAdminLiquidations({
+              status: this.status(),
+              userId: this.userId(),
+              ...(dateFrom ? { dateFrom } : {}),
+              ...(dateTo ? { dateTo } : {}),
+            })
+            .pipe(
+              map((list) => ({ ...list, error: null as string | null })),
+              catchError((err: AppError) => of({ items: [], totalToPay: 0, error: err.message })),
+            );
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(({ items, totalToPay, error }) => {
@@ -161,6 +185,30 @@ export class LiquidationsFacade {
       .subscribe((read) => {
         if (read) this.applyEditSalary(read.liq, read.salary);
       });
+  }
+
+  /**
+   * Un "desde" posterior al "hasta" borra el "hasta": nunca queda un rango invertido.
+   * @param {Date | null} date - primer día de pago, incluido
+   */
+  setDateFrom(date: Date | null): void {
+    this.dateFrom.set(date);
+    const to = this.dateTo();
+    if (date && to && date > to) this.dateTo.set(null);
+    this.reloadList();
+  }
+
+  /** @param {Date | null} date - último día de pago, incluido */
+  setDateTo(date: Date | null): void {
+    this.dateTo.set(date);
+    const from = this.dateFrom();
+    if (date && from && from > date) this.dateFrom.set(null);
+    this.reloadList();
+  }
+
+  private reloadList(): void {
+    this.items.set([]);
+    this.load();
   }
 
   load(): void {

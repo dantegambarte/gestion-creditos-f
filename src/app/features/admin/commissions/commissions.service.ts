@@ -176,9 +176,15 @@ export class CommissionsService {
   getAdminLiquidations(filters: {
     status: LiquidationStatus;
     userId?: string | null;
+    dateFrom?: string;
+    dateTo?: string;
+    includeCommissions?: boolean;
   }): Observable<AdminLiquidationList> {
     let params = new HttpParams().set('status', filters.status);
     if (filters.userId) params = params.set('user_id', filters.userId);
+    if (filters.dateFrom) params = params.set('date_from', filters.dateFrom);
+    if (filters.dateTo) params = params.set('date_to', filters.dateTo);
+    if (filters.includeCommissions) params = params.set('include_commissions', 'true');
     return this.http
       .get<ApiResponse<AdminLiquidationRaw[]> & { summary?: { total_to_pay: number } }>(
         `${environment.apiBaseUrl}/commissions/liquidations`,

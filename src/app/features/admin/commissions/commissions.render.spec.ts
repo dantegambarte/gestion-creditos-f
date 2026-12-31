@@ -310,4 +310,78 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
     expect(checks.length).toBeGreaterThan(2);
     expect(checks.every((c) => c.disabled)).toBeTrue();
   });
+
+  it('exportar: solo las pagadas, y el listado pide elegir empleado', () => {
+    openLiquidations();
+    const [pendingRow, paidRow] = all('[data-cy="liquidation-row"]');
+    expect(pendingRow.querySelector('[data-cy="liquidation-pdf"]')).toBeNull();
+    expect(paidRow.querySelector('[data-cy="liquidation-pdf"]')).not.toBeNull();
+    expect(paidRow.querySelector('[data-cy="liquidation-excel"]')).not.toBeNull();
+    const listButtons = () =>
+      ['export-list-pdf', 'export-list-excel'].map(
+        (id) => all(`[data-cy="${id}"] button`)[0] as HTMLButtonElement,
+      );
+    const notice = 'Elegí un empleado para exportar su listado';
+    expect(listButtons().every((b) => b.disabled)).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain(notice);
+
+    component.list.setStatus('PAID');
+    component.list.setEmployee('u1');
+    fixture.detectChanges();
+    expect(listButtons().some((b) => b.disabled)).toBeFalse();
+    expect(fixture.nativeElement.textContent).not.toContain(notice);
+
+    for (const status of ['PENDING', 'CANCELLED'] as const) {
+      component.list.setStatus(status);
+      fixture.detectChanges();
+      expect(listButtons().every((b) => b.disabled)).toBeTrue();
+      expect(fixture.nativeElement.textContent).toContain('Solo se exportan las liquidadas');
+    }
+  });
+
+  it('el filtro de fechas solo se usa en las liquidadas', async () => {
+    openLiquidations();
+    // NgModel aplica el estado deshabilitado en una microtarea.
+    const settle = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    await settle();
+    const inputs = () => all('[data-cy="liquidations-date-filter"] input') as HTMLInputElement[];
+    expect(inputs().length).toBe(2);
+    expect(inputs().every((i) => i.disabled)).toBeTrue();
+    component.list.setStatus('PAID');
+    await settle();
+    expect(inputs().some((i) => i.disabled)).toBeFalse();
+  });
+
+  it('el detalle de una vieja sin vínculo dice la leyenda exacta', () => {
+    api.getLiquidation.and.returnValue(of({ ...liquidation('l2', 'PAID'), commissions: [] }));
+    openLiquidations();
+    component.list.openDetail(liquidation('l2', 'PAID'));
+    fixture.detectChanges();
+    const detail = all('[data-cy="detail-dialog"]')[0];
+    expect(detail.textContent).toContain(
+      'Liquidación anterior al nuevo sistema: sin detalle de comisiones',
+    );
+    expect(detail.querySelector('[data-cy="detail-export-pdf"]')).not.toBeNull();
+  });
+
+  it('el detalle muestra los días de pago y cancelación de Argentina', () => {
+    const at = '2026-12-15T01:30:00Z';
+    openLiquidations();
+    for (const [status, field] of [
+      ['PAID', 'paidAt'],
+      ['CANCELLED', 'cancelledAt'],
+    ] as const) {
+      const liq = { ...liquidation('l2', 'PAID'), status, [field]: at };
+      api.getLiquidation.and.returnValue(of(liq));
+      component.list.openDetail(liq);
+      fixture.detectChanges();
+      expect(all('[data-cy="detail-dialog"]')[0].textContent)
+        .withContext(status)
+        .toContain('el 14/12/2026');
+    }
+  });
 });
