@@ -285,10 +285,23 @@ export class CreditDetailComponent implements OnInit, OnDestroy {
   /**
    * Indica si el usuario puede ver información financiera sensible (tasa, monto
    * financiado, interés, precios históricos). Se oculta a los roles de venta
-   * (SELLER / SELLER_COLLECTOR); el resto la ve normalmente.
+   * (SELLER / SELLER_COLLECTOR) y al cobrador puro; el resto la ve normalmente.
    */
   get canViewFinancialData(): boolean {
-    return !this.auth.hasAnyRole(['SELLER', 'SELLER_COLLECTOR']);
+    return !this.auth.hasAnyRole(['SELLER', 'SELLER_COLLECTOR']) && !this.isCollectorOnly;
+  }
+
+  /** Cobrador sin ningún otro rol que dé acceso al listado de operaciones. */
+  private get isCollectorOnly(): boolean {
+    return (
+      this.auth.hasRole('COLLECTOR') &&
+      !this.auth.hasAnyRole(['ADMIN', 'SELLER', 'SELLER_COLLECTOR'])
+    );
+  }
+
+  /** Miga hacia el listado de operaciones; el cobrador no tiene acceso a él. */
+  private get operationsCrumb(): { label: string; route: string }[] {
+    return this.isCollectorOnly ? [] : [{ label: 'Operaciones', route: '/seller/operations' }];
   }
 
   /** Un crédito REFINANCED o SETTLED no acepta más acciones sobre sus cuotas. */
@@ -337,7 +350,7 @@ export class CreditDetailComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.header.set([{ label: 'Operaciones', route: '/seller/operations' }, { label: 'Detalle' }]);
+    this.header.set([...this.operationsCrumb, { label: 'Detalle' }]);
     this.checkCashRegisterStatus();
     this.route.paramMap.pipe(takeUntil(this.destroy$)).subscribe(() => {
       this.credit = null;
@@ -601,7 +614,7 @@ export class CreditDetailComponent implements OnInit, OnDestroy {
       next: (data) => {
         this.credit = data;
         this.header.set([
-          { label: 'Operaciones', route: '/seller/operations' },
+          ...this.operationsCrumb,
           {
             label: `${data.type === 'SALE' ? 'Venta' : 'Préstamo'} — ${data.customerName}`,
           },

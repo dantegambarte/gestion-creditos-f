@@ -5,7 +5,9 @@ import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
 import { InputTextModule } from 'primeng/inputtext';
 import { TooltipModule } from 'primeng/tooltip';
+import { AuthServiceBase } from '../../../../../core/auth/auth-service.base';
 import { AppError } from '../../../../../core/models/app-error';
+import { UserRoleEnum } from '../../../../../core/models/types/user-role';
 import { UsersService } from '../../../../admin/users/users.service';
 import { CustomerDetail, CustomerUpdatePayload } from '../../../models/customer.model';
 import { CustomersService } from '../../customers.service';
@@ -17,7 +19,7 @@ import { CustomersService } from '../../customers.service';
 })
 export class ClientEditFormComponent implements OnInit {
   @Input() customer!: CustomerDetail;
-  /** Emite el cliente actualizado para que el padre sincronice su estado. */
+  /** Emite al guardar (respuesta parcial del backend) para que el padre recargue el cliente. */
   @Output() updated = new EventEmitter<CustomerDetail>();
   /** Emite cuando el usuario cancela sin guardar. */
   @Output() cancelled = new EventEmitter<void>();
@@ -31,10 +33,29 @@ export class ClientEditFormComponent implements OnInit {
   private readonly usersService = inject(UsersService);
   private readonly msg = inject(MessageService);
   private readonly fb = inject(FormBuilder);
+  private readonly auth = inject(AuthServiceBase);
 
+  /**
+   * Solo el Admin asigna el cobrador (el listado de cobradores es exclusivo de Admin).
+   */
+  get canAssignCollector(): boolean {
+    return this.auth.hasRole(UserRoleEnum.ADMIN);
+  }
+
+  /**
+   * True si la API devolvió la dirección; si no vino, no se muestra ni se envía
+   * para no borrar un dato que el usuario nunca vio.
+   */
+  get hasAddress(): boolean {
+    return this.customer.address !== undefined;
+  }
+
+  /**
+   * Arma el formulario y, solo para Admin, carga los cobradores.
+   */
   ngOnInit(): void {
     this.buildForm();
-    this.loadCollectors();
+    if (this.canAssignCollector) this.loadCollectors();
   }
 
   /** Verifica si un campo del formulario tiene errores visibles. */
@@ -74,9 +95,9 @@ export class ClientEditFormComponent implements OnInit {
   }
 
   /**
-   * Envía el formulario y emite el cliente actualizado al padre.
+   * Envía el formulario y avisa al padre que se guardó.
    * Los campos opcionales vaciados se envían como '' (el backend usa COALESCE y
-   * solo ignora null/undefined) y el cobrador desasignado como null.
+   * solo ignora null/undefined) y el cobrador desasignado como null (solo Admin).
    */
   onSubmit(): void {
     if (this.editForm.invalid) {
@@ -88,10 +109,10 @@ export class ClientEditFormComponent implements OnInit {
     const raw = this.editForm.getRawValue();
     const payload: CustomerUpdatePayload = {
       fullName: raw.fullName,
-      address: raw.address ?? '',
+      ...(this.hasAddress ? { address: raw.address ?? '' } : {}),
       phone: raw.phone ?? '',
       email: raw.email ?? '',
-      assignedCollectorId: raw.assignedCollectorId || null,
+      ...(this.canAssignCollector ? { assignedCollectorId: raw.assignedCollectorId || null } : {}),
       // Solo se envía el DNI si cambió (evita writes y validaciones innecesarias).
       ...(raw.dni !== this.customer.dni ? { dni: raw.dni } : {}),
     };
@@ -108,7 +129,7 @@ export class ClientEditFormComponent implements OnInit {
       },
       error: (err: AppError) => {
         this.saving = false;
-        if (err.status === 404) {
+        if (err.status === 404 && this.canAssignCollector) {
           this.editForm.get('assignedCollectorId')!.setErrors({ serverError: err.message });
           this.editForm.get('assignedCollectorId')!.markAsDirty();
         } else if (err.status === 409) {
@@ -131,14 +152,17 @@ export class ClientEditFormComponent implements OnInit {
     });
   }
 
+  /**
+   * Construye el formulario reactivo con los datos actuales del cliente.
+   */
   private buildForm(): void {
     this.editForm = this.fb.group({
       fullName: [
         this.customer.fullName,
         [Validators.required, Validators.minLength(3), Validators.maxLength(150)],
       ],
-      // DNI editable solo por Admin (esta pantalla ya es admin). Mismas reglas
-      // que el alta: 7-9 dígitos numéricos.
+      // DNI editable por Admin, vendedor y mixto. Mismas reglas que el alta:
+      // 7-9 dígitos numéricos.
       dni: [
         this.customer.dni,
         [

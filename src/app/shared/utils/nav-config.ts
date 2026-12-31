@@ -166,4 +166,11 @@ export const NAV_CONFIG: NavItem[] = [
     route: `/collector/${AppRoutes.SIMULATOR}`,
     requiredRoles: ['COLLECTOR'],
   },
+  // Va al final para no desplazar los cuatro accesos de la barra inferior mobile (#239).
+  {
+    label: 'Clientes',
+    icon: 'pi pi-users',
+    route: `/seller/${AppRoutes.CLIENTS}`,
+    requiredRoles: ['COLLECTOR'],
+  },
 ];

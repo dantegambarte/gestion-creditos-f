@@ -26,6 +26,7 @@ import { CustomersService } from '../../features/seller/clients/customers.servic
 import { Customer } from '../../features/seller/models/customer.model';
 import { AppRoutes } from '../models/enums/routes.enum';
 import { ListUrlFilters, UrlFilterParams } from '../utils/list-url-filters.util';
+import { buildWhatsAppUrl } from '../utils/whatsapp-link.util';
 import { Client } from '../models/interface/client';
 import { ClientCreateDialogComponent } from './client-create-dialog/client-create-dialog.component';
 import { ClientEditDialogComponent } from './client-edit-dialog/client-edit-dialog.component';
@@ -292,14 +293,11 @@ export class ClientsComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Abre WhatsApp con el número del cliente, limpiando caracteres no numéricos salvo el '+' inicial.
+   * Abre WhatsApp con el número normalizado del cliente y un saludo pre-cargado.
    * @param {string} phone - Teléfono del cliente.
+   * @param {string} name - Nombre que va en el saludo.
    */
   openWhatsApp(phone: string, name: string): void {
-    const clean = phone.startsWith('+')
-      ? '+' + phone.slice(1).replace(/\D/g, '')
-      : phone.replace(/\D/g, '');
-    const msg = encodeURIComponent(`Hola ${name}! `);
-    window.open(`https://wa.me/${clean}?text=${msg}`, '_blank');
+    window.open(buildWhatsAppUrl(phone, name), '_blank', 'noopener,noreferrer');
   }
 }
