@@ -117,7 +117,7 @@ describe('LiquidationExportService (#243)', () => {
         '07/12/2026 al 12/12/2026',
         'Total comisiones',
         '$ 12.000,30',
-        '28/12/2026 al 03/01/2027',
+        '28/12/2026 al 02/01/2027',
         '$ 20.000,20',
         'Total pagado',
         '$ 32.000,50',
@@ -377,7 +377,7 @@ describe('LiquidationExportService (#243)', () => {
       expect(at(2, 'Fecha de pago').numFmt).toBe('dd/mm/yyyy');
       expect(at(2, 'Total').value).toBe(32000.5);
       expect(at(2, 'Total').numFmt).toContain('$');
-      expect(at(2, 'Semana del sueldo').value).toBe('28/12/2026 al 03/01/2027');
+      expect(at(2, 'Semana del sueldo').value).toBe('28/12/2026 al 02/01/2027');
       expect(at(4, 'Total').value).toBe(64001);
       expect(at(4, 'Comisiones').value).toBe(24000.6);
       expect(at(4, 'Sueldo').value).toBe(40000.4);
@@ -446,7 +446,7 @@ describe('LiquidationExportService (#243)', () => {
       expect(rows[head + 2][0]).toBe('Bruno');
       expect(rows.slice(head + 3).map((r) => [r[0], r[column]])).toEqual([
         ['Total comisiones', 12000.3],
-        ['Sueldo (semana 28/12/2026 al 03/01/2027)', 20000.2],
+        ['Sueldo (semana 28/12/2026 al 02/01/2027)', 20000.2],
         ['Total pagado', 32000.5],
       ]);
       expect(sheet.lastRow!.getCell(column + 1).numFmt).toContain('$');

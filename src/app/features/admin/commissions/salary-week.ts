@@ -1,4 +1,8 @@
-/** Semana del sueldo (#243): de lunes a domingo, según la hora de Argentina. */
+/**
+ * Semana del sueldo (#243), según la hora de Argentina. Empieza el lunes y un
+ * domingo cuenta en la semana que empezó el lunes anterior. Se muestra de lunes
+ * a sábado, como el ciclo semanal de las comisiones.
+ */
 
 import { argentinaIsoDate } from './argentina-day';
 
@@ -21,12 +25,12 @@ export function currentSalaryWeek(now = new Date()): string {
 
 /**
  * @param {string} monday - lunes de la semana, YYYY-MM-DD
- * @returns {string} "28/12/2026 al 03/01/2027"
+ * @returns {string} "28/12/2026 al 02/01/2027"
  */
 export function salaryWeekLabel(monday: string): string {
   const start = Date.parse(`${monday.slice(0, 10)}T00:00:00Z`);
   const format = (time: number) => toIso(time).split('-').reverse().join('/');
-  return `${format(start)} al ${format(start + 6 * DAY)}`;
+  return `${format(start)} al ${format(start + 5 * DAY)}`;
 }
 
 /**

@@ -15,8 +15,8 @@ describe('semana del sueldo (hora de Argentina, #243)', () => {
     });
   }
 
-  it('la etiqueta va de lunes a domingo y cruza el año', () => {
-    expect(salaryWeekLabel('2026-12-28')).toBe('28/12/2026 al 03/01/2027');
+  it('la etiqueta va de lunes a sábado y cruza el año', () => {
+    expect(salaryWeekLabel('2026-12-28')).toBe('28/12/2026 al 02/01/2027');
   });
 
   const now = new Date('2027-01-06T12:00:00-03:00');
@@ -26,15 +26,15 @@ describe('semana del sueldo (hora de Argentina, #243)', () => {
     expect(options.length).toBe(12);
     expect(options[0]).toEqual({
       value: '2027-01-04',
-      label: 'Actual: 04/01/2027 al 10/01/2027',
+      label: 'Actual: 04/01/2027 al 09/01/2027',
     });
-    expect(options[1].label).toBe('28/12/2026 al 03/01/2027');
+    expect(options[1].label).toBe('28/12/2026 al 02/01/2027');
     expect(options[11].value).toBe('2026-10-19');
   });
 
   it('agrega la guardada si es más vieja, sin repetir', () => {
     const options = salaryWeekOptions(['2026-08-03', '2026-12-28', null, '2026-08-03'], now);
     expect(options.length).toBe(13);
-    expect(options[12]).toEqual({ value: '2026-08-03', label: '03/08/2026 al 09/08/2026' });
+    expect(options[12]).toEqual({ value: '2026-08-03', label: '03/08/2026 al 08/08/2026' });
   });
 });

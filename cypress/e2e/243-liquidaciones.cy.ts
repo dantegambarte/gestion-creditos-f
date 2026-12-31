@@ -258,14 +258,14 @@ describe('Liquidaciones de comisiones (#243)', () => {
         cy.get('[data-cy="include-salary"]').check();
         cy.get('[data-cy="salary-week"]').should(
           'contain.text',
-          'Actual: 28/12/2026 al 03/01/2027',
+          'Actual: 28/12/2026 al 02/01/2027',
         );
         labelFits();
         cy.get('[data-cy="salary-week"] .p-dropdown').invoke('outerHeight').should('be.gte', 40);
         if (width < 768) {
           cy.get('[data-cy="salary-week"] .p-dropdown').invoke('outerHeight').should('be.gte', 44);
         }
-        chooseWeek('21/12/2026 al 27/12/2026');
+        chooseWeek('21/12/2026 al 26/12/2026');
         noHorizontalScroll();
         cy.get('[data-cy="salary-week"]').scrollIntoView();
         cy.screenshot(`semana-sueldo-${width}`, { capture: 'viewport' });
@@ -283,7 +283,7 @@ describe('Liquidaciones de comisiones (#243)', () => {
         cy.get('[data-cy="salary-week"]').should('contain.text', 'Actual:');
         cy.get('[data-cy="pay-now"] button').click();
         cy.get('[data-cy="confirm-dialog"] [data-cy="salary-week"]')
-          .should('contain.text', 'Actual: 28/12/2026 al 03/01/2027')
+          .should('contain.text', 'Actual: 28/12/2026 al 02/01/2027')
           .scrollIntoView();
         labelFits();
         noHorizontalScroll();
