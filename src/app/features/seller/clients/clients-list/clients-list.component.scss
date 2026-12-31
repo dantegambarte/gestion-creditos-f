@@ -17,3 +17,16 @@
   padding-left: 2.75rem !important;
   padding-right: 0.875rem !important;
 }
+
+:host ::ng-deep .seller-clients-whatsapp.p-button {
+  width: 2rem;
+  height: 2rem;
+  min-width: 2rem;
+  padding: 0;
+}
+
+:host ::ng-deep .seller-clients-whatsapp--mobile.p-button {
+  width: 3rem;
+  height: 3rem;
+  min-width: 3rem;
+}
