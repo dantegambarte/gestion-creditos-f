@@ -159,7 +159,7 @@
     @if (showEditForm) {
       <app-client-edit-form
         [customer]="customer"
-        (updated)="onEditUpdated()"
+        (updated)="onEditUpdated($event)"
         (cancelled)="onEditCancelled()"
       />
     }

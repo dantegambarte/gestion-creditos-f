@@ -132,11 +132,7 @@ export class ClientDetailComponent implements OnInit {
     this.error = null;
     this.customersService.getById(this.customerId).subscribe({
       next: (data) => {
-        this.customer = data;
-        this.header.set([
-          { label: 'Clientes', route: this.clientsBaseRoute },
-          { label: data.fullName },
-        ]);
+        this.showCustomer(data);
         this.loadCredits(data.id);
         this.loading = false;
       },
@@ -149,29 +145,40 @@ export class ClientDetailComponent implements OnInit {
 
   /**
    * Refresca los datos del cliente tras acciones que modifican su estado.
-   * Si falla, se conserva el cliente que ya estaba en pantalla.
+   * Si falla, se conserva el cliente que ya estaba en pantalla y se avisa.
    * @param {Function} onLoaded - acción a ejecutar cuando llega el cliente actualizado
-   * @param {Function} onError - acción a ejecutar si la recarga falla
    */
-  refresh(onLoaded?: () => void, onError?: (err: AppError) => void): void {
+  refresh(onLoaded?: () => void): void {
     this.reloading = true;
     this.customersService.getById(this.customerId).subscribe({
       next: (data) => {
         this.reloading = false;
         this.customerStale = false;
-        this.customer = data;
-        this.header.set([
-          { label: 'Clientes', route: this.clientsBaseRoute },
-          { label: data.fullName },
-        ]);
+        this.showCustomer(data);
         this.loadCredits(data.id);
         onLoaded?.();
       },
-      error: (err: AppError) => {
+      error: () => {
         this.reloading = false;
-        onError?.(err);
+        this.messageService.add({
+          severity: 'warn',
+          summary: 'No se pudo recargar',
+          detail: 'La pantalla puede mostrar datos del cliente desactualizados.',
+        });
       },
     });
+  }
+
+  /**
+   * Muestra el cliente en pantalla y actualiza el encabezado con su nombre.
+   * @param {CustomerDetail} customer - cliente a mostrar
+   */
+  private showCustomer(customer: CustomerDetail): void {
+    this.customer = customer;
+    this.header.set([
+      { label: 'Clientes', route: this.clientsBaseRoute },
+      { label: customer.fullName },
+    ]);
   }
 
   /**
@@ -200,22 +207,29 @@ export class ClientDetailComponent implements OnInit {
   enterEditMode(): void {
     if (!this.customer || this.reloading) return;
     if (this.customerStale) {
-      this.refresh(
-        () => (this.showEditForm = true),
-        (err) => this.handleActionError(err),
-      );
+      this.refresh(() => (this.showEditForm = true));
       return;
     }
     this.showEditForm = true;
   }
 
   /**
-   * Oculta el formulario y recarga el cliente: la respuesta del guardado es parcial
-   * (sin cobrador, portal ni fecha de alta) y no debe reemplazar al cliente completo.
+   * Oculta el formulario, muestra los datos guardados y recarga el cliente.
+   * La respuesta del guardado es parcial: solo se toman los datos editables y el
+   * estado; el cobrador, el portal y la fecha de alta se conservan.
+   * @param {CustomerDetail} saved - respuesta del guardado
    */
-  onEditUpdated(): void {
+  onEditUpdated(saved: CustomerDetail): void {
     this.showEditForm = false;
     this.customerStale = true;
+    if (this.customer) {
+      const fields = ['fullName', 'dni', 'phone', 'email', 'address', 'status'] as const;
+      // Un campo ausente (oculto por rol) no borra el valor actual; null sí lo borra.
+      const changes = Object.fromEntries(
+        fields.filter((f) => saved[f] !== undefined).map((f) => [f, saved[f]]),
+      );
+      this.showCustomer({ ...this.customer, ...changes });
+    }
     this.refresh();
   }
 

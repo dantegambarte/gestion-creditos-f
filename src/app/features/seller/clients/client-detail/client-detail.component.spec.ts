@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
+import { MessageService } from 'primeng/api';
 import { AuthServiceBase } from '../../../../core/auth/auth-service.base';
 import { Credit } from '../../models/credit.model';
 import { UserRole } from '../../../../core/models/types/user-role';
@@ -93,6 +94,11 @@ describe('ClientDetailComponent (ficha ruteada de cliente)', () => {
 });
 
 describe('ClientDetailComponent edición por rol (#237)', () => {
+  const RELOAD_WARNING = {
+    severity: 'warn',
+    summary: 'No se pudo recargar',
+    detail: 'La pantalla puede mostrar datos del cliente desactualizados.',
+  };
   const FULL = {
     id: 'cust-001',
     fullName: 'Ana García',
@@ -102,6 +108,21 @@ describe('ClientDetailComponent edición por rol (#237)', () => {
     collectorName: 'Cobrador Uno',
     createdAt: '2024-01-15T00:00:00Z',
   } as CustomerDetail;
+
+  /** Respuesta del PUT ya mapeada: parcial, sin cobrador, portal ni fecha de alta. */
+  const SAVED = {
+    id: 'cust-001',
+    fullName: 'Ana Nueva',
+    dni: '87654321',
+    status: 'ACTIVE',
+    phone: '',
+    email: 'ana@example.com',
+    address: undefined,
+    collectorId: undefined,
+    collectorName: undefined,
+    portalEnabled: undefined,
+    createdAt: undefined,
+  } as unknown as CustomerDetail;
 
   let getById: jasmine.Spy<() => Observable<CustomerDetail>>;
 
@@ -162,10 +183,10 @@ describe('ClientDetailComponent edición por rol (#237)', () => {
     getById.and.returnValue(reload);
     component.enterEditMode();
 
-    component.onEditUpdated();
+    component.onEditUpdated(SAVED);
 
     expect(component.showEditForm).toBeFalse();
-    expect(component.customer).toEqual(FULL);
+    expect(component.customer?.collectorId).toBe('col-1');
     expect(getById).toHaveBeenCalledTimes(2);
     component.enterEditMode();
     expect(component.showEditForm).toBeFalse();
@@ -181,9 +202,9 @@ describe('ClientDetailComponent edición por rol (#237)', () => {
   it('si la recarga falla, Editar reintenta antes de abrir el formulario', () => {
     const component = render('SELLER').componentInstance;
     getById.and.returnValue(throwError(() => ({ status: 500, message: 'x' })));
-    component.onEditUpdated();
+    component.onEditUpdated(SAVED);
 
-    expect(component.customer).toEqual(FULL);
+    expect(component.customer?.fullName).toBe('Ana Nueva');
     component.enterEditMode();
     expect(component.showEditForm).toBeFalse();
 
@@ -191,5 +212,56 @@ describe('ClientDetailComponent edición por rol (#237)', () => {
     component.enterEditMode();
     expect(component.customer?.fullName).toBe('Ana Nueva');
     expect(component.showEditForm).toBeTrue();
+  });
+
+  it('si la recarga falla muestra los datos guardados, conserva cobrador y portal y avisa', () => {
+    getById = jasmine.createSpy('getById');
+    const fixture = render('SELLER');
+    const component = fixture.componentInstance;
+    component.customer = { ...FULL, address: 'Calle 1', phone: '381', portalEnabled: true };
+    const toast = spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    getById.and.returnValue(throwError(() => ({ status: 500, message: 'x' })));
+
+    component.onEditUpdated(SAVED);
+    fixture.detectChanges();
+
+    expect(component.customer).toEqual({
+      ...FULL,
+      fullName: 'Ana Nueva',
+      dni: '87654321',
+      phone: '',
+      email: 'ana@example.com',
+      address: 'Calle 1',
+      portalEnabled: true,
+    });
+    expect(fixture.nativeElement.querySelector('h2').textContent).toContain('Ana Nueva');
+    expect(component.reloading).toBeFalse();
+    expect(toast).toHaveBeenCalledOnceWith(RELOAD_WARNING);
+  });
+
+  it('si la recarga responde, muestra los datos recargados sin aviso', () => {
+    const fixture = render('SELLER');
+    const component = fixture.componentInstance;
+    const toast = spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    getById.and.returnValue(of({ ...FULL, fullName: 'Ana Recargada' }));
+
+    component.onEditUpdated(SAVED);
+
+    expect(component.customer).toEqual({ ...FULL, fullName: 'Ana Recargada' });
+    expect(component.reloading).toBeFalse();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('una recarga fallida pedida por el panel del portal o un cambio de estado avisa', () => {
+    const fixture = render('ADMIN');
+    const component = fixture.componentInstance;
+    const toast = spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    getById.and.returnValue(throwError(() => ({ status: 500, message: 'x' })));
+
+    component.refresh();
+
+    expect(component.customer).toEqual(FULL);
+    expect(component.reloading).toBeFalse();
+    expect(toast).toHaveBeenCalledOnceWith(RELOAD_WARNING);
   });
 });
