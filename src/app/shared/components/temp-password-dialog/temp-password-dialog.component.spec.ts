@@ -29,6 +29,15 @@ describe('TempPasswordDialogComponent', () => {
     expect(openSpy.calls.mostRecent().args.slice(1)).toEqual(['_blank', 'noopener,noreferrer']);
   });
 
+  ['381 15 512-3456', '11 15 4444 5555'].forEach((phone) => {
+    it(`sends without recipient for the unrecognized phone "${phone}"`, () => {
+      const url = send(phone);
+
+      expect(url.pathname).toBe('/');
+      expect(url.searchParams.get('text')).toContain('Contraseña temporal: FakePass123');
+    });
+  });
+
   [null, '', 'sin datos'].forEach((phone) => {
     it(`opens without recipient when the phone is ${JSON.stringify(phone)}`, () => {
       send(phone);

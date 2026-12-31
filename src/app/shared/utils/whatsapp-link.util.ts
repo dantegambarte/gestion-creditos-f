@@ -1,9 +1,10 @@
 /**
  * Convierte un teléfono cargado a mano en el número internacional que espera wa.me,
- * tomando Argentina (celular, 549) como país por defecto. Si no reconoce el formato
- * devuelve solo los dígitos, sin adivinar.
+ * tomando Argentina (celular, 549) como país por defecto. Un número de otro país se
+ * respeta solo si empieza con "+" o "00". Si no reconoce el formato (por ejemplo, con
+ * el 15) devuelve una cadena vacía, sin adivinar el destinatario.
  * @param {string} phone - teléfono tal como está guardado
- * @returns {string} número solo con dígitos
+ * @returns {string} número solo con dígitos, o cadena vacía
  */
 export function toWhatsAppNumber(phone: string): string {
   const trimmed = phone.trim();
@@ -16,11 +17,12 @@ export function toWhatsAppNumber(phone: string): string {
   let national = (hasCountryCode ? digits.slice(2) : digits).replace(/^0+/, '');
   if (national.length === 11 && national.startsWith('9')) national = national.slice(1);
 
-  return national.length === 10 ? `549${national}` : digits;
+  return national.length === 10 ? `549${national}` : '';
 }
 
 /**
- * Arma el link de WhatsApp de un cliente con el saludo pre-cargado.
+ * Arma el link de WhatsApp de un cliente con el saludo pre-cargado. Si no reconoce el
+ * número, el link va sin destinatario para elegir el contacto en WhatsApp.
  * @param {string} phone - teléfono del cliente
  * @param {string} name - nombre que va en el saludo
  * @returns {string} URL de wa.me

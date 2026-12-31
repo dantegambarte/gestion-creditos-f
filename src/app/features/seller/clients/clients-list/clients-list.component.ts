@@ -157,7 +157,11 @@ export class ClientsListComponent implements OnInit, OnDestroy {
    */
   openWhatsApp(customer: Customer): void {
     if (!customer.phone) return;
-    window.open(buildWhatsAppUrl(customer.phone, customer.fullName), '_blank');
+    window.open(
+      buildWhatsAppUrl(customer.phone, customer.fullName),
+      '_blank',
+      'noopener,noreferrer',
+    );
   }
 
   /**

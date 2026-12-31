@@ -79,7 +79,12 @@ VIEWPORTS.forEach(([label, width, height]) => {
         .should('be.visible')
         .click();
 
-      cy.get('@open').should('have.been.calledOnceWith', WHATSAPP_URL, '_blank');
+      cy.get('@open').should(
+        'have.been.calledOnceWith',
+        WHATSAPP_URL,
+        '_blank',
+        'noopener,noreferrer',
+      );
     });
 
     if (mobile) {
@@ -116,7 +121,12 @@ VIEWPORTS.forEach(([label, width, height]) => {
 
       cy.get('.p-button-whatsapp:visible').should('have.length', 1).click();
 
-      cy.get('@open').should('have.been.calledOnceWith', WHATSAPP_URL, '_blank');
+      cy.get('@open').should(
+        'have.been.calledOnceWith',
+        WHATSAPP_URL,
+        '_blank',
+        'noopener,noreferrer',
+      );
     });
   });
 });

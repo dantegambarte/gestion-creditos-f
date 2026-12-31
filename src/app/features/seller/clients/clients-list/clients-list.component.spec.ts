@@ -159,8 +159,22 @@ describe('ClientsListComponent — botón de WhatsApp (#237)', () => {
       expect(openSpy).toHaveBeenCalledOnceWith(
         'https://wa.me/5493810000000?text=Hola%20Ana%20Garc%C3%ADa!%20',
         '_blank',
+        'noopener,noreferrer',
       );
     });
+  });
+
+  it('con un número no reconocido abre WhatsApp sin destinatario', async () => {
+    const openSpy = spyOn(window, 'open');
+    const host = await render('381 15 512-3456');
+
+    host.querySelector<HTMLButtonElement>(`${selectors[0]} button`)?.click();
+
+    expect(openSpy).toHaveBeenCalledOnceWith(
+      'https://wa.me/?text=Hola%20Ana%20Garc%C3%ADa!%20',
+      '_blank',
+      'noopener,noreferrer',
+    );
   });
 
   it('sin teléfono no muestra el botón', async () => {

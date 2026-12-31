@@ -298,6 +298,6 @@ export class ClientsComponent implements OnInit, OnDestroy {
    * @param {string} name - Nombre que va en el saludo.
    */
   openWhatsApp(phone: string, name: string): void {
-    window.open(buildWhatsAppUrl(phone, name), '_blank');
+    window.open(buildWhatsAppUrl(phone, name), '_blank', 'noopener,noreferrer');
   }
 }
