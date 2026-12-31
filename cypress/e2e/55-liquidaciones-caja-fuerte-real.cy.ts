@@ -505,60 +505,88 @@ describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', (
     );
   });
 
-  it('CASO 4 — liquidación duplicada en el mismo período: 409 (constraint único user_id+week_start+week_end)', () => {
+  // Se aceptan 409 y 201 en la segunda liquidación mientras el cambio de
+  // backend (#228) no esté en main/producción. En ninguno puede haber doble pago.
+  it('CASO 4 — segunda liquidación en la misma semana: nunca repite el sueldo ni las comisiones ya pagadas', () => {
+    const SALARY = 12345;
+    const liquidate = () =>
+      cy.apiRequest(
+        'POST',
+        '/commissions/liquidate',
+        { user_id: sellerId, payment_method: 'CASH' },
+        adminTok,
+      );
+    type Liquidation = ApiData<{
+      commissions_total: number;
+      salary_amount: number;
+      total_paid: number;
+    }>;
+
     resetToday(adminTok).then(() => openSession(adminTok, 10000));
+    cy.apiRequest('PUT', `/commissions/salary/${sellerId}`, { weekly_amount: SALARY }, adminTok)
+      .its('status')
+      .should('eq', 200);
 
-    ensurePendingCommission(adminTok, sellerTok, sellerId).then(
-      (firstPending) => {
-        if (firstPending <= 0) {
-          cy.log(
-            'Sin catálogo vendible (producto+tasa+stock) — saltando CASO 4',
-          );
-          return;
-        }
-
-        getGeneralCashAccount(adminTok).then((account) => {
-          adjustGeneralCash(adminTok, account.id, 'IN', firstPending).then(
-            () => {
-              cy.apiRequest(
-                'POST',
-                '/commissions/liquidate',
-                { user_id: sellerId, payment_method: 'CASH' },
-                adminTok,
-              )
-                .its('status')
-                .should('eq', 201);
-            },
-          );
+    ensurePendingCommission(adminTok, sellerTok, sellerId).then((firstPending) => {
+      getGeneralCashAccount(adminTok).then((account) => {
+        adjustGeneralCash(adminTok, account.id, 'IN', firstPending + SALARY);
+        liquidate().then((res) => {
+          expect(res.status, JSON.stringify(res.body)).to.eq(201);
+          const { data } = res.body as Liquidation;
+          expect(Number(data.salary_amount)).to.be.closeTo(SALARY, 0.01);
+          expect(Number(data.commissions_total)).to.be.closeTo(firstPending, 0.01);
+          expect(Number(data.total_paid)).to.be.closeTo(firstPending + SALARY, 0.01);
+        });
+        pendingCommissionsTotal(adminTok, sellerId).then((remaining) => {
+          expect(remaining, 'la primera comisión quedó paga').to.eq(0);
         });
 
-        // Segunda comisión, misma semana (se generó "hoy" igual que la primera).
-        ensurePendingCommission(adminTok, sellerTok, sellerId).then(
-          (secondPending) => {
-            if (secondPending <= 0) {
-              cy.log('No se pudo generar segunda comisión — saltando CASO 4');
-              return;
-            }
+        // Segunda comisión en la misma semana. Se fondea también el sueldo para
+        // que un pago repetido no quede oculto por un rechazo de saldo.
+        ensurePendingCommission(adminTok, sellerTok, sellerId).then((secondPending) => {
+          adjustGeneralCash(adminTok, account.id, 'IN', secondPending + SALARY);
+          getGeneralCashAccount(adminTok).then((before) => {
+            liquidate().then((res) => {
+              expect(res.status, JSON.stringify(res.body)).to.be.oneOf([201, 409]);
 
-            getGeneralCashAccount(adminTok).then((account) => {
-              adjustGeneralCash(adminTok, account.id, 'IN', secondPending).then(
-                () => {
-                  cy.apiRequest(
-                    'POST',
-                    '/commissions/liquidate',
-                    { user_id: sellerId, payment_method: 'CASH' },
-                    adminTok,
-                  ).then((res) => {
-                    expect(res.status, JSON.stringify(res.body)).to.eq(409);
-                    expect(res.body.message).to.match(/ya fue liquidado/i);
-                  });
-                },
-              );
+              if (res.status === 409) {
+                expect(res.body.message).to.match(/ya fue liquidado/i);
+                getGeneralCashAccount(adminTok).then((after) => {
+                  expect(Number(after.current_balance)).to.be.closeTo(
+                    Number(before.current_balance),
+                    0.01,
+                  );
+                });
+                pendingCommissionsTotal(adminTok, sellerId).then((remaining) => {
+                  expect(remaining).to.be.closeTo(secondPending, 0.01);
+                });
+                return;
+              }
+
+              const { data } = res.body as Liquidation;
+              const expectedBalance = Number(before.current_balance) - secondPending;
+              expect(Number(data.salary_amount), 'el sueldo no se repite').to.eq(0);
+              expect(Number(data.commissions_total)).to.be.closeTo(secondPending, 0.01);
+              expect(Number(data.total_paid)).to.be.closeTo(secondPending, 0.01);
+              getGeneralCashAccount(adminTok).then((after) => {
+                expect(Number(after.current_balance)).to.be.closeTo(expectedBalance, 0.01);
+              });
+              pendingCommissionsTotal(adminTok, sellerId).then((remaining) => {
+                expect(remaining).to.eq(0);
+              });
+
+              // Sin comisiones nuevas, una tercera liquidación no paga nada.
+              liquidate().then((third) => {
+                expect(third.status, JSON.stringify(third.body)).to.eq(409);
+              });
+              getGeneralCashAccount(adminTok).then((after) => {
+                expect(Number(after.current_balance)).to.be.closeTo(expectedBalance, 0.01);
+              });
             });
-          },
-        );
-      },
-    );
+          });
+        });
+      });
+    });
   });
 
   it('CASO 5 — rol no liquidable (ADMIN): 409 "Solo se pueden liquidar Vendedores y Cobradores"', () => {
