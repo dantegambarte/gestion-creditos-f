@@ -313,6 +313,22 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
     expect(checks.every((c) => c.disabled)).toBeTrue();
   });
 
+  it('sin sueldo vigente lo avisa al pagar y al editar una pendiente con sueldo (#244)', () => {
+    const saved = { ...liquidation('l1', 'PENDING'), salaryAmount: 800, totalPaid: 1100 };
+    api.getLiquidation.and.returnValue(of({ ...saved, commissions: [] }));
+
+    component.actions.openPay(saved);
+    fixture.detectChanges();
+    expect(all('[data-cy="confirm-salary-dropped"]')[0].textContent).toContain('$800');
+    expect(all('[data-cy="confirm-total"]')[0].textContent).toContain('$300');
+
+    component.actions.close();
+    component.list.openEdit(saved);
+    fixture.detectChanges();
+    expect(all('[data-cy="edit-salary-dropped"]')[0].textContent).toContain('$800');
+    expect(all('[data-cy="edit-include-salary"]').length).toBe(0);
+  });
+
   it('exportar: solo las pagadas, y el listado pide elegir empleado', () => {
     openLiquidations();
     const [pendingRow, paidRow] = all('[data-cy="liquidation-row"]');

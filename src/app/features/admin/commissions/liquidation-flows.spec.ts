@@ -268,20 +268,44 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
       expect(actions.canConfirm()).toBeFalse();
     });
 
-    for (const status of [0, 404]) {
-      it(`si la lectura falla (${status}), conserva el total guardado`, () => {
-        api.getSalary.and.returnValue(throwError(() => ({ status, message: 'x' })));
+    it('si la lectura falla, conserva el total guardado', () => {
+      api.getSalary.and.returnValue(throwError(() => ({ status: 0, message: 'x' })));
+      actions.openPay(saved);
+      expect(actions.total()).toBe(1100);
+      expect(actions.request()?.salaryChange).toBeUndefined();
+      expect(actions.request()?.salaryDropped).toBeUndefined();
+      expect(actions.canConfirm()).toBeTrue();
+    });
+
+    // El back respondería SALARY_NOT_AVAILABLE en cada intento (#244).
+    const withoutSalary: [string, () => Observable<Salary>][] = [
+      ['empleado inactivo o sin sueldo (404)', () => throwError(() => ({ status: 404 }))],
+      ['sueldo dado de baja', () => of({ userId: 'u1', weeklyAmount: 1000, active: false })],
+    ];
+    for (const [why, read] of withoutSalary) {
+      it(`sin sueldo vigente (${why}) paga sin el guardado y lo avisa`, () => {
+        api.getSalary.and.callFake(read);
+        api.payLiquidation.and.returnValue(of(pending));
         actions.openPay(saved);
-        expect(actions.total()).toBe(1100);
+        expect(actions.request()?.salaryDropped).toBe(800);
         expect(actions.request()?.salaryChange).toBeUndefined();
-        expect(actions.canConfirm()).toBeTrue();
+        expect(actions.salaryAmount()).toBe(0);
+        expect(actions.total()).toBe(300);
+        actions.confirm();
+        expect(api.payLiquidation).toHaveBeenCalledOnceWith('l1', {
+          paymentMethod: 'CASH',
+          expectedTotal: 300,
+          includeSalary: false,
+        });
       });
     }
 
-    it('sin sueldo vigente (inactivo) conserva el total guardado', () => {
-      api.getSalary.and.returnValue(of({ userId: 'u1', weeklyAmount: 1000, active: false }));
-      actions.openPay(saved);
-      expect(actions.total()).toBe(1100);
+    it('si era solo de sueldo y ya no tiene, no deja pagar', () => {
+      api.getSalary.and.returnValue(throwError(() => ({ status: 404 })));
+      actions.openPay({ ...saved, commissionsTotal: 0, commissionsCount: 0, totalPaid: 800 });
+      expect(actions.request()?.salaryDropped).toBe(800);
+      expect(actions.total()).toBe(0);
+      expect(actions.canConfirm()).toBeFalse();
     });
 
     it('ignora la respuesta atrasada si se cerró o se abrió otra', () => {
@@ -306,6 +330,24 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
       api.getLiquidation.and.returnValue(of({ ...saved, commissions: [] }));
       list.openEdit(saved);
       expect(list.editSalary()).toBe(1000);
+      expect(list.editSalaryDropped()).toBe(0);
+    });
+
+    it('al editar sin sueldo vigente lo avisa, lo desmarca y guarda sin sueldo', () => {
+      api.getSalary.and.returnValue(throwError(() => ({ status: 404 })));
+      api.getLiquidation.and.returnValue(
+        of({ ...saved, commissions: [commission('c9', 'u1', 10)] }),
+      );
+      api.updateLiquidation.and.returnValue(of(pending));
+      list.openEdit(saved);
+      expect(list.editSalaryDropped()).toBe(800);
+      expect(list.editSalary()).toBe(0);
+      expect(list.editIncludeSalary()).toBeFalse();
+      list.saveEdit();
+      expect(api.updateLiquidation).toHaveBeenCalledOnceWith('l1', {
+        commissionIds: ['c9'],
+        includeSalary: false,
+      });
     });
   });
 
@@ -486,6 +528,18 @@ describe('Liquidaciones: selección, pago y errores (#243)', () => {
       expect(list.editSalaryUnknown()).toBeFalse();
       expect(list.editSalary()).toBe(1000);
       expect([...list.editSelectedIds()]).toEqual(['c9', 'c1']);
+      expect(list.canSaveEdit()).toBeTrue();
+    });
+
+    it('si al reintentar ya no tiene sueldo, lo avisa y lo desmarca', () => {
+      api.getSalary.and.returnValue(fails(0));
+      open(saved);
+      expect(list.editIncludeSalary()).toBeTrue();
+      api.getSalary.and.returnValue(fails(404));
+      list.retryEditSalary();
+      expect(list.editSalaryUnknown()).toBeFalse();
+      expect(list.editSalaryDropped()).toBe(800);
+      expect(list.editIncludeSalary()).toBeFalse();
       expect(list.canSaveEdit()).toBeTrue();
     });
 

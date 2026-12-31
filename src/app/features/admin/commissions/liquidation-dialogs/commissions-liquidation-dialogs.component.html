@@ -50,6 +50,21 @@
         </p>
       }
 
+      @if (request.salaryDropped) {
+        <p
+          class="rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
+          role="alert"
+          data-cy="confirm-salary-dropped"
+        >
+          El empleado ya no tiene sueldo para liquidar: se paga sin el sueldo guardado ({{
+            formatCurrency(request.salaryDropped)
+          }}).
+          @if (!request.commissionsCount) {
+            Como era solo de sueldo, no queda nada para pagar: cancelá la liquidación.
+          }
+        </p>
+      }
+
       @if (request.kind === 'pay' && salaryUnknown) {
         <div
           class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
@@ -313,6 +328,17 @@
               (onClick)="editSalaryRetried.emit()"
             />
           </div>
+        }
+        @if (editSalaryDropped > 0) {
+          <p
+            class="rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
+            role="alert"
+            data-cy="edit-salary-dropped"
+          >
+            El empleado ya no tiene sueldo para liquidar. Al guardar se quita el sueldo guardado ({{
+              formatCurrency(editSalaryDropped)
+            }}).
+          </p>
         }
         @if (editSalary > 0) {
           <label class="flex cursor-pointer items-center gap-2 text-sm">
