@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { FormatService } from '../../../core/services/format.service';
 import { HeaderService } from '../../../core/services/header.service';
+import { CompanySettingsService } from '../config/services/company-settings.service';
 import { UsersService } from '../users/users.service';
 import { CommissionsComponent } from './commissions.component';
 import { CommissionsService } from './commissions.service';
@@ -31,6 +32,7 @@ describe('CommissionsComponent', () => {
       providers: [
         { provide: CommissionsService, useValue: commissionsSpy },
         { provide: UsersService, useValue: usersSpy },
+        { provide: CompanySettingsService, useValue: {} },
         {
           provide: HeaderService,
           useValue: jasmine.createSpyObj('HeaderService', ['set', 'reset']),

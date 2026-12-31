@@ -2,6 +2,8 @@ import { Injectable, inject, signal } from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { firstValueFrom } from 'rxjs';
 
+import { CompanyData } from '../config/models/interfaces/company-settings.model';
+import { CompanySettingsService } from '../config/services/company-settings.service';
 import { AdminLiquidation } from '../models/commission.model';
 import { CommissionsService } from './commissions.service';
 import {
@@ -20,6 +22,7 @@ export class LiquidationExportFacade {
   private readonly files = inject(LiquidationExportService);
   private readonly list = inject(LiquidationsFacade);
   private readonly msg = inject(MessageService);
+  private readonly companyApi = inject(CompanySettingsService);
 
   readonly exporting = signal(false);
 
@@ -30,10 +33,13 @@ export class LiquidationExportFacade {
   exportOne(liq: AdminLiquidation, format: ExportFormat): Promise<void> {
     if (liq.status !== 'PAID') return Promise.resolve();
     return this.run(async () => {
-      const detail = await firstValueFrom(this.api.getLiquidation(liq.id));
+      const [detail, company] = await Promise.all([
+        firstValueFrom(this.api.getLiquidation(liq.id)),
+        this.readCompany(),
+      ]);
       if (detail.status !== 'PAID') return this.fail('La liquidación no está pagada.');
       if (!detail.commissions) return this.fail(MISSING_DETAIL);
-      await this.files.exportOne(detail, format);
+      await this.files.exportOne(detail, format, this.companyData(company));
     });
   }
 
@@ -47,15 +53,18 @@ export class LiquidationExportFacade {
     if (!userId || this.list.status() !== 'PAID') return Promise.resolve();
     const range = this.list.appliedRange();
     return this.run(async () => {
-      const { items } = await firstValueFrom(
-        this.api.getAdminLiquidations({
-          status: 'PAID',
-          userId,
-          ...(range.dateFrom ? { dateFrom: range.dateFrom } : {}),
-          ...(range.dateTo ? { dateTo: range.dateTo } : {}),
-          includeCommissions: true,
-        }),
-      );
+      const [{ items }, company] = await Promise.all([
+        firstValueFrom(
+          this.api.getAdminLiquidations({
+            status: 'PAID',
+            userId,
+            ...(range.dateFrom ? { dateFrom: range.dateFrom } : {}),
+            ...(range.dateTo ? { dateTo: range.dateTo } : {}),
+            includeCommissions: true,
+          }),
+        ),
+        this.readCompany(),
+      ]);
       if (!items.length) {
         this.msg.add({
           severity: 'info',
@@ -66,8 +75,29 @@ export class LiquidationExportFacade {
         return;
       }
       if (items.some((l) => !l.commissions)) return this.fail(MISSING_DETAIL);
-      await this.files.exportList(items, range, format);
+      await this.files.exportList(items, range, format, this.companyData(company));
     });
+  }
+
+  /** Los datos de la empresa son opcionales: si no se pueden leer, no frenan el archivo. */
+  private readCompany(): Promise<{ data: CompanyData | null; failed: boolean }> {
+    return firstValueFrom(this.companyApi.get()).then(
+      (settings) => ({ data: settings?.company ?? null, failed: false }),
+      () => ({ data: null, failed: true }),
+    );
+  }
+
+  /** Avisa recién cuando el archivo se va a generar sin los datos. */
+  private companyData({ data, failed }: { data: CompanyData | null; failed: boolean }) {
+    if (failed) {
+      this.msg.add({
+        severity: 'warn',
+        summary: 'Aviso',
+        detail: 'No se pudieron cargar los datos de la empresa. El archivo sale sin ellos.',
+        life: 5000,
+      });
+    }
+    return data;
   }
 
   private async run(task: () => Promise<void>): Promise<void> {

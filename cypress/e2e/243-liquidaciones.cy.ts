@@ -493,7 +493,7 @@ describe('Liquidaciones de comisiones (#243)', () => {
         lastPaidRequest('include_commissions=true', 'user_id=u-1', 'date_to=2026-12-20');
         cy.readFile(`${name}.pdf`, 'latin1', { timeout: 15000 })
           .should('contain', 'Recib')
-          .and('contain', 'Total general');
+          .and('contain', 'Total pagado');
         cy.get('[data-cy="export-list-excel"] button').should('be.enabled').click();
         cy.readFile(`${name}.xlsx`, 'latin1', { timeout: 15000 }).should('match', /^PK/);
 

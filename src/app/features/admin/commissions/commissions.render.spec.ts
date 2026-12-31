@@ -5,6 +5,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { FormatService } from '../../../core/services/format.service';
 import { HeaderService } from '../../../core/services/header.service';
 import { AdminLiquidation, AdminLiquidationList, Commission } from '../models/commission.model';
+import { CompanySettingsService } from '../config/services/company-settings.service';
 import { UsersService } from '../users/users.service';
 import { CommissionsComponent } from './commissions.component';
 import { CommissionsService } from './commissions.service';
@@ -69,6 +70,7 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
         provideNoopAnimations(),
         { provide: CommissionsService, useValue: api },
         { provide: UsersService, useValue: users },
+        { provide: CompanySettingsService, useValue: {} },
         {
           provide: HeaderService,
           useValue: jasmine.createSpyObj('HeaderService', ['set', 'reset']),
@@ -354,6 +356,54 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
     component.list.setStatus('PAID');
     await settle();
     expect(inputs().some((i) => i.disabled)).toBeFalse();
+  });
+
+  it('"Incluye sueldo" es una marca visible en la tabla y en la tarjeta', () => {
+    const saved = {
+      ...liquidation('l1', 'PENDING'),
+      salaryAmount: 1000,
+      salaryWeekStart: '2026-12-28',
+    };
+    api.getAdminLiquidations.and.returnValue(of({ items: [saved], totalToPay: 300 }));
+    component.list.load();
+    openLiquidations();
+    for (const place of ['liquidation-row', 'admin-liquidations-mobile-card']) {
+      const tags = Array.from(all(`[data-cy="${place}"]`)[0].querySelectorAll('.p-tag'));
+      const tag = tags.find((t) => t.textContent!.trim() === 'Incluye sueldo');
+      expect(tag?.classList).withContext(place).toContain('p-tag-info');
+    }
+  });
+
+  it('los botones de exportar dicen qué exportan', () => {
+    openLiquidations();
+    const button = (cy: string) => all(`[data-cy="${cy}"] button`)[0];
+    expect(button('export-list-pdf').textContent).toContain('Exportar listado PDF');
+    expect(button('export-list-excel').textContent).toContain('Exportar listado Excel');
+    expect(button('liquidation-pdf').getAttribute('aria-label')).toBe('Exportar PDF');
+    expect(button('liquidation-excel').getAttribute('aria-label')).toBe('Exportar Excel');
+  });
+
+  it('las dos pestañas muestran el rol y siempre permiten filtrar', () => {
+    component.employees.register([{ userId: 'u1', userName: 'Vera Quintana', userRole: 'SELLER' }]);
+    const open = (selector: string) => {
+      fixture.detectChanges();
+      click(all(`[data-cy="${selector}"] .p-dropdown`)[0]);
+      const panel = document.querySelector('.p-dropdown-panel')!;
+      expect(panel.textContent).toContain('Vera Quintana · Vendedor');
+      expect(panel.querySelector('.p-dropdown-filter')).withContext(selector).not.toBeNull();
+      click(all(`[data-cy="${selector}"] .p-dropdown`)[0]);
+    };
+    open('available-employee-filter');
+    openLiquidations();
+    open('liquidations-employee-filter');
+    expect(component.employees.nameOf('u1')).toBe('Vera Quintana');
+  });
+
+  it('sin liquidaciones muestra el estado vacío', () => {
+    api.getAdminLiquidations.and.returnValue(of({ items: [], totalToPay: 0 }));
+    component.list.load();
+    openLiquidations();
+    expect(fixture.nativeElement.textContent).toContain('No hay liquidaciones para mostrar');
   });
 
   it('el detalle de una vieja sin vínculo dice la leyenda exacta', () => {
