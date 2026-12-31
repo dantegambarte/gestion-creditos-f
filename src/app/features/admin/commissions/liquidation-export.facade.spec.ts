@@ -3,6 +3,8 @@ import { MessageService } from 'primeng/api';
 import { Subject, of, throwError } from 'rxjs';
 
 import { AdminLiquidation, AdminLiquidationList } from '../models/commission.model';
+import { CompanySettings } from '../config/models/interfaces/company-settings.model';
+import { CompanySettingsService } from '../config/services/company-settings.service';
 import { UsersService } from '../users/users.service';
 import { CommissionEmployeesStore } from './commission-employees.store';
 import { CommissionsService } from './commissions.service';
@@ -25,6 +27,9 @@ describe('Filtro por fecha y exportación de liquidaciones (#243)', () => {
   let api: jasmine.SpyObj<CommissionsService>;
   let files: jasmine.SpyObj<LiquidationExportService>;
   let msg: jasmine.SpyObj<MessageService>;
+  let company: jasmine.SpyObj<CompanySettingsService>;
+  const data = { system_name: 'Comercio Ficticio' } as CompanySettings['company'];
+  const settings = { company: data } as CompanySettings;
   let list: LiquidationsFacade;
   let exporter: LiquidationExportFacade;
   const result = (items: AdminLiquidation[]) => of({ items, totalToPay: 0 });
@@ -42,6 +47,8 @@ describe('Filtro por fecha y exportación de liquidaciones (#243)', () => {
     files.exportOne.and.resolveTo();
     files.exportList.and.resolveTo();
     msg = jasmine.createSpyObj<MessageService>('MessageService', ['add']);
+    company = jasmine.createSpyObj<CompanySettingsService>('CompanySettingsService', ['get']);
+    company.get.and.returnValue(of(settings));
     TestBed.configureTestingModule({
       providers: [
         LiquidationsFacade,
@@ -50,6 +57,7 @@ describe('Filtro por fecha y exportación de liquidaciones (#243)', () => {
         { provide: CommissionsService, useValue: api },
         { provide: LiquidationExportService, useValue: files },
         { provide: MessageService, useValue: msg },
+        { provide: CompanySettingsService, useValue: company },
         { provide: UsersService, useValue: { list: () => of([]) } },
         { provide: LiquidationActionsFacade, useValue: {} },
       ],
@@ -113,6 +121,7 @@ describe('Filtro por fecha y exportación de liquidaciones (#243)', () => {
       [paid()],
       { dateFrom: '2026-12-01', dateTo: null },
       'pdf',
+      data,
     );
   });
 
@@ -194,10 +203,42 @@ describe('Filtro por fecha y exportación de liquidaciones (#243)', () => {
     api.getLiquidation.and.returnValue(of(paid()));
     await exporter.exportOne(paid({ commissions: undefined }), 'xlsx');
     expect(api.getLiquidation).toHaveBeenCalledOnceWith('l1');
-    expect(files.exportOne).toHaveBeenCalledOnceWith(paid(), 'xlsx');
+    expect(files.exportOne).toHaveBeenCalledOnceWith(paid(), 'xlsx', data);
 
     await exporter.exportOne(paid({ status: 'PENDING' }), 'pdf');
     expect(api.getLiquidation).toHaveBeenCalledTimes(1);
+  });
+
+  it('pide la empresa de nuevo en cada exportación', async () => {
+    list.setEmployee('u1');
+    api.getLiquidation.and.returnValue(of(paid()));
+    await exporter.exportOne(paid(), 'pdf');
+    await exporter.exportList('pdf');
+    expect(company.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('si no carga la empresa genera el archivo sin ella y avisa', async () => {
+    list.setEmployee('u1');
+    company.get.and.returnValue(throwError(() => ({ status: 500 })));
+    api.getLiquidation.and.returnValue(of(paid()));
+    const warning = {
+      severity: 'warn',
+      detail: 'No se pudieron cargar los datos de la empresa. El archivo sale sin ellos.',
+    };
+
+    await exporter.exportOne(paid(), 'pdf');
+    expect(files.exportOne).toHaveBeenCalledOnceWith(paid(), 'pdf', null);
+    expect(msg.add).toHaveBeenCalledOnceWith(jasmine.objectContaining(warning));
+
+    msg.add.calls.reset();
+    await exporter.exportList('xlsx');
+    expect(files.exportList).toHaveBeenCalledOnceWith(
+      [paid()],
+      { dateFrom: null, dateTo: null },
+      'xlsx',
+      null,
+    );
+    expect(msg.add).toHaveBeenCalledOnceWith(jasmine.objectContaining(warning));
   });
 
   it('no exporta si el detalle vigente ya no está pagado', async () => {
