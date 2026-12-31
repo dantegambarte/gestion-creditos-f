@@ -49,7 +49,7 @@
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-8 items-start">
           <div
             class="ff-panel rounded-lg p-6 space-y-6"
-            [ngClass]="{ 'xl:col-span-2': !isAdmin }"
+            [ngClass]="{ 'xl:col-span-2': !canManagePortal }"
             style="background: var(--ff-panel); border: 1px solid var(--ff-border)"
           >
             <div class="flex items-center justify-between flex-wrap gap-3">
@@ -140,7 +140,7 @@
             </div>
           </div>
 
-          @if (isAdmin) {
+          @if (canManagePortal) {
             <app-client-portal-panel [customer]="customer" (customerChanged)="refresh()" />
           }
         </div>
