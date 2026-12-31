@@ -216,11 +216,34 @@ describe('Seller / Collector — Remaining Mobile UX', () => {
   });
 
   it('Admin Comisiones Mobile — comisiones y liquidaciones usan cards en vez de tablas', () => {
+    const pendingLiquidation = {
+      ...liquidationsResponse.data[0],
+      status: 'PENDING',
+      commissions_count: 1,
+    };
     cy.intercept('GET', '**/api/commissions/liquidations?*', {
       ok: true,
-      data: [{ ...liquidationsResponse.data[0], status: 'PENDING', commissions_count: 1 }],
+      data: [pendingLiquidation],
       summary: { total_to_pay: 4500 },
     }).as('liquidations');
+    // Antes de confirmar el pago se relee el detalle de la liquidación.
+    cy.intercept('GET', '**/api/commissions/liquidations/liq-sc-1', {
+      ok: true,
+      data: {
+        ...pendingLiquidation,
+        user_role: 'SELLER',
+        salary_week_start: null,
+        commissions: [
+          {
+            ...commissionsResponse.data[0],
+            amount: pendingLiquidation.commissions_total,
+            week_start: pendingLiquidation.week_start,
+            week_end: pendingLiquidation.week_end,
+            liquidation_id: pendingLiquidation.id,
+          },
+        ],
+      },
+    }).as('liquidationDetail');
     cy.intercept('GET', /\/api\/commissions\?/, commissionsResponse).as('pendingCommissions');
     cy.intercept('GET', '**/api/commissions/salary/collector-sc-1', {
       ok: true,
@@ -266,7 +289,12 @@ describe('Seller / Collector — Remaining Mobile UX', () => {
       .should('have.length', 1)
       .first()
       .should('contain.text', 'Pendiente');
-    cy.get('[data-cy="liquidation-pay"]:visible button').click();
+    cy.get('[data-cy="admin-liquidations-mobile-card"]')
+      .find('[data-cy="liquidation-pay"] button')
+      .scrollIntoView()
+      .should('be.visible')
+      .click();
+    cy.wait('@liquidationDetail');
     cy.contains('.p-dialog:visible button', 'Confirmar pago')
       .should('be.visible')
       .and('be.enabled')
