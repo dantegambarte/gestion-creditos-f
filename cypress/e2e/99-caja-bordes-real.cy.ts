@@ -157,6 +157,8 @@ describe('Caja — bordes reales (API)', () => {
   // arrancan con la jornada limpia.
   after(() => {
     admin().then((tok) => cy.apiRequest('DELETE', '/test/business-days/today', null, tok));
+    // Una corrida fallida puede dejar su unidad de E2E sin vender.
+    cy.apiDeactivateLeftoverSaleUnits();
   });
 
   context('Ciclo de vida de sesión', () => {
@@ -487,7 +489,7 @@ describe('Caja — bordes reales (API)', () => {
             .its('status').should('eq', 403);
           cy.apiRequest('POST', '/expenses', { amount: 1, description: 'x', expense_date: today(), payment_method: 'CASH' }, rt)
             .its('status').should('eq', 403);
-          cy.apiRequest('POST', '/commissions/liquidate', {}, rt).its('status').should('eq', 403);
+          cy.apiRequest('POST', '/commissions/liquidations', {}, rt).its('status').should('eq', 403);
           cy.apiRequest('DELETE', '/test/business-days/today', null, rt).its('status').should('eq', 403);
         });
       });
@@ -533,20 +535,56 @@ describe('Caja — bordes reales (API)', () => {
       });
     });
 
-    it('liquidación duplicada del mismo período es rechazada (no doble conteo)', () => {
-      cy.getAuthToken('SELLER').then((st) =>
-        cy.apiRequest('GET', '/auth/me', null, st).then((me) => {
-          const uid = me.body.data.id ?? me.body.data.user?.id;
-          cy.apiRequest('POST', '/commissions/liquidate', { user_id: uid, payment_method: 'CASH' }, t).then((r1: Res) => {
-            cy.task('log', `liquidate#1 → ${r1.status} ${r1.body.message ?? ''}`);
-            cy.apiRequest('POST', '/commissions/liquidate', { user_id: uid, payment_method: 'CASH' }, t).then((r2: Res) => {
-              cy.task('log', `liquidate#2 → ${r2.status} ${r2.body.message ?? ''}`);
-              expect(r2.status, 'segunda liquidación').to.be.oneOf([400, 409]);
+    it('reenviar una liquidación ya pagada es rechazado (no doble conteo)', () => {
+      // Vendedor, cliente y venta propios: otro spec pudo liquidar las comisiones del seed.
+      cy.apiCreateActiveUser('SELLER').then((seller) => {
+        const uid = seller.id;
+        cy.apiCreateSaleUnit().then((unit) => {
+          const stamp = String(Date.now()).slice(-7);
+          cy.apiRequest('POST', '/customers',
+            { full_name: 'Cliente Liquidación E2E', dni: `6${stamp}`, address: 'Calle E2E 1', phone: `381${stamp}` }, t)
+            .then((r) => {
+              expect(r.status, 'crear cliente').to.eq(201);
+              return cy.apiRequest('POST', '/credits', {
+                customer_id: r.body.data.id,
+                type: 'SALE',
+                unit_ids: [unit.unitId],
+                installments_count: unit.installmentsCount,
+                payment_frequency: unit.paymentFrequency,
+              }, seller.token);
+            })
+            .then((c) => {
+              expect(c.status, JSON.stringify(c.body)).to.eq(201);
+              return cy.apiRequest('PATCH', `/credits/${c.body.data.id}/approve`, {}, t);
+            })
+            .then((a) => {
+              expect(a.status, JSON.stringify(a.body)).to.eq(200);
+            });
+        });
+        cy.apiRequest('GET', `/commissions?available=true&user_id=${uid}`, null, t).then((list: Res) => {
+          const rows = (list.body.data ?? []) as { id: string; amount: number }[];
+          // Sin una comisión disponible la prueba no demuestra nada.
+          expect(rows.length, 'comisión disponible del vendedor').to.be.greaterThan(0);
+          const total = Math.round(rows.reduce((sum, c) => sum + Number(c.amount), 0) * 100) / 100;
+          const body = {
+            user_id: uid,
+            commission_ids: rows.map((c) => c.id),
+            include_salary: false,
+            payment: { payment_method: 'CASH', expected_total: total },
+          };
+          // Caja General con fondos para que el primer pago no dependa de otros specs.
+          move(t, gid, { movement_type: 'MANUAL_INCOME', amount: total, payment_method: 'CASH' })
+            .its('status')
+            .should('eq', 201);
+          cy.apiRequest('POST', '/commissions/liquidations', body, t).then((r1: Res) => {
+            expect(r1.status, JSON.stringify(r1.body)).to.eq(201);
+            cy.apiRequest('POST', '/commissions/liquidations', body, t).then((r2: Res) => {
+              expect(r2.status, JSON.stringify(r2.body)).to.eq(409);
             });
           });
-          noDrift(t, gid);
-        }),
-      );
+        });
+        noDrift(t, gid);
+      });
     });
   });
 

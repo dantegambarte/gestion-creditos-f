@@ -2,7 +2,7 @@
  * SUITE: Each commission shows what was sold (#202).
  *
  * Mocked API, on desktop and mobile (375x667): the seller's and the
- * seller-collector's commissions screens and the admin's liquidation dialog
+ * seller-collector's commissions screens and the admin's commissions to liquidate
  * list the products of every sale, and show as "Venta" the sale total the
  * commission was computed on.
  */
@@ -47,26 +47,6 @@ function stubApi(): void {
     statusCode: 200,
     body: { ok: true, data: [COMMISSION] },
   }).as('commissions');
-  cy.intercept('GET', '**/api/commissions/weekly-summary', {
-    statusCode: 200,
-    body: {
-      ok: true,
-      data: {
-        employees: [
-          {
-            user_id: 'u-seller',
-            full_name: 'Vendedor Demo',
-            role: 'SELLER',
-            commissions_total: 12000,
-            earliest_week: '2026-12-07',
-            latest_week: '2026-12-12',
-            salary_amount: 0,
-            total_net: 12000,
-          },
-        ],
-      },
-    },
-  }).as('weeklySummary');
   cy.intercept('GET', '**/api/commissions/liquidations*', {
     statusCode: 200,
     body: { ok: true, data: [] },
@@ -120,23 +100,11 @@ VIEWPORTS.forEach(([label, width, height]) => {
       });
     });
 
-    it('admin: the liquidation dialog lists the products of each sale', () => {
+    it('admin: the commissions to liquidate list the products of each sale', () => {
       cy.loginAs('ADMIN', '/admin/commissions');
-      cy.wait('@weeklySummary');
-
-      cy.get(
-        width < 768
-          ? '[data-cy="admin-commissions-summary-mobile-card"]'
-          : '[data-cy="admin-commissions-summary-table"]',
-      )
-        .first()
-        .contains('button', 'Liquidar')
-        .scrollIntoView()
-        .click();
       cy.wait('@commissions');
 
-      cy.get('.p-dialog:visible [data-cy="commission-products"]')
-        .filter(':visible')
+      cy.get('[data-cy="commission-products"]:visible')
         .first()
         .invoke('text')
         .should('contain', EXPECTED);

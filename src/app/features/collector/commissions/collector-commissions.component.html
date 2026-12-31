@@ -200,6 +200,11 @@
               </td>
               <td class="text-right font-mono">
                 {{ formatCurrency(liq.salaryAmount) }}
+                @if (liq.salaryAmount > 0 && liq.salaryWeekStart) {
+                  <span class="block font-sans text-xs text-[var(--ff-text-muted)]">
+                    Semana {{ weekLabel(liq.salaryWeekStart) }}
+                  </span>
+                }
               </td>
               <td class="text-right font-semibold text-green-600 font-mono">
                 {{ formatCurrency(liq.totalPaid) }}
@@ -239,6 +244,9 @@
                 </span>
                 <span class="text-[var(--ff-text-muted)]">
                   Sueldo: {{ formatCurrency(liq.salaryAmount) }}
+                  @if (liq.salaryAmount > 0 && liq.salaryWeekStart) {
+                    <span class="block">Semana {{ weekLabel(liq.salaryWeekStart) }}</span>
+                  }
                 </span>
               </div>
               <p class="mt-2 text-xs text-[var(--ff-text-muted)]">

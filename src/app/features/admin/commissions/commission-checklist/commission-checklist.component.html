@@ -1,0 +1,133 @@
+@if (selectable) {
+  <label
+    class="mb-3 flex w-fit cursor-pointer items-center gap-2 text-sm font-semibold text-[var(--ff-text-primary)]"
+  >
+    <input
+      type="checkbox"
+      class="h-5 w-5 accent-blue-600"
+      data-cy="commissions-select-all"
+      [checked]="allSelected()"
+      [disabled]="disabled"
+      (change)="onToggleAll($event)"
+    />
+    Seleccionar todas
+  </label>
+}
+
+<div
+  class="hidden overflow-x-auto rounded-lg border border-[var(--ff-border-subtle)] md:block"
+  data-cy="admin-commissions-checklist-table"
+>
+  <table class="ff-table w-full text-sm">
+    <thead>
+      <tr class="text-left text-[var(--ff-text-secondary)]">
+        @if (selectable) {
+          <th class="w-10 px-3 py-2"><span class="sr-only">Seleccionar</span></th>
+        }
+        @if (showEmployee) {
+          <th class="px-3 py-2">Empleado</th>
+        }
+        <th class="px-3 py-2">Cliente</th>
+        <th class="px-3 py-2">Productos</th>
+        <th class="px-3 py-2 text-right">Venta</th>
+        <th class="px-3 py-2 text-right">Comisión</th>
+        <th class="px-3 py-2">Cuotas cobradas</th>
+        <th class="px-3 py-2">Semana</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (c of commissions; track c.id) {
+        <tr
+          class="border-t border-[var(--ff-border-subtle)] text-[var(--ff-text-primary)]"
+          data-cy="commission-row"
+        >
+          @if (selectable) {
+            <td class="px-3 py-2">
+              <input
+                type="checkbox"
+                class="h-5 w-5 accent-blue-600"
+                data-cy="commission-check"
+                [attr.aria-label]="'Seleccionar comisión de ' + c.customerName"
+                [checked]="selectedIds.has(c.id)"
+                [disabled]="disabled"
+                (change)="toggled.emit(c.id)"
+              />
+            </td>
+          }
+          @if (showEmployee) {
+            <td class="px-3 py-2 font-medium">{{ c.userName }}</td>
+          }
+          <td class="px-3 py-2">{{ c.customerName }}</td>
+          <td class="px-3 py-2 text-[var(--ff-text-secondary)]" data-cy="commission-products">
+            {{ c.products | commissionProducts }}
+          </td>
+          <td class="px-3 py-2 text-right font-mono">{{ formatCurrency(c.saleAmount) }}</td>
+          <td class="px-3 py-2 text-right font-mono font-semibold">
+            {{ formatCurrency(c.amount) }}
+          </td>
+          <td class="px-3 py-2 text-[var(--ff-text-secondary)]">{{ installments(c) }}</td>
+          <td class="whitespace-nowrap px-3 py-2 text-[var(--ff-text-secondary)]">
+            {{ formatDate(c.weekStart) }} — {{ formatDate(c.weekEnd) }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<div class="flex flex-col gap-3 md:hidden" data-cy="admin-commissions-checklist-mobile-list">
+  @for (c of commissions; track c.id) {
+    <article
+      class="rounded-xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-3"
+      data-cy="commission-card"
+    >
+      <label class="flex items-start gap-3">
+        @if (selectable) {
+          <input
+            type="checkbox"
+            class="mt-0.5 h-5 w-5 shrink-0 accent-blue-600"
+            data-cy="commission-check"
+            [checked]="selectedIds.has(c.id)"
+            [disabled]="disabled"
+            (change)="toggled.emit(c.id)"
+          />
+        }
+        <span class="min-w-0 flex-1">
+          <span class="block break-words text-sm font-semibold text-[var(--ff-text-primary)]">
+            {{ c.customerName }}
+          </span>
+          @if (showEmployee) {
+            <span class="block text-xs text-[var(--ff-text-secondary)]">{{ c.userName }}</span>
+          }
+          <span class="block text-xs text-[var(--ff-text-muted)]" data-cy="commission-products">
+            {{ c.products | commissionProducts }}
+          </span>
+        </span>
+      </label>
+      <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+        <div>
+          <dt class="text-xs text-[var(--ff-text-muted)]">Venta</dt>
+          <dd class="font-mono text-[var(--ff-text-primary)]">
+            {{ formatCurrency(c.saleAmount) }}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-[var(--ff-text-muted)]">Comisión</dt>
+          <dd class="font-mono font-bold text-[var(--ff-text-primary)]">
+            {{ formatCurrency(c.amount) }}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-[var(--ff-text-muted)]">Cuotas cobradas</dt>
+          <dd class="text-[var(--ff-text-primary)]">{{ installments(c) }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-[var(--ff-text-muted)]">Semana</dt>
+          <dd class="text-xs text-[var(--ff-text-primary)]">
+            {{ formatDate(c.weekStart) }} — {{ formatDate(c.weekEnd) }}
+          </dd>
+        </div>
+      </dl>
+    </article>
+  }
+</div>

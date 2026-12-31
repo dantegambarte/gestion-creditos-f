@@ -3,7 +3,7 @@
  *
  * LI-01: Guardar sueldo fijo actualiza la tabla sin refresh manual.
  * LI-02: Editor de sueldo se limpia después de guardar.
- * LI-03: Dialog de liquidación muestra el detalle de ventas individuales.
+ * LI-03: La lista a liquidar muestra el detalle de ventas individuales.
  */
 
 // ── Mock data ────────────────────────────────────────────────────────────────
@@ -20,42 +20,6 @@ const MOCK_COLLECTOR_USER = {
   is_temp_password: false,
   failed_attempts: 0,
   locked_at: null,
-};
-
-const MOCK_SUMMARY_INITIAL = {
-  ok: true,
-  data: {
-    employees: [
-      {
-        user_id: 'col-001',
-        full_name: 'María González',
-        role: 'COLLECTOR',
-        commissions_total: 50000,
-        earliest_week: '2026-05-19',
-        latest_week: '2026-05-25',
-        salary_amount: 20000,
-        total_net: 70000,
-      },
-    ],
-  },
-};
-
-const MOCK_SUMMARY_AFTER_SAVE = {
-  ok: true,
-  data: {
-    employees: [
-      {
-        user_id: 'col-001',
-        full_name: 'María González',
-        role: 'COLLECTOR',
-        commissions_total: 50000,
-        earliest_week: '2026-05-19',
-        latest_week: '2026-05-25',
-        salary_amount: 35000,
-        total_net: 85000,
-      },
-    ],
-  },
 };
 
 const MOCK_LIQUIDATIONS = { ok: true, data: [] };
@@ -110,18 +74,12 @@ const MOCK_COMMISSIONS_PENDING = {
 
 /**
  * Intercepta todos los endpoints base del módulo de liquidaciones.
- * weekly-summary retorna datos distintos en 1era vs 2da llamada (para LI-01).
  */
-function setupBaseIntercepts(summarySecondCall = MOCK_SUMMARY_INITIAL): void {
-  let summaryCount = 0;
-
-  cy.intercept('GET', '**/api/commissions/weekly-summary', (req) => {
-    summaryCount++;
-    req.reply({
-      statusCode: 200,
-      body: summaryCount === 1 ? MOCK_SUMMARY_INITIAL : summarySecondCall,
-    });
-  }).as('getSummary');
+function setupBaseIntercepts(): void {
+  cy.intercept('GET', /\/api\/commissions\?/, {
+    statusCode: 200,
+    body: MOCK_COMMISSIONS_PENDING,
+  }).as('getCommissionsList');
 
   cy.intercept('GET', '**/api/commissions/liquidations*', {
     statusCode: 200,
@@ -138,7 +96,7 @@ function setupBaseIntercepts(summarySecondCall = MOCK_SUMMARY_INITIAL): void {
 
 describe('LI-01/LI-02 — Sueldo Fijo: actualización y limpieza del editor (Admin)', () => {
   beforeEach(() => {
-    setupBaseIntercepts(MOCK_SUMMARY_AFTER_SAVE);
+    setupBaseIntercepts();
 
     cy.intercept('GET', '**/api/commissions/salary/*', {
       statusCode: 200,
@@ -152,7 +110,7 @@ describe('LI-01/LI-02 — Sueldo Fijo: actualización y limpieza del editor (Adm
 
     cy.viewport(1280, 720);
     cy.loginAs('ADMIN', '/admin/commissions');
-    cy.wait('@getSummary');
+    cy.wait('@getCommissionsList');
     cy.wait('@getLiquidations');
   });
 
@@ -174,9 +132,6 @@ describe('LI-01/LI-02 — Sueldo Fijo: actualización y limpieza del editor (Adm
     cy.contains('p-button[label="Guardar"] button, button', /^Guardar$/).click();
     cy.wait('@putSalary');
 
-    // loadSummary() se llama → segunda petición weekly-summary devuelve AFTER
-    cy.wait('@getSummary');
-
     // La tabla debe mostrar el nuevo monto sin reload
     cy.contains('td', /\$\s*35\.000|35000|35,000/).should('exist');
   });
@@ -196,7 +151,6 @@ describe('LI-01/LI-02 — Sueldo Fijo: actualización y limpieza del editor (Adm
     cy.get('p-inputNumber input').clear().type('35000');
     cy.contains('p-button[label="Guardar"] button, button', /^Guardar$/).click();
     cy.wait('@putSalary');
-    cy.wait('@getSummary');
 
     // Después del save: el editor de sueldo (p-inputNumber) debe desaparecer
     // porque selectedCollectorId y currentSalary se resetearon a null
@@ -207,71 +161,29 @@ describe('LI-01/LI-02 — Sueldo Fijo: actualización y limpieza del editor (Adm
   });
 });
 
-// ── LI-03: Dialog de liquidación muestra ventas ───────────────────────────────
+// ── LI-03: la lista a liquidar muestra ventas ─────────────────────────────────
 
-describe('LI-03 — Dialog de liquidación muestra el detalle de ventas (Admin)', () => {
+describe('LI-03 — La lista a liquidar muestra el detalle de ventas (Admin)', () => {
   beforeEach(() => {
     setupBaseIntercepts();
-
-    cy.intercept('GET', '**/api/commissions*', (req) => {
-      // Distinguir getCommissions (tiene user_id param) de weekly-summary y liquidations
-      const url = req.url;
-      if (url.includes('weekly-summary') || url.includes('liquidations')) {
-        req.continue();
-        return;
-      }
-      req.reply({ statusCode: 200, body: MOCK_COMMISSIONS_PENDING });
-    }).as('getCommissionsList');
-
     cy.viewport(1280, 720);
     cy.loginAs('ADMIN', '/admin/commissions');
-    cy.wait('@getSummary');
-    cy.wait('@getLiquidations');
+    cy.wait('@getCommissionsList');
   });
 
-  it('LI-03 — abre el dialog con tabla de ventas al hacer click en "Liquidar"', () => {
-    // Tab Resumen semanal es el default
-    cy.contains('button', 'Liquidar').should('exist').click();
-
-    // Esperar la carga de comisiones
-    cy.wait('@getCommissionsList');
-
-    // El host <p-dialog> siempre tiene 0×0; el contenido visual está en .p-dialog-content
-    cy.contains('Liquidar empleado').should('be.visible');
-  });
-
-  it('LI-03 — el dialog muestra la tabla con las ventas individuales del empleado', () => {
-    cy.contains('button', 'Liquidar').click();
-    cy.wait('@getCommissionsList');
-
-    // Tabla de ventas incluidas
-    cy.contains('Ventas incluidas').should('be.visible');
-
-    // Encabezados de columna
-    cy.get('p-dialog table').within(() => {
+  it('LI-03 — muestra la tabla con las ventas individuales', () => {
+    cy.get('[data-cy="admin-commissions-checklist-table"]').within(() => {
       cy.contains('th', 'Cliente').should('exist');
-      cy.contains('th', /Venta|Monto/).should('exist');
-      cy.contains('th', /Comisión/).should('exist');
+      cy.contains('th', 'Venta').should('exist');
+      cy.contains('th', 'Comisión').should('exist');
+      cy.contains('td', 'Luciana Ramírez').should('exist');
+      cy.contains('td', 'Diego Fernández').should('exist');
     });
-
-    // Filas de datos
-    cy.contains('td', 'Luciana Ramírez').should('exist');
-    cy.contains('td', 'Diego Fernández').should('exist');
   });
 
-  it('LI-03 — muestra "Sin ventas pendientes." si no hay comisiones', () => {
-    // Re-interceptar con lista vacía
-    cy.intercept('GET', '**/api/commissions*', (req) => {
-      if (req.url.includes('weekly-summary') || req.url.includes('liquidations')) {
-        req.continue();
-        return;
-      }
-      req.reply({ statusCode: 200, body: { ok: true, data: [] } });
-    }).as('getEmptyCommissions');
-
-    cy.contains('button', 'Liquidar').click();
-    cy.wait('@getEmptyCommissions');
-
-    cy.contains('Sin ventas pendientes.').should('be.visible');
+  it('LI-03 — muestra el estado vacío si no hay comisiones', () => {
+    cy.intercept('GET', /\/api\/commissions\?/, { statusCode: 200, body: { ok: true, data: [] } });
+    cy.get('app-commissions-available-tab p-button[icon="pi pi-refresh"] button').click();
+    cy.contains('No hay comisiones para liquidar').should('be.visible');
   });
 });

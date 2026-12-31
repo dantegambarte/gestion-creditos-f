@@ -1,20 +1,27 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, throwError } from 'rxjs';
+import { catchError, map, timeout } from 'rxjs/operators';
+import { environment } from '../../../../environments/environment';
 import { ApiHttpService } from '../../../core/http/api-http.service';
+import { ApiResponse } from '../../../core/models/api-response';
+import { toAppError } from '../../../core/models/app-error';
 import {
+  AdminLiquidation,
+  AdminLiquidationList,
+  AdminLiquidationRaw,
   Commission,
   CommissionListFilters,
   CommissionRaw,
-  LiquidatePayload,
+  CreateLiquidationPayload,
   Liquidation,
+  LiquidationPayment,
   LiquidationRaw,
+  LiquidationStatus,
+  PayLiquidationPayload,
   Salary,
   SalaryRaw,
-  WeeklySummary,
-  WeeklySummaryEmployee,
-  WeeklySummaryEmployeeRaw,
-  WeeklySummaryRaw,
+  UpdateLiquidationPayload,
 } from '../models/commission.model';
 
 /**
@@ -39,24 +46,9 @@ function toCommission(r: CommissionRaw): Commission {
     saleAmount: r.sale_amount ?? r.credit_amount,
     customerName: r.customer_name,
     products: r.products ?? [],
-  };
-}
-
-/**
- * Convierte un objeto de tipo WeeklySummaryEmployeeRaw a un objeto de tipo WeeklySummaryEmployee.
- * @param r
- * @returns
- */
-function toEmployee(r: WeeklySummaryEmployeeRaw): WeeklySummaryEmployee {
-  return {
-    userId: r.user_id,
-    fullName: r.full_name,
-    role: r.role,
-    commissionsTotal: r.commissions_total,
-    earliestWeek: r.earliest_week,
-    latestWeek: r.latest_week,
-    salaryAmount: r.salary_amount,
-    totalNet: r.total_net,
+    liquidationId: r.liquidation_id ?? null,
+    installmentsPaid: r.installments_paid ?? null,
+    installmentsTotal: r.installments_total ?? null,
   };
 }
 
@@ -80,7 +72,57 @@ function toLiquidation(r: LiquidationRaw): Liquidation {
     paidBy: r.paid_by,
     userName: r.user_name,
     paidByName: r.paid_by_name,
+    salaryWeekStart: r.salary_week_start ?? null,
   };
+}
+
+/**
+ * Semana del sueldo en snake_case; no se manda si no hay.
+ * @param week
+ */
+function fromSalaryWeek(week?: string): Record<string, unknown> {
+  return week ? { salary_week_start: week } : {};
+}
+
+/**
+ * Convierte una liquidación del back a la vista del Admin.
+ * @param r
+ */
+function toAdminLiquidation(r: AdminLiquidationRaw): AdminLiquidation {
+  return {
+    id: r.id,
+    userId: r.user_id,
+    userName: r.user_name,
+    userRole: r.user_role,
+    status: r.status,
+    weekStart: r.week_start,
+    weekEnd: r.week_end,
+    commissionsTotal: r.commissions_total,
+    salaryAmount: r.salary_amount,
+    totalPaid: r.total_paid,
+    commissionsCount: r.commissions_count,
+    salaryWeekStart: r.salary_week_start,
+    paymentMethod: r.payment_method,
+    transferReference: r.transfer_reference,
+    paidAt: r.paid_at,
+    paidByName: r.paid_by_name,
+    cancelledAt: r.cancelled_at,
+    cancelReason: r.cancel_reason,
+    ...(r.commissions ? { commissions: r.commissions.map(toCommission) } : {}),
+  };
+}
+
+/**
+ * Arma el bloque de pago en snake_case.
+ * @param p
+ */
+function fromPayment(p: LiquidationPayment): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    payment_method: p.paymentMethod,
+    expected_total: p.expectedTotal,
+  };
+  if (p.transferReference) body['transfer_reference'] = p.transferReference;
+  return body;
 }
 
 /**
@@ -95,6 +137,7 @@ function toSalary(r: SalaryRaw): Salary {
 @Injectable({ providedIn: 'root' })
 export class CommissionsService {
   private readonly api = inject(ApiHttpService);
+  private readonly http = inject(HttpClient);
 
   /**
    * Obtiene la lista de comisiones con filtros opcionales.
@@ -106,19 +149,10 @@ export class CommissionsService {
     if (filters?.userId) params['user_id'] = filters.userId;
     if (filters?.status) params['status'] = filters.status;
     if (filters?.weekStart) params['week_start'] = filters.weekStart;
+    if (filters?.available) params['available'] = 'true';
     return this.api
       .get<CommissionRaw[]>('commissions', params)
       .pipe(map((items) => items.map(toCommission)));
-  }
-
-  /**
-   * Obtiene el resumen semanal de comisiones.
-   * @returns
-   */
-  getWeeklySummary(): Observable<WeeklySummary> {
-    return this.api
-      .get<WeeklySummaryRaw>('commissions/weekly-summary')
-      .pipe(map((r) => ({ employees: r.employees.map(toEmployee) })));
   }
 
   /**
@@ -135,17 +169,99 @@ export class CommissionsService {
   }
 
   /**
-   * Crea una nueva liquidación de comisiones.
-   * @param payload
-   * @returns
+   * Lista las liquidaciones para el Admin. Usa HttpClient porque el total a
+   * pagar viene en `summary`, fuera de `data`, y ApiHttpService solo devuelve `data`.
+   * @param filters
    */
-  liquidate(payload: LiquidatePayload): Observable<Liquidation> {
-    const body: Record<string, unknown> = {
-      user_id: payload.userId,
-      payment_method: payload.paymentMethod,
-    };
-    if (payload.transferReference) body['transfer_reference'] = payload.transferReference;
-    return this.api.post<LiquidationRaw>('commissions/liquidate', body).pipe(map(toLiquidation));
+  getAdminLiquidations(filters: {
+    status: LiquidationStatus;
+    userId?: string | null;
+  }): Observable<AdminLiquidationList> {
+    let params = new HttpParams().set('status', filters.status);
+    if (filters.userId) params = params.set('user_id', filters.userId);
+    return this.http
+      .get<ApiResponse<AdminLiquidationRaw[]> & { summary?: { total_to_pay: number } }>(
+        `${environment.apiBaseUrl}/commissions/liquidations`,
+        { params },
+      )
+      .pipe(
+        timeout(30_000),
+        map((res) => {
+          if (!res.ok) throw { status: 400, error: { message: res.message } };
+          return {
+            items: (res.data ?? []).map(toAdminLiquidation),
+            totalToPay: res.summary?.total_to_pay ?? 0,
+          };
+        }),
+        catchError((err) => throwError(() => toAppError(err))),
+      );
+  }
+
+  /**
+   * Detalle de una liquidación con sus comisiones.
+   * @param id
+   */
+  getLiquidation(id: string): Observable<AdminLiquidation> {
+    return this.api
+      .get<AdminLiquidationRaw>(`commissions/liquidations/${id}`)
+      .pipe(map(toAdminLiquidation));
+  }
+
+  /**
+   * Crea una liquidación; con `payment` además la paga.
+   * @param payload
+   */
+  createLiquidation(payload: CreateLiquidationPayload): Observable<AdminLiquidation> {
+    return this.api
+      .post<AdminLiquidationRaw>('commissions/liquidations', {
+        user_id: payload.userId,
+        commission_ids: payload.commissionIds,
+        include_salary: payload.includeSalary,
+        ...fromSalaryWeek(payload.salaryWeekStart),
+        ...(payload.payment ? { payment: fromPayment(payload.payment) } : {}),
+      })
+      .pipe(map(toAdminLiquidation));
+  }
+
+  /**
+   * Edita una liquidación pendiente.
+   * @param id
+   * @param payload
+   */
+  updateLiquidation(id: string, payload: UpdateLiquidationPayload): Observable<AdminLiquidation> {
+    return this.api
+      .put<AdminLiquidationRaw>(`commissions/liquidations/${id}`, {
+        commission_ids: payload.commissionIds,
+        include_salary: payload.includeSalary,
+        ...fromSalaryWeek(payload.salaryWeekStart),
+      })
+      .pipe(map(toAdminLiquidation));
+  }
+
+  /**
+   * Paga una liquidación pendiente.
+   * @param id
+   * @param payload
+   */
+  payLiquidation(id: string, payload: PayLiquidationPayload): Observable<AdminLiquidation> {
+    return this.api
+      .post<AdminLiquidationRaw>(`commissions/liquidations/${id}/pay`, {
+        ...fromPayment(payload),
+        ...(payload.includeSalary === undefined ? {} : { include_salary: payload.includeSalary }),
+        ...fromSalaryWeek(payload.salaryWeekStart),
+      })
+      .pipe(map(toAdminLiquidation));
+  }
+
+  /**
+   * Cancela una liquidación pendiente.
+   * @param id
+   * @param reason
+   */
+  cancelLiquidation(id: string, reason: string): Observable<AdminLiquidation> {
+    return this.api
+      .patch<AdminLiquidationRaw>(`commissions/liquidations/${id}/cancel`, { reason })
+      .pipe(map(toAdminLiquidation));
   }
 
   /**

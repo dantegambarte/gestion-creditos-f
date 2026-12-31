@@ -219,8 +219,13 @@ describe('Casos negativos — guards de negocio reales (59-66)', () => {
         cy
           .apiRequest(
             'POST',
-            '/commissions/liquidate',
-            { user_id: userId, payment_method: 'CASH' },
+            '/commissions/liquidations',
+            {
+              user_id: userId,
+              commission_ids: [],
+              include_salary: false,
+              payment: { payment_method: 'CASH', expected_total: 1 },
+            },
             token,
           )
           .then((res) => {
@@ -228,10 +233,7 @@ describe('Casos negativos — guards de negocio reales (59-66)', () => {
               res.status,
               'liquidación de usuario sin monto positivo',
             ).to.eq(409);
-            expect(
-              res.body?.message,
-              'mensaje real de "no hay monto positivo"',
-            ).to.match(/no hay monto positivo a liquidar/i);
+            expect(res.body?.code, 'código de negocio').to.eq('NOTHING_TO_LIQUIDATE');
           }),
       );
     });

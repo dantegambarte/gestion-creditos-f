@@ -4,25 +4,25 @@
   <div class="ff-page-header mb-0">
     <div>
       <h1 class="ff-page-title">Liquidaciones</h1>
-      <p class="ff-page-subtitle">Comisiones, historial y sueldo fijo del equipo.</p>
+      <p class="ff-page-subtitle">Comisiones, liquidaciones y sueldo fijo del equipo.</p>
     </div>
   </div>
 
   <!-- Tabs -->
   <div class="ff-tab-nav commissions-mobile-tabs" appActiveTabScroller>
     <button
-      (click)="vm.setTab('resumen')"
+      (click)="vm.setTab('disponibles')"
       class="ff-tab"
-      [class.ff-tab--active]="vm.activeTab() === 'resumen'"
+      [class.ff-tab--active]="vm.activeTab() === 'disponibles'"
     >
-      <i class="pi pi-wallet mr-1.5"></i> Resumen semanal
+      <i class="pi pi-wallet mr-1.5"></i> Comisiones a liquidar
     </button>
     <button
-      (click)="vm.setTab('historial')"
+      (click)="vm.setTab('liquidaciones')"
       class="ff-tab"
-      [class.ff-tab--active]="vm.activeTab() === 'historial'"
+      [class.ff-tab--active]="vm.activeTab() === 'liquidaciones'"
     >
-      <i class="pi pi-history mr-1.5"></i> Historial
+      <i class="pi pi-history mr-1.5"></i> Liquidaciones
     </button>
     <button
       (click)="vm.setTab('sueldos')"
@@ -33,51 +33,67 @@
     </button>
   </div>
 
-  <!-- TAB: Resumen semanal -->
-  @if (vm.activeTab() === "resumen") {
-    <app-commissions-summary-tab
+  <!-- TAB: Comisiones a liquidar -->
+  @if (vm.activeTab() === 'disponibles') {
+    <app-commissions-available-tab
       class="block mt-4"
-      [loadingSummary]="vm.loadingSummary()"
-      [errorSummary]="vm.errorSummary()"
-      [employees]="vm.employees()"
-      [loadingLiquidations]="vm.loadingLiquidations()"
-      [recentLiquidations]="vm.recentLiquidations()"
-      [roleLabel]="vm.roleLabel.bind(vm)"
-      [roleTagClass]="vm.roleTagClass.bind(vm)"
-      [rowDisabled]="vm.rowDisabled.bind(vm)"
-      [formatCurrency]="vm.formatCurrency.bind(vm)"
-      [formatDate]="vm.formatDate.bind(vm)"
-      [paymentMethodLabel]="vm.paymentMethodLabel.bind(vm)"
-      (reloadSummary)="vm.loadSummary()"
-      (liquidate)="vm.openLiquidateDialog($event)"
+      [employeeOptions]="employees.options()"
+      [userId]="available.userId()"
+      [commissions]="available.commissions()"
+      [loading]="available.loading()"
+      [error]="available.error()"
+      [selectedIds]="available.selectedIds()"
+      [selectedCount]="available.selectedCount()"
+      [salary]="available.salary()"
+      [includeSalary]="available.includeSalary()"
+      [salaryWeek]="available.salaryWeek()"
+      (salaryWeekChange)="available.setSalaryWeek($event)"
+      [salaryUnknown]="available.salaryUnknown()"
+      [employeesError]="employees.error()"
+      (retrySalary)="available.reloadSalary()"
+      (retryEmployees)="employees.load()"
+      [total]="available.total()"
+      [canSubmit]="available.canSubmit()"
+      [saving]="available.saving()"
+      [formatCurrency]="formatCurrency"
+      [formatDate]="formatDate"
+      (employeeChange)="available.setEmployee($event)"
+      (toggled)="available.toggle($event)"
+      (allToggled)="available.toggleAll($event)"
+      (includeSalaryChange)="available.setIncludeSalary($event)"
+      (save)="available.save()"
+      (payNow)="available.payNow()"
+      (reload)="available.load()"
     />
   }
 
-  <!-- TAB: Historial -->
-  @if (vm.activeTab() === "historial") {
-    <app-commissions-history-tab
-      [loadingLiquidations]="vm.loadingLiquidations()"
-      [historyRows]="vm.historyRows()"
-      [historyStats]="vm.historyStats()"
-      [selectedHistory]="vm.selectedHistory()"
-      [historyEmployeeFilter]="vm.historyEmployeeFilter()"
-      [historyEmployeeOptions]="vm.historyEmployeeOptions()"
-      [historyMethodFilter]="vm.historyMethodFilter()"
-      [historyMethodOptions]="vm.historyMethodOptions()"
-      [roleByUserId]="vm.roleByUserId.bind(vm)"
-      [roleClassByUserId]="vm.roleClassByUserId.bind(vm)"
-      [formatCurrency]="vm.formatCurrency.bind(vm)"
-      [formatDate]="vm.formatDate.bind(vm)"
-      [paymentMethodLabel]="vm.paymentMethodLabel.bind(vm)"
-      (historyEmployeeFilterChange)="vm.setHistoryEmployeeFilter($event)"
-      (historyMethodFilterChange)="vm.setHistoryMethodFilter($event)"
-      (historySelected)="vm.selectHistory($event)"
-      (historyCleared)="vm.clearSelectedHistory()"
+  <!-- TAB: Liquidaciones -->
+  @if (vm.activeTab() === 'liquidaciones') {
+    <app-commissions-liquidations-tab
+      class="block mt-4"
+      [status]="list.status()"
+      [employeeOptions]="employees.options()"
+      [userId]="list.userId()"
+      [items]="list.items()"
+      [totalToPay]="list.totalToPay()"
+      [employeesError]="employees.error()"
+      (retryEmployees)="employees.load()"
+      [loading]="list.loading()"
+      [error]="list.error()"
+      [formatCurrency]="formatCurrency"
+      [formatDate]="formatDate"
+      (statusChange)="list.setStatus($event)"
+      (employeeChange)="list.setEmployee($event)"
+      (view)="list.openDetail($event)"
+      (edit)="list.openEdit($event)"
+      (pay)="actions.openPay($event)"
+      (cancelRequest)="actions.openCancel($event)"
+      (reload)="list.load()"
     />
   }
 
   <!-- TAB: Sueldo fijo -->
-  @if (vm.activeTab() === "sueldos") {
+  @if (vm.activeTab() === 'sueldos') {
     <app-commissions-salaries-tab
       [salaryStats]="vm.salaryStats()"
       [salarySearchTerm]="vm.salarySearchTerm()"
@@ -102,20 +118,50 @@
 </div>
 
 <app-commissions-liquidation-dialogs
-  [showLiquidateDialog]="vm.showLiquidateDialog()"
-  [showConfirmDialog]="vm.showConfirmDialog()"
-  [selectedEmployee]="vm.selectedEmployee()"
-  [liquidating]="vm.liquidating()"
-  [liquidatePaymentMethod]="vm.liquidatePaymentMethod()"
-  [liquidateTransferReference]="vm.liquidateTransferReference()"
-  [paymentMethodOptions]="vm.paymentMethodOptions"
-  [formatCurrency]="vm.formatCurrency.bind(vm)"
-  [employeeCommissions]="vm.employeeCommissions()"
-  [loadingCommissions]="vm.loadingCommissions()"
-  (showLiquidateDialogChange)="vm.setShowLiquidateDialog($event)"
-  (showConfirmDialogChange)="vm.setShowConfirmDialog($event)"
-  (liquidatePaymentMethodChange)="vm.setLiquidatePaymentMethod($event)"
-  (liquidateTransferReferenceChange)="vm.setLiquidateTransferReference($event)"
-  (openConfirm)="vm.openConfirmDialog()"
-  (confirmLiquidate)="vm.confirmLiquidate()"
+  [formatCurrency]="formatCurrency"
+  [formatDate]="formatDate"
+  [request]="actions.request()"
+  [salaryOffer]="actions.salaryOffer()"
+  [salaryWeek]="actions.salaryWeek()"
+  [loadingSaved]="actions.loadingSaved()"
+  (salaryWeekChange)="actions.setSalaryWeek($event)"
+  [editSalaryWeek]="list.editSalaryWeek()"
+  (editSalaryWeekChange)="list.setEditSalaryWeek($event)"
+  [salaryUnknown]="actions.salaryUnknown()"
+  (retrySalary)="actions.retrySalary()"
+  [editError]="list.editError()"
+  [editSalaryUnknown]="list.editSalaryUnknown()"
+  (editSalaryRetried)="list.retryEditSalary()"
+  (editRetried)="list.retryEdit()"
+  [addSalary]="actions.addSalary()"
+  [salaryAmount]="actions.salaryAmount()"
+  [total]="actions.total()"
+  [paymentMethod]="actions.paymentMethod()"
+  [transferReference]="actions.transferReference()"
+  [reason]="actions.reason()"
+  [busy]="actions.busy()"
+  [canConfirm]="actions.canConfirm()"
+  [detail]="list.detail()"
+  [loadingDetail]="list.loadingDetail()"
+  [editing]="list.editing()"
+  [editCommissions]="list.editCommissions()"
+  [editSelectedIds]="list.editSelectedIds()"
+  [editSalary]="list.editSalary()"
+  [editIncludeSalary]="list.editIncludeSalary()"
+  [editTotal]="list.editTotal()"
+  [loadingEdit]="list.loadingEdit()"
+  [savingEdit]="list.savingEdit()"
+  [canSaveEdit]="list.canSaveEdit()"
+  (confirmClosed)="actions.close()"
+  (addSalaryChange)="actions.setAddSalary($event)"
+  (paymentMethodChange)="actions.setPaymentMethod($event)"
+  (transferReferenceChange)="actions.setTransferReference($event)"
+  (reasonChange)="actions.setReason($event)"
+  (confirmed)="actions.confirm()"
+  (detailClosed)="list.closeDetail()"
+  (editClosed)="list.closeEdit()"
+  (editToggled)="list.toggleEdit($event)"
+  (editAllToggled)="list.toggleAllEdit($event)"
+  (editIncludeSalaryChange)="list.setEditIncludeSalary($event)"
+  (editSaved)="list.saveEdit()"
 />
