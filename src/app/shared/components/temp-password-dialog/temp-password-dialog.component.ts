@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
+import { toWhatsAppNumber } from '../../utils/whatsapp-link.util';
 
 @Component({
   selector: 'app-temp-password-dialog',
@@ -22,7 +23,7 @@ export class TempPasswordDialogComponent {
   /**
    * Abre WhatsApp con un mensaje pre-armado que incluye el nombre del cliente,
    * el link al portal, el usuario (DNI) y la contraseña temporal.
-   * Si hay teléfono disponible, lo pre-rellena como destinatario.
+   * Si hay teléfono disponible, lo convierte a formato internacional y lo pre-rellena como destinatario.
    */
   sendWhatsApp(): void {
     const portalUrl = `${window.location.origin}/portal`;
@@ -35,7 +36,7 @@ export class TempPasswordDialogComponent {
       `Ante cualquier consulta, no dudes en contactarnos. ¡Saludos!`;
 
     const encodedMessage = encodeURIComponent(message);
-    const phone = this.customerPhone ? this.customerPhone.replace(/\D/g, '') : '';
+    const phone = this.customerPhone ? toWhatsAppNumber(this.customerPhone) : '';
     const url = phone
       ? `https://wa.me/${phone}?text=${encodedMessage}`
       : `https://wa.me/?text=${encodedMessage}`;

@@ -483,3 +483,68 @@ describe('CreditDetailComponent — vista previa antes de aprobar (#219)', () =>
     }
   });
 });
+
+describe('CreditDetailComponent — vista del cobrador (#239)', () => {
+  /** Crea el componente (sin template) con el rol indicado y carga un préstamo. */
+  function create(role: string) {
+    const creditsSpy = jasmine.createSpyObj('CreditsService', ['getById']);
+    creditsSpy.getById.and.returnValue(
+      of({ type: 'LOAN', customerName: 'Cliente De Prueba', installments: [] }),
+    );
+    const header = jasmine.createSpyObj<HeaderService>('HeaderService', ['set', 'reset']);
+    TestBed.configureTestingModule({
+      imports: [CreditDetailComponent],
+      providers: [
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ id: 'c1' })),
+            snapshot: { paramMap: convertToParamMap({ id: 'c1' }) },
+          },
+        },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
+        { provide: CreditsService, useValue: creditsSpy },
+        { provide: PaymentsService, useValue: {} },
+        { provide: HeaderService, useValue: header },
+        {
+          provide: AuthServiceBase,
+          useValue: {
+            hasRole: (r: string) => r === role,
+            hasAnyRole: (rs: string[]) => rs.includes(role),
+          },
+        },
+        { provide: CashStatusService, useValue: { resolve: () => of('OPEN') } },
+      ],
+    }).overrideComponent(CreditDetailComponent, { set: { template: '' } });
+    const c = TestBed.createComponent(CreditDetailComponent).componentInstance;
+    c.ngOnInit();
+    return { c, header };
+  }
+
+  const detail = { label: 'Préstamo — Cliente De Prueba' };
+  const operations = { label: 'Operaciones', route: '/seller/operations' };
+
+  it('el cobrador no tiene el breadcrumb hacia el listado de operaciones', () => {
+    const { header } = create('COLLECTOR');
+
+    expect(header.set.calls.allArgs()).toEqual([[[{ label: 'Detalle' }]], [[detail]]]);
+  });
+
+  it('los demás roles lo conservan', () => {
+    for (const role of ['ADMIN', 'SELLER', 'SELLER_COLLECTOR']) {
+      TestBed.resetTestingModule();
+      const { header } = create(role);
+      expect(header.set.calls.allArgs())
+        .withContext(role)
+        .toEqual([[[operations, { label: 'Detalle' }]], [[operations, detail]]]);
+    }
+  });
+
+  it('el cobrador no ve datos financieros', () => {
+    expect(create('COLLECTOR').c.canViewFinancialData).toBeFalse();
+  });
+
+  it('el admin sí ve datos financieros', () => {
+    expect(create('ADMIN').c.canViewFinancialData).toBeTrue();
+  });
+});

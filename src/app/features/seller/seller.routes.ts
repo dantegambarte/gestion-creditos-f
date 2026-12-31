@@ -5,6 +5,8 @@ import { AppRoutes } from '../../shared/models/enums/routes.enum';
 export const SELLER_ROUTES: Routes = [
   {
     path: AppRoutes.OPERATIONS,
+    canActivate: [roleGuard],
+    data: { roles: ['ADMIN', 'SELLER', 'SELLER_COLLECTOR'] },
     loadComponent: () =>
       import('./operations/credits-list/credits-list.component').then(
         (c) => c.CreditsListComponent,
@@ -31,9 +33,7 @@ export const SELLER_ROUTES: Routes = [
     canActivate: [roleGuard],
     data: { roles: ['ADMIN', 'SELLER', 'COLLECTOR', 'SELLER_COLLECTOR'] },
     loadComponent: () =>
-      import('./clients/clients-list/clients-list.component').then(
-        (c) => c.ClientsListComponent,
-      ),
+      import('./clients/clients-list/clients-list.component').then((c) => c.ClientsListComponent),
   },
   {
     path: AppRoutes.CLIENTS_NEW,
@@ -136,9 +136,7 @@ export const SELLER_ROUTES: Routes = [
   {
     path: AppRoutes.SIMULATOR,
     loadComponent: () =>
-      import('../../shared/simulator/simulator.component').then(
-        (c) => c.SimulatorComponent,
-      ),
+      import('../../shared/simulator/simulator.component').then((c) => c.SimulatorComponent),
   },
   { path: '', redirectTo: 'operations', pathMatch: 'full' },
 ];
