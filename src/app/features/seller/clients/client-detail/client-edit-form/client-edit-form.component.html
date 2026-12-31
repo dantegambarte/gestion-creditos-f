@@ -1,7 +1,4 @@
-<div
-  class="rounded-lg p-6"
-  style="background: var(--ff-panel); border: 1px solid var(--ff-border)"
->
+<div class="rounded-lg p-6" style="background: var(--ff-panel); border: 1px solid var(--ff-border)">
   <h3 class="text-lg font-semibold mb-4">Editar cliente</h3>
 
   <form
@@ -10,67 +7,70 @@
     (ngSubmit)="onSubmit()"
     class="space-y-4"
   >
-    <!-- DNI editable (pantalla solo Admin) -->
+    <!-- DNI editable por Admin, vendedor y mixto -->
     <div class="flex flex-col gap-1">
       <label for="editDni" class="text-sm font-medium">DNI *</label>
       <input
         data-cy="seller-client-detail-edit-dni-input"
         id="editDni"
         pInputText
+        class="w-full h-11"
         formControlName="dni"
         maxlength="9"
         inputmode="numeric"
         [class.ng-invalid]="isInvalid('dni')"
         [class.ng-dirty]="isInvalid('dni')"
       />
-      @if (isInvalid("dni")) {
-        <small class="text-red-500">{{ getError("dni") }}</small>
+      @if (isInvalid('dni')) {
+        <small class="text-red-500">{{ getError('dni') }}</small>
       }
       @if (showPortalDniWarning) {
         <small class="text-amber-500 flex items-start gap-1">
           <i class="pi pi-exclamation-triangle mt-0.5"></i>
           <span
-            >Este cliente tiene el portal habilitado. Si cambiás el DNI, deberá
-            ingresar al portal con el nuevo DNI (la contraseña no cambia).</span
+            >Este cliente tiene el portal habilitado. Si cambiás el DNI, deberá ingresar al portal
+            con el nuevo DNI (la contraseña no cambia).</span
           >
         </small>
       }
     </div>
 
     <div class="flex flex-col gap-1">
-      <label for="editFullName" class="text-sm font-medium"
-        >Nombre completo *</label
-      >
+      <label for="editFullName" class="text-sm font-medium">Nombre completo *</label>
       <input
         data-cy="seller-client-detail-edit-fullname-input"
         id="editFullName"
         pInputText
+        class="w-full h-11"
         formControlName="fullName"
         [class.ng-invalid]="isInvalid('fullName')"
         [class.ng-dirty]="isInvalid('fullName')"
       />
-      @if (isInvalid("fullName")) {
-        <small class="text-red-500">{{ getError("fullName") }}</small>
+      @if (isInvalid('fullName')) {
+        <small class="text-red-500">{{ getError('fullName') }}</small>
       }
     </div>
 
-    <div class="flex flex-col gap-1">
-      <label for="editAddress" class="text-sm font-medium">Dirección</label>
-      <input
-        id="editAddress"
-        pInputText
-        formControlName="address"
-        [class.ng-invalid]="isInvalid('address')"
-        [class.ng-dirty]="isInvalid('address')"
-      />
-      @if (isInvalid("address")) {
-        <small class="text-red-500">{{ getError("address") }}</small>
-      }
-    </div>
+    @if (hasAddress) {
+      <div class="flex flex-col gap-1">
+        <label for="editAddress" class="text-sm font-medium">Dirección</label>
+        <input
+          id="editAddress"
+          pInputText
+          class="w-full h-11"
+          formControlName="address"
+          [class.ng-invalid]="isInvalid('address')"
+          [class.ng-dirty]="isInvalid('address')"
+        />
+        @if (isInvalid('address')) {
+          <small class="text-red-500">{{ getError('address') }}</small>
+        }
+      </div>
+    }
 
     <div class="flex flex-col gap-1">
       <label for="editPhone" class="text-sm font-medium">Teléfono</label>
-      <input id="editPhone" pInputText formControlName="phone" />
+      <input id="editPhone" pInputText class="w-full h-11" formControlName="phone" />
     </div>
 
     <div class="flex flex-col gap-1">
@@ -79,46 +79,44 @@
         data-cy="seller-client-detail-edit-email-input"
         id="editEmail"
         pInputText
+        class="w-full h-11"
         formControlName="email"
         [class.ng-invalid]="isInvalid('email')"
         [class.ng-dirty]="isInvalid('email')"
       />
-      @if (isInvalid("email")) {
-        <small class="text-red-500">{{ getError("email") }}</small>
+      @if (isInvalid('email')) {
+        <small class="text-red-500">{{ getError('email') }}</small>
       }
     </div>
 
-    <div class="flex flex-col gap-1">
-      <label for="editCollector" class="text-sm font-medium"
-        >Cobrador asignado</label
-      >
-      <p-dropdown
-        inputId="editCollector"
-        formControlName="assignedCollectorId"
-        [options]="collectorOptions"
-        optionLabel="label"
-        optionValue="value"
-        [filter]="collectorOptions.length > 10"
-        filterBy="label"
-
-
-        [placeholder]="
-          collectorsLoading
-            ? 'Cargando cobradores…'
-            : collectorOptions.length === 0
-              ? 'No hay cobradores activos'
-              : 'Seleccionar cobrador'
-        "
-        [showClear]="true"
-        [class.ng-invalid]="isInvalid('assignedCollectorId')"
-        [class.ng-dirty]="isInvalid('assignedCollectorId')"
-      />
-      @if (isInvalid("assignedCollectorId")) {
-        <small class="text-red-500">{{
-          getError("assignedCollectorId")
-        }}</small>
-      }
-    </div>
+    @if (canAssignCollector) {
+      <div class="flex flex-col gap-1">
+        <label for="editCollector" class="text-sm font-medium">Cobrador asignado</label>
+        <p-dropdown
+          inputId="editCollector"
+          formControlName="assignedCollectorId"
+          [options]="collectorOptions"
+          optionLabel="label"
+          optionValue="value"
+          styleClass="w-full h-11"
+          [filter]="collectorOptions.length > 10"
+          filterBy="label"
+          [placeholder]="
+            collectorsLoading
+              ? 'Cargando cobradores…'
+              : collectorOptions.length === 0
+                ? 'No hay cobradores activos'
+                : 'Seleccionar cobrador'
+          "
+          [showClear]="true"
+          [class.ng-invalid]="isInvalid('assignedCollectorId')"
+          [class.ng-dirty]="isInvalid('assignedCollectorId')"
+        />
+        @if (isInvalid('assignedCollectorId')) {
+          <small class="text-red-500">{{ getError('assignedCollectorId') }}</small>
+        }
+      </div>
+    }
 
     <div class="flex gap-3 pt-2">
       <p-button

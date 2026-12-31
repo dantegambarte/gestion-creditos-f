@@ -61,7 +61,7 @@
                 />
               </div>
 
-              @if (isAdmin) {
+              @if (canEditCustomer) {
                 <div class="flex gap-2 flex-wrap">
                   <p-button
                     data-cy="seller-client-detail-edit-action"
@@ -69,26 +69,29 @@
                     icon="pi pi-pencil"
                     severity="warning"
                     styleClass="h-11 px-5 rounded-xl shadow-sm"
+                    [loading]="reloading"
                     (onClick)="enterEditMode()"
                   />
-                  @if (customer.status === 'ACTIVE') {
-                    <p-button
-                      data-cy="seller-client-detail-status-action"
-                      label="Desactivar"
-                      icon="pi pi-ban"
-                      severity="danger"
-                      styleClass="h-11 px-5 rounded-xl shadow-sm"
-                      (onClick)="confirmDeactivate()"
-                    />
-                  } @else {
-                    <p-button
-                      data-cy="seller-client-detail-status-action"
-                      label="Activar"
-                      icon="pi pi-check-circle"
-                      severity="success"
-                      styleClass="h-11 px-5 rounded-xl shadow-sm"
-                      (onClick)="confirmActivate()"
-                    />
+                  @if (isAdmin) {
+                    @if (customer.status === 'ACTIVE') {
+                      <p-button
+                        data-cy="seller-client-detail-status-action"
+                        label="Desactivar"
+                        icon="pi pi-ban"
+                        severity="danger"
+                        styleClass="h-11 px-5 rounded-xl shadow-sm"
+                        (onClick)="confirmDeactivate()"
+                      />
+                    } @else {
+                      <p-button
+                        data-cy="seller-client-detail-status-action"
+                        label="Activar"
+                        icon="pi pi-check-circle"
+                        severity="success"
+                        styleClass="h-11 px-5 rounded-xl shadow-sm"
+                        (onClick)="confirmActivate()"
+                      />
+                    }
                   }
                 </div>
               }
