@@ -84,6 +84,19 @@ export class ClientDetailComponent implements OnInit {
     return `${root}/clients`;
   }
 
+  /**
+   * Indica si el usuario puede gestionar el acceso del cliente al portal (#239).
+   * @returns {boolean} verdadero para administradores, vendedores y cobradores
+   */
+  get canManagePortal(): boolean {
+    return this.auth.hasAnyRole([
+      UserRoleEnum.ADMIN,
+      UserRoleEnum.SELLER,
+      UserRoleEnum.COLLECTOR,
+      UserRoleEnum.SELLER_COLLECTOR,
+    ]);
+  }
+
   ngOnInit(): void {
     this.header.set([{ label: 'Clientes', route: this.clientsBaseRoute }, { label: 'Detalle' }]);
     this.load();

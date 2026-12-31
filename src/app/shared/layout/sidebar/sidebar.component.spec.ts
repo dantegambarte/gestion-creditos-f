@@ -62,9 +62,7 @@ describe('SidebarComponent', () => {
     userSubject.next(makeUser(['ADMIN']));
     fixture.detectChanges();
 
-    const adminItems = NAV_CONFIG.filter((i: NavItem) =>
-      i.requiredRoles.includes('ADMIN'),
-    );
+    const adminItems = NAV_CONFIG.filter((i: NavItem) => i.requiredRoles.includes('ADMIN'));
     expect(component.visibleItems.length).toBe(adminItems.length);
   });
 
@@ -79,26 +77,20 @@ describe('SidebarComponent', () => {
   it('debería mostrar "Mora y Canc." para ADMIN', () => {
     userSubject.next(makeUser(['ADMIN']));
     fixture.detectChanges();
-    expect(component.visibleItems.map((i) => i.label)).toContain(
-      'Mora y Canc.',
-    );
+    expect(component.visibleItems.map((i) => i.label)).toContain('Mora y Canc.');
   });
 
   // ── Rol SELLER: NO debe ver ítems de admin ────────────────────────────────
   it('debería NO mostrar "Aprobaciones" para SELLER', () => {
     userSubject.next(makeUser(['SELLER']));
     fixture.detectChanges();
-    expect(component.visibleItems.map((i) => i.label)).not.toContain(
-      'Aprobaciones',
-    );
+    expect(component.visibleItems.map((i) => i.label)).not.toContain('Aprobaciones');
   });
 
   it('debería NO mostrar "Mora y Canc." para SELLER', () => {
     userSubject.next(makeUser(['SELLER']));
     fixture.detectChanges();
-    expect(component.visibleItems.map((i) => i.label)).not.toContain(
-      'Mora y Canc.',
-    );
+    expect(component.visibleItems.map((i) => i.label)).not.toContain('Mora y Canc.');
   });
 
   it('debería mostrar "Operaciones" y "Clientes" para SELLER', () => {
@@ -113,10 +105,41 @@ describe('SidebarComponent', () => {
   it('debería mostrar SOLO "Mi Ruta" para COLLECTOR (más grupo label)', () => {
     userSubject.next(makeUser(['COLLECTOR']));
     fixture.detectChanges();
-    // COLLECTOR: Mi Ruta, Mis cobros, Mis comisiones, Simulador
+    // COLLECTOR: Mi Ruta, Mis cobros, Mis comisiones, Simulador, Clientes
     const routeItems = component.visibleItems.filter((i: NavItem) => !i.isGroupLabel);
-    expect(routeItems.length).toBe(4);
+    expect(routeItems.length).toBe(5);
     expect(routeItems[0].label).toBe('Mi Ruta');
+  });
+
+  it('debería mostrar "Clientes" al final para COLLECTOR, apuntando a /seller/clients (#239)', () => {
+    userSubject.next(makeUser(['COLLECTOR']));
+    fixture.detectChanges();
+    const items = component.visibleItems.filter((i) => !i.isGroupLabel);
+    expect(items.map((i) => i.label)).toEqual([
+      'Mi Ruta',
+      'Mis cobros',
+      'Mis comisiones',
+      'Simulador',
+      'Clientes',
+    ]);
+    expect(items.at(-1)?.route).toBe('/seller/clients');
+  });
+
+  it('la barra inferior de COLLECTOR conserva los cuatro primeros, sin "Clientes" (#239)', () => {
+    userSubject.next(makeUser(['COLLECTOR']));
+    fixture.detectChanges();
+    expect(component.mobilePrimaryItems().map((i) => i.label)).toEqual([
+      'Mi Ruta',
+      'Mis cobros',
+      'Mis comisiones',
+      'Simulador',
+    ]);
+  });
+
+  it('SELLER_COLLECTOR tiene un único "Clientes" (#239)', () => {
+    userSubject.next(makeUser(['SELLER_COLLECTOR']));
+    fixture.detectChanges();
+    expect(component.visibleItems.filter((i) => i.label === 'Clientes').length).toBe(1);
   });
 
   // ── Cambio dinámico de rol en la misma sesión ─────────────────────────────

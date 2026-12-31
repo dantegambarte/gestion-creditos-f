@@ -147,5 +147,7 @@ export class ClientPortalPanelComponent {
       summary: err.status === 409 ? 'Conflicto' : 'Error',
       detail: err.message,
     });
+    // Un 409 indica que la ficha quedó desactualizada: se pide al padre que la refresque.
+    if (err.status === 409) this.customerChanged.emit();
   }
 }
