@@ -6,6 +6,7 @@
  *  - Desactivar solo ADMIN
  *  - Error del backend en una acción
  *  - COLLECTOR llega a Clientes desde el sidebar y desde "Más"
+ *  - COLLECTOR no accede al listado de operaciones
  */
 
 type Role = 'ADMIN' | 'SELLER' | 'COLLECTOR' | 'SELLER_COLLECTOR';
@@ -54,7 +55,8 @@ const ACTIONS = [
 function stubApi(state: object = {}): void {
   const customer = { ...CUSTOMER, ...state };
   // Base: ninguna llamada no prevista debe llegar a un backend real.
-  cy.intercept('**/api/**', { body: { ok: true, data: [] } });
+  // Se excluye /auth/: la sesión la resuelve cy.loginAs (mock o real).
+  cy.intercept(/\/api\/(?!auth\/)/, { body: { ok: true, data: [] } });
   cy.intercept('GET', /\/api\/customers(\?.*)?$/, { body: { ok: true, data: [customer] } });
   cy.intercept('GET', '**/api/customers/cust-001', { body: { ok: true, data: customer } }).as('detail');
 }
@@ -142,6 +144,16 @@ VIEWPORTS.forEach(({ name, width, height }) => {
 });
 
 describe('#239 Navegación del cobrador a Clientes', () => {
+  it('/seller/operations no muestra el listado y lo devuelve a Mi Ruta', () => {
+    stubApi();
+    cy.loginAs('COLLECTOR', '/collector/route');
+
+    cy.visit('/seller/operations');
+
+    cy.location('pathname').should('eq', '/collector/route');
+    cy.get('app-credits-list').should('not.exist');
+  });
+
   it('desktop: sidebar → Clientes → Ver → ficha con panel', () => {
     cy.viewport(1280, 720);
     stubApi();
