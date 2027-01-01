@@ -1,8 +1,11 @@
+/** Las características argentinas empiezan con 11, 2 o 3. */
+const ARGENTINE_AREA_CODE = /^(11|2|3)/;
+
 /**
  * Convierte un teléfono cargado a mano en el número internacional que espera wa.me,
- * tomando Argentina (celular, 549) como país por defecto. Un número de otro país se
- * respeta solo si empieza con "+" o "00". Si no reconoce el formato (por ejemplo, con
- * el 15) devuelve una cadena vacía, sin adivinar el destinatario.
+ * como celular de Argentina (549). Si no es un número argentino reconocido (con el 15,
+ * sin característica o de otro país) devuelve una cadena vacía, sin adivinar el
+ * destinatario.
  * @param {string} phone - teléfono tal como está guardado
  * @returns {string} número solo con dígitos, o cadena vacía
  */
@@ -11,13 +14,15 @@ export function toWhatsAppNumber(phone: string): string {
   let digits = trimmed.replace(/\D/g, '');
   const international = trimmed.startsWith('+') || trimmed.startsWith('00');
   if (trimmed.startsWith('00')) digits = digits.slice(2);
-  if (international && !digits.startsWith('54')) return digits;
+  // Con otro código de país no se manda: los clientes son de acá, y "+381 15 512-3456"
+  // es una característica argentina con el "+" de más, que wa.me lee como Serbia (#237).
+  if (international && !digits.startsWith('54')) return '';
 
   const hasCountryCode = digits.startsWith('54') && (international || digits.length >= 12);
   let national = (hasCountryCode ? digits.slice(2) : digits).replace(/^0+/, '');
   if (national.length === 11 && national.startsWith('9')) national = national.slice(1);
 
-  return national.length === 10 ? `549${national}` : '';
+  return national.length === 10 && ARGENTINE_AREA_CODE.test(national) ? `549${national}` : '';
 }
 
 /**

@@ -19,8 +19,9 @@ describe('whatsapp-link.util (#237)', () => {
     });
   });
 
-  it('respeta un número con código de otro país', () => {
-    expect(toWhatsAppNumber('+1 202 555 0100')).toBe('12025550100');
+  it('normaliza las características que empiezan con 11 y con 2', () => {
+    expect(toWhatsAppNumber('11 4444-5555')).toBe('5491144445555');
+    expect(toWhatsAppNumber('0221 400-0000')).toBe('5492214000000');
   });
 
   const unrecognized = [
@@ -32,6 +33,12 @@ describe('whatsapp-link.util (#237)', () => {
     '54 9 381 15 512-3456',
     '+54 381 000',
     '400-0000',
+    '15 5123-4567',
+    '+54 15 5123-4567',
+    '5491551234567',
+    '+381 15 512-3456',
+    '+1 202 555 0100',
+    '00 1 202 555 0100',
     'sin datos',
     '',
     '+',
@@ -42,10 +49,6 @@ describe('whatsapp-link.util (#237)', () => {
     it(`no adivina el destinatario de "${phone}"`, () => {
       expect(toWhatsAppNumber(phone)).toBe('');
     });
-  });
-
-  it('respeta un código de otro país escrito con 00', () => {
-    expect(toWhatsAppNumber('00 1 202 555 0100')).toBe('12025550100');
   });
 
   it('arma la URL sin destinatario si no reconoce el número', () => {
