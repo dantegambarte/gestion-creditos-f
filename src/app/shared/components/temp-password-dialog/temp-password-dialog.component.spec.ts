@@ -29,7 +29,7 @@ describe('TempPasswordDialogComponent', () => {
     expect(openSpy.calls.mostRecent().args.slice(1)).toEqual(['_blank', 'noopener,noreferrer']);
   });
 
-  ['381 15 512-3456', '11 15 4444 5555'].forEach((phone) => {
+  ['381 15 512-3456', '11 15 4444 5555', '+381 15 512-3456', '15 5123-4567'].forEach((phone) => {
     it(`sends without recipient for the unrecognized phone "${phone}"`, () => {
       const url = send(phone);
 
