@@ -141,6 +141,19 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
     expect(card()).not.toContain('$');
   });
 
+  it('"Total a pagar" aparece solo con el filtro de pendientes', () => {
+    openLiquidations();
+    expect(all('[data-cy="total-to-pay-card"]').length).toBe(1);
+
+    component.list.setStatus('PAID');
+    fixture.detectChanges();
+    expect(all('[data-cy="total-to-pay-card"]').length).toBe(0);
+
+    component.list.setStatus('CANCELLED');
+    fixture.detectChanges();
+    expect(all('[data-cy="total-to-pay-card"]').length).toBe(0);
+  });
+
   it('el selector de semana aparece solo con el sueldo incluido, en los tres lugares', () => {
     const selectors = () => all('[data-cy="salary-week"]').length;
     api.getSalary.and.returnValue(of({ userId: 'u1', weeklyAmount: 1000, active: true }));
@@ -182,7 +195,7 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
     api.getLiquidation.and.returnValue(of(saved));
     component.list.load();
     openLiquidations();
-    const week = '28/12/2026 al 03/01/2027';
+    const week = '28/12/2026 al 02/01/2027';
     expect(all('[data-cy="liquidation-row"]')[0].textContent).toContain(week);
     expect(all('[data-cy="admin-liquidations-mobile-card"]')[0].textContent).toContain(week);
     component.list.openDetail(saved);
@@ -311,6 +324,22 @@ describe('CommissionsComponent (pantalla renderizada)', () => {
     const checks = all('[data-cy="edit-dialog"] input[type="checkbox"]') as HTMLInputElement[];
     expect(checks.length).toBeGreaterThan(2);
     expect(checks.every((c) => c.disabled)).toBeTrue();
+  });
+
+  it('sin sueldo vigente lo avisa al pagar y al editar una pendiente con sueldo (#244)', () => {
+    const saved = { ...liquidation('l1', 'PENDING'), salaryAmount: 800, totalPaid: 1100 };
+    api.getLiquidation.and.returnValue(of({ ...saved, commissions: [] }));
+
+    component.actions.openPay(saved);
+    fixture.detectChanges();
+    expect(all('[data-cy="confirm-salary-dropped"]')[0].textContent).toContain('$800');
+    expect(all('[data-cy="confirm-total"]')[0].textContent).toContain('$300');
+
+    component.actions.close();
+    component.list.openEdit(saved);
+    fixture.detectChanges();
+    expect(all('[data-cy="edit-salary-dropped"]')[0].textContent).toContain('$800');
+    expect(all('[data-cy="edit-include-salary"]').length).toBe(0);
   });
 
   it('exportar: solo las pagadas, y el listado pide elegir empleado', () => {

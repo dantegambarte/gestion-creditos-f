@@ -47,6 +47,6 @@ describe('SellerCommissionsComponent: semana del sueldo (#243)', () => {
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
-    expect(text.split('Semana 28/12/2026 al 03/01/2027').length - 1).toBe(2);
+    expect(text.split('Semana 28/12/2026 al 02/01/2027').length - 1).toBe(2);
   });
 });

@@ -81,6 +81,7 @@ export class CommissionsLiquidationDialogsComponent {
   @Input() loadingEdit = false;
   @Input() editError: string | null = null;
   @Input() editSalaryUnknown = false;
+  @Input() editSalaryDropped = 0;
   @Input() savingEdit = false;
   @Input() canSaveEdit = false;
 

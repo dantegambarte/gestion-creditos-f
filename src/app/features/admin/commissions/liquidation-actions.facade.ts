@@ -38,6 +38,8 @@ export interface ConfirmRequest {
   includedSalary: number;
   /** El sueldo cambió desde que se guardó la liquidación. */
   salaryChange?: { before: number; now: number };
+  /** Sueldo guardado que ya no se puede pagar: el empleado no tiene sueldo vigente. */
+  salaryDropped?: number;
   /** Semana que ya tenía guardada la liquidación. */
   savedSalaryWeek?: string | null;
   /** Total sin agregar sueldo. */
@@ -414,16 +416,18 @@ export class LiquidationActionsFacade {
 
   /**
    * El back vuelve a leer el sueldo al pagar, así que se confirma con el vigente.
-   * Sin dato o sin sueldo vigente queda el guardado y decide el back.
+   * Si el empleado ya no tiene sueldo (0), se paga sin el guardado: el back
+   * respondería SALARY_NOT_AVAILABLE en cada intento. Sin dato queda el
+   * guardado y decide el back.
    */
   private applyCurrentSalary(request: ConfirmRequest, current: number | null): void {
     const before = request.includedSalary;
-    if (!current || current === before) return;
+    if (current === null || current === before) return;
     this.request.set({
       ...request,
       includedSalary: current,
       baseTotal: round2(request.commissionsTotal + current),
-      salaryChange: { before, now: current },
+      ...(current === 0 ? { salaryDropped: before } : { salaryChange: { before, now: current } }),
     });
   }
 
@@ -487,9 +491,15 @@ export class LiquidationActionsFacade {
         payment,
       });
     }
+    // Sin include_salary el back respeta lo armado; sin sueldo vigente se quita.
+    const salaryChoice = this.addSalary()
+      ? { includeSalary: true }
+      : request.salaryDropped
+        ? { includeSalary: false }
+        : {};
     return this.api.payLiquidation(request.liquidationId!, {
       ...payment,
-      ...(this.addSalary() ? { includeSalary: true } : {}),
+      ...salaryChoice,
       ...week,
     });
   }

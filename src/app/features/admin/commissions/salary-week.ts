@@ -1,16 +1,14 @@
-/** Semana del sueldo (#243): de lunes a domingo, según la hora de Argentina. */
+/**
+ * Semana del sueldo (#243), según la hora de Argentina. Empieza el lunes y un
+ * domingo cuenta en la semana que empezó el lunes anterior. Se muestra de lunes
+ * a sábado, como el ciclo semanal de las comisiones.
+ */
 
-const ZONE = 'America/Argentina/Buenos_Aires';
+import { argentinaIsoDate } from './argentina-day';
+
 const DAY = 86_400_000;
 /** Semanas anteriores a la actual que se pueden elegir. */
 const PAST_WEEKS = 11;
-
-const argentinaDate = new Intl.DateTimeFormat('en-CA', {
-  timeZone: ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
 
 const toIso = (time: number): string => new Date(time).toISOString().slice(0, 10);
 
@@ -19,22 +17,20 @@ const toIso = (time: number): string => new Date(time).toISOString().slice(0, 10
  * @returns {string} lunes de la semana en curso, YYYY-MM-DD
  */
 export function currentSalaryWeek(now = new Date()): string {
-  const parts = argentinaDate.formatToParts(now);
-  const part = (type: string) => Number(parts.find((p) => p.type === type)!.value);
   // El día ya es el de Argentina: desde acá se calcula en UTC para no mezclar husos.
-  const today = Date.UTC(part('year'), part('month') - 1, part('day'));
+  const today = Date.parse(`${argentinaIsoDate(now)}T00:00:00Z`);
   const sinceMonday = (new Date(today).getUTCDay() + 6) % 7;
   return toIso(today - sinceMonday * DAY);
 }
 
 /**
  * @param {string} monday - lunes de la semana, YYYY-MM-DD
- * @returns {string} "28/12/2026 al 03/01/2027"
+ * @returns {string} "28/12/2026 al 02/01/2027"
  */
 export function salaryWeekLabel(monday: string): string {
   const start = Date.parse(`${monday.slice(0, 10)}T00:00:00Z`);
   const format = (time: number) => toIso(time).split('-').reverse().join('/');
-  return `${format(start)} al ${format(start + 6 * DAY)}`;
+  return `${format(start)} al ${format(start + 5 * DAY)}`;
 }
 
 /**

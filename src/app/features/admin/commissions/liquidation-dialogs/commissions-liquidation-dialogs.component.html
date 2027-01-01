@@ -50,6 +50,21 @@
         </p>
       }
 
+      @if (request.salaryDropped) {
+        <p
+          class="rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
+          role="alert"
+          data-cy="confirm-salary-dropped"
+        >
+          El empleado ya no tiene sueldo para liquidar: se paga sin el sueldo guardado ({{
+            formatCurrency(request.salaryDropped)
+          }}).
+          @if (!request.commissionsCount) {
+            Como era solo de sueldo, no queda nada para pagar: cancelá la liquidación.
+          }
+        </p>
+      }
+
       @if (request.kind === 'pay' && salaryUnknown) {
         <div
           class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
@@ -245,13 +260,13 @@
       }
 
       @if (detail.status === 'PAID') {
-        <div class="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+        <div class="grid grid-cols-1 gap-2 sm:flex sm:justify-end">
           <p-button
             label="Exportar PDF"
             icon="pi pi-file-pdf"
             severity="secondary"
             [outlined]="true"
-            styleClass="w-full justify-center px-3 min-h-11"
+            styleClass="w-full justify-center whitespace-nowrap px-3 min-h-11 [&_.p-button-label]:flex-none"
             data-cy="detail-export-pdf"
             [disabled]="exporting"
             (onClick)="exportRequested.emit({ liquidation: detail, format: 'pdf' })"
@@ -261,7 +276,7 @@
             icon="pi pi-file-excel"
             severity="secondary"
             [outlined]="true"
-            styleClass="w-full justify-center px-3 min-h-11"
+            styleClass="w-full justify-center whitespace-nowrap px-3 min-h-11 [&_.p-button-label]:flex-none"
             data-cy="detail-export-excel"
             [disabled]="exporting"
             (onClick)="exportRequested.emit({ liquidation: detail, format: 'xlsx' })"
@@ -313,6 +328,17 @@
               (onClick)="editSalaryRetried.emit()"
             />
           </div>
+        }
+        @if (editSalaryDropped > 0) {
+          <p
+            class="rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
+            role="alert"
+            data-cy="edit-salary-dropped"
+          >
+            El empleado ya no tiene sueldo para liquidar. Al guardar se quita el sueldo guardado ({{
+              formatCurrency(editSalaryDropped)
+            }}).
+          </p>
         }
         @if (editSalary > 0) {
           <label class="flex cursor-pointer items-center gap-2 text-sm">
@@ -370,13 +396,13 @@
           label="Volver"
           severity="secondary"
           [outlined]="true"
-          styleClass="h-11 w-full justify-center rounded-xl px-3"
+          styleClass="h-11 w-full justify-center whitespace-nowrap rounded-xl px-3 max-md:text-sm"
           [disabled]="savingEdit"
           (onClick)="editClosed.emit()"
         />
         <p-button
           label="Guardar cambios"
-          styleClass="h-11 w-full justify-center rounded-xl px-3"
+          styleClass="h-11 w-full justify-center whitespace-nowrap rounded-xl px-3 max-md:text-sm"
           data-cy="edit-submit"
           [loading]="savingEdit"
           [disabled]="!canSaveEdit"

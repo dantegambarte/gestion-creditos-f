@@ -49,6 +49,8 @@ export class LiquidationsFacade {
   readonly editError = signal<string | null>(null);
   /** No se pudo leer el sueldo vigente: no es lo mismo que no tenerlo. */
   readonly editSalaryUnknown = signal(false);
+  /** Sueldo guardado que ya no se puede incluir: el empleado no tiene sueldo vigente. */
+  readonly editSalaryDropped = signal(0);
   readonly savingEdit = signal(false);
   readonly editSalaryWeek = signal(currentSalaryWeek());
   /** Semana elegida o ya guardada: no se mueve sola. */
@@ -169,8 +171,8 @@ export class LiquidationsFacade {
         );
         this.editCommissions.set([...own, ...extra]);
         this.editSelectedIds.set(ownIds);
-        this.applyEditSalary(liq, data.salary);
         this.editIncludeSalary.set(liq.salaryAmount > 0);
+        this.applyEditSalary(liq, data.salary);
       });
 
     this.editSalary$
@@ -260,6 +262,7 @@ export class LiquidationsFacade {
     this.editSalary.set(0);
     this.editIncludeSalary.set(false);
     this.editSalaryUnknown.set(false);
+    this.editSalaryDropped.set(0);
     // La guardada no se mueve sola a la semana actual.
     this.seedEditWeek(liq.salaryWeekStart);
     this.loadingEdit.set(true);
@@ -351,10 +354,17 @@ export class LiquidationsFacade {
       });
   }
 
-  /** El PUT vuelve a leer el sueldo: se muestra el vigente. */
+  /**
+   * El PUT vuelve a leer el sueldo: se muestra el vigente. Si el empleado ya no
+   * tiene sueldo (0), el guardado se avisa y se desmarca, porque el PUT con
+   * sueldo daría SALARY_NOT_AVAILABLE. Sin dato se muestra el guardado.
+   */
   private applyEditSalary(liq: AdminLiquidation, salary: number | null): void {
     this.editSalaryUnknown.set(salary === null);
-    this.editSalary.set(salary || liq.salaryAmount);
+    this.editSalary.set(salary ?? liq.salaryAmount);
+    const dropped = salary === 0 ? liq.salaryAmount : 0;
+    this.editSalaryDropped.set(dropped);
+    if (dropped) this.editIncludeSalary.set(false);
   }
 
   private seedEditWeek(saved: string | null | undefined): void {
