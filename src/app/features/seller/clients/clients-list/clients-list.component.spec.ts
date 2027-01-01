@@ -101,3 +101,87 @@ describe('ClientsListComponent — búsqueda y filtros en la URL (#198)', () => 
     });
   }));
 });
+
+describe('ClientsListComponent — botón de WhatsApp (#237)', () => {
+  const customer = {
+    id: 'cust-001',
+    fullName: 'Ana García',
+    dni: '12345678',
+    phone: '381 000-0000' as string | null,
+    status: 'ACTIVE',
+    collectorName: null,
+    createdAt: '2025-01-01T00:00:00Z',
+  };
+  const selectors = [
+    '[data-cy="seller-clients-whatsapp-action"]',
+    '[data-cy="seller-clients-whatsapp-action-mobile"]',
+  ];
+
+  /** Renderiza el listado con un único cliente que tiene el teléfono dado. */
+  const render = async (phone: string | null) => {
+    const customersSpy = jasmine.createSpyObj('CustomersService', ['list']);
+    customersSpy.list.and.returnValue(of([{ ...customer, phone }]));
+    const authSpy = jasmine.createSpyObj('AuthServiceBase', ['hasAnyRole']);
+    authSpy.hasAnyRole.and.returnValue(false);
+
+    await TestBed.configureTestingModule({
+      imports: [ClientsListComponent],
+      providers: [
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+        },
+        { provide: CustomersService, useValue: customersSpy },
+        {
+          provide: UsersService,
+          useValue: jasmine.createSpyObj('UsersService', ['listCollectors']),
+        },
+        { provide: AuthServiceBase, useValue: authSpy },
+        { provide: HeaderService, useValue: jasmine.createSpyObj('HeaderService', ['set']) },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ClientsListComponent);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+
+  it('con teléfono muestra el botón en tabla y tarjeta, y abre el número normalizado', async () => {
+    const openSpy = spyOn(window, 'open');
+    const host = await render('381 000-0000');
+
+    selectors.forEach((selector) => {
+      openSpy.calls.reset();
+      const button = host.querySelector<HTMLButtonElement>(`${selector} button`);
+      expect(button).withContext(selector).not.toBeNull();
+      button?.click();
+      expect(openSpy).toHaveBeenCalledOnceWith(
+        'https://wa.me/5493810000000?text=Hola%20Ana%20Garc%C3%ADa!%20',
+        '_blank',
+        'noopener,noreferrer',
+      );
+    });
+  });
+
+  it('con un número no reconocido abre WhatsApp sin destinatario', async () => {
+    const openSpy = spyOn(window, 'open');
+    const host = await render('381 15 512-3456');
+
+    host.querySelector<HTMLButtonElement>(`${selectors[0]} button`)?.click();
+
+    expect(openSpy).toHaveBeenCalledOnceWith(
+      'https://wa.me/?text=Hola%20Ana%20Garc%C3%ADa!%20',
+      '_blank',
+      'noopener,noreferrer',
+    );
+  });
+
+  it('sin teléfono no muestra el botón', async () => {
+    const host = await render(null);
+
+    selectors.forEach((selector) => {
+      expect(host.querySelector(selector)).withContext(selector).toBeNull();
+    });
+  });
+});

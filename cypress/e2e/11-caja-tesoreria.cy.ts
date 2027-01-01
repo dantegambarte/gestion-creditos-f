@@ -34,6 +34,19 @@ function desgloseCashText(rowLabel: string) {
   return cy.contains('tbody tr', rowLabel).find('td').eq(1).invoke('text');
 }
 
+/**
+ * Verifica que la PRIMERA fila del historial muestre los textos indicados.
+ * La tabla puede quedar debajo del pliegue dentro de un contenedor con scroll:
+ * se espera el texto, se vuelve a consultar y se hace scroll antes de asertar.
+ */
+function assertPrimeraFilaVisible(...textos: string[]) {
+  const primeraFila = '[data-cy="admin-cash-register-history-table"] tbody tr:first-child';
+  textos.forEach((texto) => {
+    cy.contains(primeraFila, texto).should('exist');
+    cy.contains(primeraFila, texto).contains(texto).scrollIntoView().should('be.visible');
+  });
+}
+
 /** Fecha de hoy en formato YYYY-MM-DD usando hora local (evita el corrimiento UTC de toISOString). */
 function todayIso(): string {
   const d = new Date();
@@ -90,10 +103,21 @@ function abrirCajaApi(token: string): Cypress.Chainable<string> {
     });
 }
 
+/** Base en centavos (según la hora de arranque) y contador de los montos sembrados. */
+const SEED_GASTO_BASE_CENTAVOS = Date.now() % 100000;
+let seedGastoContador = 0;
+
+/** Devuelve un monto entre 1500.00 y 2499.99, distinto en cada siembra de la corrida. */
+function montoGastoSemilla(): number {
+  const centavos = (SEED_GASTO_BASE_CENTAVOS + seedGastoContador++) % 100000;
+  return (150000 + centavos) / 100;
+}
+
 /**
  * Siembra un gasto ("Pago de Sueldo E2E") imputado a la caja activa de la jornada.
  *
- * El monto varía por corrida (basado en Date.now()) porque el backend tiene un
+ * El monto varía en cada siembra (base horaria + contador, ver
+ * `montoGastoSemilla`), también entre reintentos, porque el backend tiene un
  * guard anti-duplicados de 30s (mismo amount + category_id + expense_date +
  * created_by). El reset de jornada desvincula gastos previos pero no los
  * borra, así que un monto fijo colisionaría con el gasto sembrado por el
@@ -115,7 +139,7 @@ function seedGastoSueldo(token: string) {
         url: apiUrl('/expenses'),
         headers: { Authorization: `Bearer ${token}` },
         body: {
-          amount: 1500 + (Date.now() % 1000),
+          amount: montoGastoSemilla(),
           description: 'Pago de Sueldo E2E',
           expense_date: todayIso(),
           payment_method: 'CASH',
@@ -221,12 +245,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
         });
     });
 
-    cy.get('[data-cy="admin-cash-register-history-table"] tbody tr')
-      .first()
-      .within(() => {
-        cy.contains('INGRESO').should('be.visible');
-        cy.contains('Ingreso E2E - aporte de prueba').should('be.visible');
-      });
+    assertPrimeraFilaVisible('Ingreso E2E - aporte de prueba', 'INGRESO');
   });
 
   it('TEST 2b — Ingreso Manual Mixto (UI): envía efectivo y transferencia al backend real', () => {
@@ -315,11 +334,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
           });
       });
 
-    cy.get('[data-cy="admin-cash-register-history-table"] tbody tr')
-      .first()
-      .within(() => {
-        cy.contains('CONVERSION').should('be.visible');
-      });
+    assertPrimeraFilaVisible('CONVERSION');
   });
 
   it('TEST 4 — Cierre de Jornada: cierra caja + jornada y deshabilita la botonera', () => {
@@ -350,7 +365,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
 
     // V4: tras cerrar la jornada, "Abrir Caja" queda habilitado a propósito
     // (el admin puede iniciar la jornada siguiente sin esperar).
-    cy.contains('button', 'Abrir Caja').should('be.visible').and('be.enabled');
+    cy.contains('button', 'Abrir Caja').scrollIntoView().should('be.visible').and('be.enabled');
   });
 
   it('TEST 5 — Registrar Gasto (UI): registra un gasto y sube el KPI Gastos con badge EGRESO', () => {
@@ -396,12 +411,7 @@ describe('Admin — Caja Fuerte Central V4 — operatoria diaria', () => {
         });
     });
 
-    cy.get('[data-cy="admin-cash-register-history-table"] tbody tr')
-      .first()
-      .within(() => {
-        cy.contains('EGRESO').should('be.visible');
-        cy.contains('Gasto E2E - insumos de oficina').should('be.visible');
-      });
+    assertPrimeraFilaVisible('Gasto E2E - insumos de oficina', 'EGRESO');
   });
 });
 
@@ -442,7 +452,7 @@ describe('Admin — Caja Fuerte Central V4 — apertura de jornada (caja cerrada
       }
     });
 
-    cy.contains('span', 'OPEN', { timeout: 15000 }).should('be.visible');
+    cy.contains('span', 'OPEN', { timeout: 15000 }).scrollIntoView().should('be.visible');
     cy.contains('Pendiente de Arqueo', { timeout: 10000 }).should('exist');
   });
 

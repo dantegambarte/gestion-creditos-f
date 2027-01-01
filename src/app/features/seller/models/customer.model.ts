@@ -62,12 +62,12 @@ export interface CustomerCreatePayload {
 
 export interface CustomerUpdatePayload {
   fullName?: string;
-  /** Editable solo por Admin. Si cambia, es el nuevo usuario de acceso al portal. */
+  /** Editable por Admin, vendedor y mixto. Si cambia, es el nuevo usuario de acceso al portal. */
   dni?: string;
   address?: string;
   phone?: string;
   email?: string;
-  /** null indica desasignar el cobrador. */
+  /** Solo lo envía el Admin; null indica desasignar el cobrador. */
   assignedCollectorId?: string | null;
 }
 

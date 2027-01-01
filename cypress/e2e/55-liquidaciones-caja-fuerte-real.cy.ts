@@ -2,7 +2,7 @@
  * SUITE REAL: Liquidaciones × Caja Fuerte Central — escenarios límite (backend real).
  *
  * ⚠️ Corrección de modelo respecto al pedido original:
- * `commissions.service.js#liquidate` imputa SIEMPRE a Caja General
+ * `commissions.service.js (liquidaciones)` imputa SIEMPRE a Caja General
  * (`cash_accounts`, vía `insertMovementWithBalance`) y nunca a la caja operativa
  * de la jornada (`cash_sessions`). No exige `cash_session` activa (no hay chequeo
  * `NO_ACTIVE_SESSION` en esa ruta) — por diseño, sueldos/comisiones/proveedores
@@ -296,6 +296,45 @@ function ensurePendingCommission(
     });
 }
 
+/**
+ * Arma el cuerpo para liquidar en el momento todo lo disponible del usuario
+ * (comisiones y sueldo), con la suma leída como expected_total.
+ */
+function liquidationBody(
+  token: string,
+  userId: string,
+  payment: { payment_method: string; transfer_reference?: string },
+) {
+  return cy
+    .apiRequest('GET', `/commissions?available=true&user_id=${userId}`, null, token)
+    .then((list) => {
+      const rows = (list.body as ApiData<CommissionApi[]>).data ?? [];
+      return cy.apiRequest('GET', `/commissions/salary/${userId}`, null, token).then((res) => {
+        const salary = Number(
+          (res.body as ApiData<{ weekly_amount: number } | null>)?.data?.weekly_amount ?? 0,
+        );
+        const total = rows.reduce((sum, c) => sum + Number(c.amount), salary);
+        return cy.wrap({
+          user_id: userId,
+          commission_ids: rows.map((c) => c.id),
+          include_salary: salary > 0,
+          payment: { ...payment, expected_total: Math.round(total * 100) / 100 || 1 },
+        });
+      });
+    });
+}
+
+/** Crea y paga en el momento la liquidación de todo lo disponible. */
+function liquidateNow(
+  token: string,
+  userId: string,
+  payment: { payment_method: string; transfer_reference?: string },
+) {
+  return liquidationBody(token, userId, payment).then((body) =>
+    cy.apiRequest('POST', '/commissions/liquidations', body, token),
+  );
+}
+
 describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', () => {
   let adminTok = '';
   let sellerTok = '';
@@ -364,12 +403,7 @@ describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', (
         getGeneralCashAccount(adminTok).then((before) => {
           adjustGeneralCash(adminTok, before.id, 'IN', pendingTotal).then(
             () => {
-              cy.apiRequest(
-                'POST',
-                '/commissions/liquidate',
-                { user_id: sellerId, payment_method: 'CASH' },
-                adminTok,
-              ).then((liquidateRes) => {
+              liquidateNow(adminTok, sellerId, { payment_method: 'CASH' }).then((liquidateRes) => {
                 expect(
                   liquidateRes.status,
                   `liquidar — ${JSON.stringify(liquidateRes.body)}`,
@@ -378,17 +412,12 @@ describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', (
                   liquidateRes.body as ApiData<{
                     id: string;
                     total_paid: number;
-                    cash_session_id: string | null;
                   }>
                 ).data;
                 expect(Number(liquidation.total_paid)).to.be.closeTo(
                   pendingTotal,
                   0.01,
                 );
-                // Documenta el modelo real: la liquidación NUNCA se imputa a la
-                // caja operativa de la jornada.
-                expect(liquidation.cash_session_id).to.be.null;
-
                 getGeneralCashAccount(adminTok).then((after) => {
                   expect(after.current_balance).to.be.closeTo(
                     before.current_balance,
@@ -425,12 +454,7 @@ describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', (
         }
 
         drainGeneralCashToZero(adminTok).then(() => {
-          cy.apiRequest(
-            'POST',
-            '/commissions/liquidate',
-            { user_id: sellerId, payment_method: 'CASH' },
-            adminTok,
-          ).then((liquidateRes) => {
+          liquidateNow(adminTok, sellerId, { payment_method: 'CASH' }).then((liquidateRes) => {
             expect(
               liquidateRes.status,
               JSON.stringify(liquidateRes.body),
@@ -479,12 +503,7 @@ describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', (
         getGeneralCashAccount(adminTok).then((before) => {
           adjustGeneralCash(adminTok, before.id, 'IN', pendingTotal).then(
             () => {
-              cy.apiRequest(
-                'POST',
-                '/commissions/liquidate',
-                { user_id: sellerId, payment_method: 'CASH' },
-                adminTok,
-              ).then((liquidateRes) => {
+              liquidateNow(adminTok, sellerId, { payment_method: 'CASH' }).then((liquidateRes) => {
                 // Comportamiento real documentado: liquidate no valida caja
                 // operativa (no hay chequeo NO_ACTIVE_SESSION en esa ruta).
                 expect(
@@ -505,7 +524,7 @@ describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', (
     );
   });
 
-  it('CASO 4 — liquidación duplicada en el mismo período: 409 (constraint único user_id+week_start+week_end)', () => {
+  it('CASO 4 — comisiones ya liquidadas: un segundo pago de las mismas da 409', () => {
     resetToday(adminTok).then(() => openSession(adminTok, 10000));
 
     ensurePendingCommission(adminTok, sellerTok, sellerId).then(
@@ -518,59 +537,38 @@ describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', (
         }
 
         getGeneralCashAccount(adminTok).then((account) => {
-          adjustGeneralCash(adminTok, account.id, 'IN', firstPending).then(
-            () => {
-              cy.apiRequest(
-                'POST',
-                '/commissions/liquidate',
-                { user_id: sellerId, payment_method: 'CASH' },
-                adminTok,
-              )
+          adjustGeneralCash(adminTok, account.id, 'IN', firstPending).then(() => {
+            liquidationBody(adminTok, sellerId, { payment_method: 'CASH' }).then((body) => {
+              cy.apiRequest('POST', '/commissions/liquidations', body, adminTok)
                 .its('status')
                 .should('eq', 201);
-            },
-          );
-        });
-
-        // Segunda comisión, misma semana (se generó "hoy" igual que la primera).
-        ensurePendingCommission(adminTok, sellerTok, sellerId).then(
-          (secondPending) => {
-            if (secondPending <= 0) {
-              cy.log('No se pudo generar segunda comisión — saltando CASO 4');
-              return;
-            }
-
-            getGeneralCashAccount(adminTok).then((account) => {
-              adjustGeneralCash(adminTok, account.id, 'IN', secondPending).then(
-                () => {
-                  cy.apiRequest(
-                    'POST',
-                    '/commissions/liquidate',
-                    { user_id: sellerId, payment_method: 'CASH' },
-                    adminTok,
-                  ).then((res) => {
-                    expect(res.status, JSON.stringify(res.body)).to.eq(409);
-                    expect(res.body.message).to.match(/ya fue liquidado/i);
-                  });
-                },
-              );
+              // Se reenvía el cuerpo original: mismas comisiones y mismo total.
+              cy.apiRequest('POST', '/commissions/liquidations', body, adminTok).then((res) => {
+                expect(res.status, JSON.stringify(res.body)).to.eq(409);
+                expect(res.body.code).to.eq('COMMISSION_NOT_AVAILABLE');
+              });
             });
-          },
-        );
+          });
+        });
       },
     );
   });
 
-  it('CASO 5 — rol no liquidable (ADMIN): 409 "Solo se pueden liquidar Vendedores y Cobradores"', () => {
+  it('CASO 5 — rol sin sueldo liquidable (ADMIN): 409 SALARY_NOT_AVAILABLE', () => {
     meId(adminTok).then((adminId) => {
       cy.apiRequest(
         'POST',
-        '/commissions/liquidate',
-        { user_id: adminId, payment_method: 'CASH' },
+        '/commissions/liquidations',
+        {
+          user_id: adminId,
+          commission_ids: [],
+          include_salary: true,
+          payment: { payment_method: 'CASH', expected_total: 1 },
+        },
         adminTok,
       ).then((res) => {
         expect(res.status, JSON.stringify(res.body)).to.eq(409);
-        expect(res.body.message).to.match(/Vendedores y Cobradores/i);
+        expect(res.body.code).to.eq('SALARY_NOT_AVAILABLE');
       });
     });
   });
@@ -578,10 +576,12 @@ describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', (
   it('CASO 6 — usuario inexistente: 404 "Usuario no encontrado o inactivo"', () => {
     cy.apiRequest(
       'POST',
-      '/commissions/liquidate',
+      '/commissions/liquidations',
       {
         user_id: '00000000-0000-4000-8000-000000000000',
-        payment_method: 'CASH',
+        commission_ids: [],
+        include_salary: true,
+        payment: { payment_method: 'CASH', expected_total: 1 },
       },
       adminTok,
     ).then((res) => {
@@ -601,14 +601,9 @@ describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', (
     }).then((created) => {
       const user = (created as { user: { id: string } }).user;
 
-      cy.apiRequest(
-        'POST',
-        '/commissions/liquidate',
-        { user_id: user.id, payment_method: 'CASH' },
-        adminTok,
-      ).then((res) => {
+      liquidateNow(adminTok, user.id, { payment_method: 'CASH' }).then((res) => {
         expect(res.status, JSON.stringify(res.body)).to.eq(409);
-        expect(res.body.message).to.match(/no hay monto positivo/i);
+        expect(res.body.code).to.eq('NOTHING_TO_LIQUIDATE');
       });
     });
   });
@@ -628,16 +623,10 @@ describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', (
         getGeneralCashAccount(adminTok).then((before) => {
           adjustGeneralCash(adminTok, before.id, 'IN', pendingTotal, 'TRANSFER').then(
             () => {
-              cy.apiRequest(
-                'POST',
-                '/commissions/liquidate',
-                {
-                  user_id: sellerId,
-                  payment_method: 'TRANSFER',
-                  transfer_reference: 'LIQ-TRANSFER-E2E',
-                },
-                adminTok,
-              ).then((res) => {
+              liquidateNow(adminTok, sellerId, {
+                payment_method: 'TRANSFER',
+                transfer_reference: 'LIQ-TRANSFER-E2E',
+              }).then((res) => {
                 expect(res.status, JSON.stringify(res.body)).to.eq(201);
                 const liquidation = (
                   res.body as ApiData<{ payment_method: string }>
@@ -685,12 +674,7 @@ describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', (
         getGeneralCashAccount(adminTok).then((before) => {
           adjustGeneralCash(adminTok, before.id, 'IN', expectedTotal).then(
             () => {
-              cy.apiRequest(
-                'POST',
-                '/commissions/liquidate',
-                { user_id: sellerId, payment_method: 'CASH' },
-                adminTok,
-              ).then((res) => {
+              liquidateNow(adminTok, sellerId, { payment_method: 'CASH' }).then((res) => {
                 expect(res.status, JSON.stringify(res.body)).to.eq(201);
                 const liquidation = (
                   res.body as ApiData<{
@@ -727,8 +711,13 @@ describe('Liquidaciones × Caja Fuerte Central — escenarios límite (real)', (
   it('CASO 10 — payment_method inválido (MIXED no soportado en liquidación): 400 validación', () => {
     cy.apiRequest(
       'POST',
-      '/commissions/liquidate',
-      { user_id: sellerId, payment_method: 'MIXED' },
+      '/commissions/liquidations',
+      {
+        user_id: sellerId,
+        commission_ids: [],
+        include_salary: false,
+        payment: { payment_method: 'MIXED', expected_total: 1 },
+      },
       adminTok,
     ).then((res) => {
       expect(res.status, JSON.stringify(res.body)).to.eq(400);

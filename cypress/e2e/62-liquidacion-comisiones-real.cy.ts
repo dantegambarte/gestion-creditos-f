@@ -3,7 +3,7 @@
  *
  * Cierra el loop que 58-flujo-transversal-sale.cy.ts deja abierto: ahí la
  * comisión SALE queda PENDING y nunca se paga. Cubre POST
- * /commissions/liquidate — la comisión se paga vía Caja General (tesorería),
+ * /commissions/liquidations — la comisión se paga vía Caja General (tesorería),
  * no requiere caja diaria abierta (ver commissions.service.js, Fase 3).
  *
  * La comisión se imputa a `credit.created_by` (ver credits.service.js,
@@ -185,19 +185,14 @@ describe('Liquidación semanal de comisiones (real)', () => {
     );
 
     cy.loginReal('ADMIN', '/admin/commissions');
-    cy.contains('p-table tbody tr', sellerFullName, { timeout: 20000 })
-      .should('be.visible')
-      .within(() => {
-        cy.contains('button', 'Liquidar').should('not.be.disabled').click();
-      });
+    cy.get('[data-cy="available-employee-filter"] .p-dropdown', { timeout: 20000 }).click();
+    cy.contains('.p-dropdown-item', sellerFullName).click();
+    cy.get('[data-cy="commissions-select-all"]', { timeout: 20000 }).check();
+    cy.get('[data-cy="pay-now"] button').should('not.be.disabled').click();
 
-    cy.contains('.p-dialog', 'Liquidar empleado', { timeout: 10000 }).should('be.visible');
-    cy.contains('.p-dialog', 'Total a pagar').should('be.visible');
-    cy.contains('.p-dialog button', 'Confirmar liquidación').click();
-
-    cy.contains('.p-dialog', '¿Confirmar liquidación?', { timeout: 10000 }).should('be.visible');
-    cy.intercept('POST', '/api/commissions/liquidate').as('liquidate');
-    cy.contains('.p-dialog button', 'Sí, liquidar').click();
+    cy.contains('.p-dialog', 'Confirmar pago', { timeout: 10000 }).should('be.visible');
+    cy.intercept('POST', '/api/commissions/liquidations').as('liquidate');
+    cy.get('[data-cy="confirm-submit"] button').should('not.be.disabled').click();
 
     cy.wait('@liquidate').then((interception) => {
       expect(interception.response?.statusCode, 'liquidación de comisiones').to.eq(201);

@@ -1,164 +1,166 @@
 <p-dialog
-  [visible]="showLiquidateDialog"
-  (visibleChange)="showLiquidateDialogChange.emit($event)"
+  [visible]="!!request"
+  (visibleChange)="$event || confirmClosed.emit()"
   [modal]="true"
-  [style]="{ width: '480px', maxWidth: '95vw' }"
+  [style]="{ width: '440px', maxWidth: '95vw' }"
   contentStyleClass="max-h-[70dvh] overflow-y-auto"
-  header="Liquidar empleado"
-  [closable]="!liquidating"
+  [header]="request?.kind === 'cancel' ? 'Cancelar liquidación' : 'Confirmar pago'"
+  [closable]="!busy"
 >
-  @if (selectedEmployee) {
-    <div class="space-y-4">
-      <div
-        class="space-y-2 rounded-xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-4"
+  @if (request) {
+    <div class="space-y-4" data-cy="confirm-dialog">
+      <dl
+        class="space-y-2 rounded-xl border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-4 text-sm"
       >
-        <div class="flex justify-between text-sm">
-          <span class="text-[var(--ff-text-muted)]">Empleado</span>
-          <span class="font-semibold">{{ selectedEmployee.fullName }}</span>
+        <div class="flex justify-between gap-3">
+          <dt class="text-[var(--ff-text-muted)]">Empleado</dt>
+          <dd class="text-right font-semibold">{{ request.userName }}</dd>
         </div>
-        <div class="flex justify-between text-sm">
-          <span class="text-[var(--ff-text-muted)]">Comisiones acumuladas</span>
-          <span class="font-mono">{{ formatCurrency(selectedEmployee.commissionsTotal) }}</span>
+        <div class="flex justify-between gap-3">
+          <dt class="text-[var(--ff-text-muted)]">Comisiones ({{ request.commissionsCount }})</dt>
+          <dd class="font-mono">{{ formatCurrency(request.commissionsTotal) }}</dd>
         </div>
-        <div class="flex justify-between text-sm">
-          <span class="text-[var(--ff-text-muted)]">Sueldo fijo</span>
-          <span class="font-mono">{{ formatCurrency(selectedEmployee.salaryAmount) }}</span>
+        <div class="flex justify-between gap-3">
+          <dt class="text-[var(--ff-text-muted)]">Sueldo</dt>
+          <dd class="font-mono">{{ formatCurrency(salaryAmount) }}</dd>
         </div>
+        <div class="flex justify-between gap-3">
+          <dt class="text-[var(--ff-text-muted)]">Medio de pago</dt>
+          <dd data-cy="confirm-method">
+            {{ request.kind === 'pay' ? methodLabel(paymentMethod) : 'Sin definir' }}
+          </dd>
+        </div>
+        <div class="flex justify-between gap-3 border-t border-[var(--ff-border-subtle)] pt-2">
+          <dt class="font-semibold">Total</dt>
+          <dd class="font-mono text-base font-bold" data-cy="confirm-total">
+            {{ formatCurrency(total) }}
+          </dd>
+        </div>
+      </dl>
+
+      @if (request.salaryChange) {
+        <p
+          class="rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
+          role="alert"
+          data-cy="confirm-salary-changed"
+        >
+          El sueldo cambió desde que se guardó: antes
+          {{ formatCurrency(request.salaryChange.before) }}, ahora
+          {{ formatCurrency(request.salaryChange.now) }}.
+        </p>
+      }
+
+      @if (request.salaryDropped) {
+        <p
+          class="rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
+          role="alert"
+          data-cy="confirm-salary-dropped"
+        >
+          El empleado ya no tiene sueldo para liquidar: se paga sin el sueldo guardado ({{
+            formatCurrency(request.salaryDropped)
+          }}).
+          @if (!request.commissionsCount) {
+            Como era solo de sueldo, no queda nada para pagar: cancelá la liquidación.
+          }
+        </p>
+      }
+
+      @if (request.kind === 'pay' && salaryUnknown) {
         <div
-          class="mt-2 flex justify-between border-t border-[var(--ff-border-subtle)] pt-2 text-sm"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
+          role="alert"
+          data-cy="confirm-salary-unknown"
         >
-          <span class="font-semibold text-[var(--ff-text-secondary)]">Total a pagar</span>
-          <span class="font-bold text-blue-600 font-mono text-base">{{
-            formatCurrency(selectedEmployee.totalNet)
-          }}</span>
-        </div>
-      </div>
-
-      <!-- LI-03: detalle de ventas pendientes a liquidar -->
-      <div class="flex flex-col gap-1.5">
-        <span class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
-          >Ventas incluidas</span
-        >
-        @if (loadingCommissions) {
-          <p class="py-2 text-center text-xs text-[var(--ff-text-secondary)]">Cargando ventas...</p>
-        } @else if (employeeCommissions.length === 0) {
-          <p class="py-2 text-center text-xs text-[var(--ff-text-secondary)]">
-            Sin ventas pendientes.
-          </p>
-        } @else {
-          <div
-            class="hidden max-h-48 overflow-y-auto rounded-lg border border-[var(--ff-border-subtle)] md:block"
-            data-cy="admin-commissions-liquidation-sales-table"
-          >
-            <table class="w-full text-xs">
-              <thead class="sticky top-0 bg-[var(--ff-surface)]">
-                <tr>
-                  <th class="px-3 py-2 text-left font-semibold text-[var(--ff-text-secondary)]">
-                    Cliente
-                  </th>
-                  <th class="px-3 py-2 text-right font-semibold text-[var(--ff-text-secondary)]">
-                    Venta
-                  </th>
-                  <th class="px-3 py-2 text-right font-semibold text-[var(--ff-text-secondary)]">
-                    Comisión
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (c of employeeCommissions; track c.id) {
-                  <tr
-                    class="border-t border-[var(--ff-border-subtle)] hover:bg-[var(--ff-surface-hover)]"
-                  >
-                    <td class="px-3 py-2 text-[var(--ff-text-secondary)]">
-                      {{ c.customerName }}
-                      <div
-                        class="text-xs text-[var(--ff-text-muted)]"
-                        data-cy="commission-products"
-                      >
-                        {{ c.products | commissionProducts }}
-                      </div>
-                    </td>
-                    <td class="px-3 py-2 text-right font-mono text-[var(--ff-text-secondary)]">
-                      {{ formatCurrency(c.saleAmount) }}
-                    </td>
-                    <td class="px-3 py-2 text-right text-green-600 font-mono font-semibold">
-                      {{ formatCurrency(c.amount) }}
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <div
-            class="flex max-h-60 flex-col gap-3 overflow-y-auto md:hidden"
-            data-cy="admin-commissions-liquidation-sales-mobile-list"
-          >
-            @for (c of employeeCommissions; track c.id) {
-              <article
-                class="rounded-xl border border-[var(--ff-border-subtle)] bg-[var(--ff-bg)] p-3"
-                data-cy="admin-commissions-liquidation-sales-mobile-card"
-              >
-                <p class="truncate text-sm font-semibold text-[var(--ff-text-primary)]">
-                  {{ c.customerName }}
-                </p>
-                <p class="mt-0.5 text-xs text-[var(--ff-text-muted)]" data-cy="commission-products">
-                  {{ c.products | commissionProducts }}
-                </p>
-                <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
-                  <div
-                    class="rounded-lg border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-2"
-                  >
-                    <dt class="text-xs text-[var(--ff-text-muted)]">Venta</dt>
-                    <dd class="mt-1 font-mono font-semibold text-[var(--ff-text-primary)]">
-                      {{ formatCurrency(c.saleAmount) }}
-                    </dd>
-                  </div>
-                  <div
-                    class="rounded-lg border border-[var(--ff-border-subtle)] bg-[var(--ff-panel)] p-2"
-                  >
-                    <dt class="text-xs text-[var(--ff-text-muted)]">Comisión</dt>
-                    <dd class="mt-1 font-mono font-bold text-green-600">
-                      {{ formatCurrency(c.amount) }}
-                    </dd>
-                  </div>
-                </dl>
-              </article>
-            }
-          </div>
-        }
-      </div>
-
-      <div class="flex flex-col gap-1.5">
-        <label class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
-          >Método de pago</label
-        >
-        <p-dropdown
-          [options]="paymentMethodOptions"
-          [ngModel]="liquidatePaymentMethod"
-          (ngModelChange)="onPaymentMethodChange($event)"
-          optionLabel="label"
-          optionValue="value"
-          [filter]="paymentMethodOptions.length > 10"
-          filterBy="label"
-          styleClass="w-full"
-          appendTo="body"
-        />
-      </div>
-
-      @if (liquidatePaymentMethod === 'TRANSFER') {
-        <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
-            >Referencia de transferencia</label
-          >
-          <input
-            type="text"
-            [ngModel]="liquidateTransferReference"
-            (ngModelChange)="onTransferReferenceChange($event)"
-            maxlength="100"
-            placeholder="N° comprobante o referencia"
-            class="w-full rounded-lg border border-[var(--ff-border)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          <span>
+            No pudimos leer el sueldo de este empleado.
+            {{
+              request.includedSalary > 0
+                ? 'Se muestra el sueldo guardado.'
+                : 'El sueldo NO está incluido.'
+            }}
+          </span>
+          <p-button
+            label="Reintentar"
+            size="small"
+            severity="secondary"
+            [outlined]="true"
+            styleClass="min-h-11 md:min-h-0"
+            [disabled]="busy"
+            (onClick)="retrySalary.emit()"
           />
         </div>
+      }
+
+      @if (request.kind === 'pay') {
+        @if (salaryOffer > 0) {
+          <label class="flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              class="h-5 w-5 accent-blue-600"
+              data-cy="confirm-add-salary"
+              [checked]="addSalary"
+              [disabled]="busy"
+              (change)="addSalaryChange.emit(checked($event))"
+            />
+            Agregar sueldo semanal ({{ formatCurrency(salaryOffer) }})
+          </label>
+        }
+        @if (salaryAmount > 0) {
+          <app-salary-week-select
+            class="block"
+            [value]="salaryWeek"
+            [savedWeek]="request.savedSalaryWeek ?? null"
+            [disabled]="busy || loadingSaved"
+            (valueChange)="salaryWeekChange.emit($event)"
+          />
+        }
+        <div class="flex flex-col gap-1.5">
+          <span class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
+            >Método de pago</span
+          >
+          <p-dropdown
+            data-cy="confirm-method-select"
+            appEscapeClosesList
+            [options]="paymentMethodOptions"
+            [ngModel]="paymentMethod"
+            (ngModelChange)="paymentMethodChange.emit($event)"
+            [disabled]="busy"
+            optionLabel="label"
+            optionValue="value"
+            styleClass="w-full"
+            appendTo="body"
+          />
+        </div>
+        @if (paymentMethod === 'TRANSFER') {
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
+              >Referencia de transferencia</span
+            >
+            <input
+              type="text"
+              data-cy="confirm-reference"
+              maxlength="100"
+              placeholder="N° comprobante o referencia"
+              class="w-full rounded-lg border border-[var(--ff-border)] bg-transparent px-3 py-2 text-sm"
+              [ngModel]="transferReference"
+              (ngModelChange)="transferReferenceChange.emit($event)"
+            />
+          </label>
+        }
+      } @else {
+        <label class="flex flex-col gap-1.5">
+          <span class="text-xs font-medium uppercase tracking-wide text-[var(--ff-text-muted)]"
+            >Motivo de la cancelación</span
+          >
+          <textarea
+            rows="3"
+            maxlength="500"
+            data-cy="confirm-reason"
+            class="w-full rounded-lg border border-[var(--ff-border)] bg-transparent px-3 py-2 text-sm"
+            [ngModel]="reason"
+            (ngModelChange)="reasonChange.emit($event)"
+          ></textarea>
+        </label>
       }
     </div>
   }
@@ -166,51 +168,247 @@
   <ng-template pTemplate="footer">
     <div class="grid w-full grid-cols-2 gap-3">
       <p-button
-        label="Cancelar"
+        label="Volver"
         severity="secondary"
         [outlined]="true"
-        styleClass="h-11 w-full justify-center rounded-xl px-5"
-        [disabled]="liquidating"
-        (onClick)="closeLiquidateDialog()"
+        styleClass="h-11 w-full justify-center rounded-xl px-3"
+        [disabled]="busy"
+        (onClick)="confirmClosed.emit()"
       />
       <p-button
-        label="Confirmar liquidación"
-        icon="pi pi-send"
-        styleClass="h-11 w-full justify-center rounded-xl px-5"
-        [loading]="liquidating"
-        (onClick)="requestOpenConfirm()"
+        [label]="request?.kind === 'cancel' ? 'Sí, cancelar' : 'Confirmar pago'"
+        [severity]="request?.kind === 'cancel' ? 'danger' : 'primary'"
+        styleClass="h-11 w-full justify-center rounded-xl px-3"
+        data-cy="confirm-submit"
+        [loading]="busy"
+        [disabled]="!canConfirm"
+        (onClick)="confirmed.emit()"
       />
     </div>
   </ng-template>
 </p-dialog>
 
 <p-dialog
-  [visible]="showConfirmDialog"
-  (visibleChange)="showConfirmDialogChange.emit($event)"
+  [visible]="!!detail"
+  (visibleChange)="$event || detailClosed.emit()"
   [modal]="true"
-  [style]="{ width: '380px', maxWidth: '95vw' }"
+  [style]="{ width: '900px', maxWidth: '95vw' }"
   contentStyleClass="max-h-[70dvh] overflow-y-auto"
-  header="¿Confirmar liquidación?"
+  header="Detalle de la liquidación"
 >
-  <p class="text-sm text-[var(--ff-text-secondary)]">
-    Esta acción marcará todas las comisiones pendientes como pagadas y no se puede deshacer.
-  </p>
+  @if (detail) {
+    <div class="space-y-4" data-cy="detail-dialog">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p class="font-semibold">{{ detail.userName }}</p>
+          <p class="text-xs text-[var(--ff-text-muted)]">
+            {{ formatDate(detail.weekStart) }} — {{ formatDate(detail.weekEnd) }}
+          </p>
+        </div>
+        <p-tag [value]="statusLabel(detail.status)" [severity]="statusSeverity(detail.status)" />
+      </div>
+      <dl class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
+        <div class="rounded-xl border border-[var(--ff-border-subtle)] p-3">
+          <dt class="text-xs text-[var(--ff-text-muted)]">Comisiones</dt>
+          <dd class="font-mono font-semibold">{{ formatCurrency(detail.commissionsTotal) }}</dd>
+        </div>
+        <div class="rounded-xl border border-[var(--ff-border-subtle)] p-3">
+          <dt class="text-xs text-[var(--ff-text-muted)]">Sueldo</dt>
+          <dd class="font-mono font-semibold">{{ formatCurrency(detail.salaryAmount) }}</dd>
+          @if (detail.salaryAmount > 0 && detail.salaryWeekStart) {
+            <dd class="text-xs text-[var(--ff-text-secondary)]">
+              Semana {{ weekLabel(detail.salaryWeekStart) }}
+            </dd>
+          }
+        </div>
+        <div class="rounded-xl border border-[var(--ff-border-subtle)] p-3">
+          <dt class="text-xs text-[var(--ff-text-muted)]">Total</dt>
+          <dd class="font-mono font-bold">{{ formatCurrency(detail.totalPaid) }}</dd>
+        </div>
+      </dl>
+      @if (detail.status === 'PAID') {
+        <p class="text-xs text-[var(--ff-text-secondary)]">
+          Pagada el {{ formatDay(detail.paidAt) }} por {{ detail.paidByName }} ·
+          {{ methodLabel(detail.paymentMethod) }}
+          @if (detail.transferReference) {
+            · {{ detail.transferReference }}
+          }
+        </p>
+      }
+      @if (detail.status === 'CANCELLED') {
+        <p class="break-words text-xs text-[var(--ff-text-secondary)]">
+          Cancelada el {{ formatDay(detail.cancelledAt) }} · Motivo:
+          {{ detail.cancelReason }}
+        </p>
+      }
+
+      @if (loadingDetail) {
+        <p class="py-3 text-center text-xs text-[var(--ff-text-secondary)]">Cargando detalle...</p>
+      } @else if (detail.commissions?.length) {
+        <app-commission-checklist
+          class="block"
+          [commissions]="detail.commissions ?? []"
+          [formatCurrency]="formatCurrency"
+          [formatDate]="formatDate"
+        />
+      } @else if (detail.commissionsTotal > 0) {
+        <p class="py-3 text-center text-sm text-[var(--ff-text-muted)]">
+          {{ unlinkedLegend }}
+        </p>
+      } @else {
+        <p class="py-3 text-center text-sm text-[var(--ff-text-muted)]">Solo sueldo</p>
+      }
+
+      @if (detail.status === 'PAID') {
+        <div class="grid grid-cols-1 gap-2 sm:flex sm:justify-end">
+          <p-button
+            label="Exportar PDF"
+            icon="pi pi-file-pdf"
+            severity="secondary"
+            [outlined]="true"
+            styleClass="w-full justify-center whitespace-nowrap px-3 min-h-11 [&_.p-button-label]:flex-none"
+            data-cy="detail-export-pdf"
+            [disabled]="exporting"
+            (onClick)="exportRequested.emit({ liquidation: detail, format: 'pdf' })"
+          />
+          <p-button
+            label="Exportar Excel"
+            icon="pi pi-file-excel"
+            severity="secondary"
+            [outlined]="true"
+            styleClass="w-full justify-center whitespace-nowrap px-3 min-h-11 [&_.p-button-label]:flex-none"
+            data-cy="detail-export-excel"
+            [disabled]="exporting"
+            (onClick)="exportRequested.emit({ liquidation: detail, format: 'xlsx' })"
+          />
+        </div>
+      }
+    </div>
+  }
+</p-dialog>
+
+<p-dialog
+  [visible]="!!editing"
+  (visibleChange)="$event || editClosed.emit()"
+  [modal]="true"
+  [style]="{ width: '900px', maxWidth: '95vw' }"
+  contentStyleClass="max-h-[70dvh] overflow-y-auto"
+  header="Editar liquidación"
+  [closable]="!savingEdit"
+>
+  @if (editing) {
+    <div class="space-y-4" data-cy="edit-dialog">
+      <p class="font-semibold">{{ editing.userName }}</p>
+      @if (loadingEdit) {
+        <p class="py-3 text-center text-xs text-[var(--ff-text-secondary)]">Cargando...</p>
+      } @else if (editError) {
+        <app-error-state [message]="editError" [showRetry]="true" (retry)="editRetried.emit()" />
+      } @else {
+        @if (editSalaryUnknown) {
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
+            role="alert"
+            data-cy="edit-salary-unknown"
+          >
+            <span>
+              No pudimos leer el sueldo de este empleado.
+              {{
+                editIncludeSalary
+                  ? 'Reintentá o desmarcá el sueldo para guardar.'
+                  : 'El sueldo NO está incluido.'
+              }}
+            </span>
+            <p-button
+              label="Reintentar"
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              styleClass="min-h-11 md:min-h-0"
+              [disabled]="savingEdit"
+              (onClick)="editSalaryRetried.emit()"
+            />
+          </div>
+        }
+        @if (editSalaryDropped > 0) {
+          <p
+            class="rounded-lg border border-[var(--ff-border)] p-3 text-sm text-[var(--ff-text-primary)]"
+            role="alert"
+            data-cy="edit-salary-dropped"
+          >
+            El empleado ya no tiene sueldo para liquidar. Al guardar se quita el sueldo guardado ({{
+              formatCurrency(editSalaryDropped)
+            }}).
+          </p>
+        }
+        @if (editSalary > 0) {
+          <label class="flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              class="h-5 w-5 accent-blue-600"
+              data-cy="edit-include-salary"
+              [checked]="editIncludeSalary"
+              [disabled]="savingEdit"
+              (change)="editIncludeSalaryChange.emit(checked($event))"
+            />
+            Incluir sueldo semanal ({{ formatCurrency(editSalary) }})
+          </label>
+        }
+        @if (editIncludeSalary) {
+          <app-salary-week-select
+            class="block sm:max-w-sm"
+            [value]="editSalaryWeek"
+            [savedWeek]="editing.salaryWeekStart"
+            [disabled]="savingEdit"
+            (valueChange)="editSalaryWeekChange.emit($event)"
+          />
+        }
+        @if (editCommissions.length) {
+          <app-commission-checklist
+            class="block"
+            [commissions]="editCommissions"
+            [selectable]="true"
+            [selectedIds]="editSelectedIds"
+            [disabled]="savingEdit"
+            [formatCurrency]="formatCurrency"
+            [formatDate]="formatDate"
+            (toggled)="editToggled.emit($event)"
+            (allToggled)="editAllToggled.emit($event)"
+          />
+        } @else {
+          <p class="py-3 text-center text-sm text-[var(--ff-text-muted)]">
+            No hay comisiones para liquidar
+          </p>
+        }
+      }
+    </div>
+  }
+
   <ng-template pTemplate="footer">
-    <div class="grid w-full grid-cols-2 gap-3">
-      <p-button
-        label="Cancelar"
-        severity="secondary"
-        [outlined]="true"
-        styleClass="h-11 w-full justify-center rounded-xl px-5"
-        (onClick)="closeConfirmDialog()"
-      />
-      <p-button
-        label="Sí, liquidar"
-        icon="pi pi-check"
-        severity="danger"
-        styleClass="h-11 w-full justify-center rounded-xl px-5"
-        (onClick)="requestConfirmLiquidate()"
-      />
+    <div class="w-full space-y-3">
+      <p class="flex justify-between text-sm">
+        <span class="font-semibold">Total a pagar</span>
+        <span class="font-mono text-base font-bold" data-cy="edit-total">{{
+          formatCurrency(editTotal)
+        }}</span>
+      </p>
+      <div class="grid w-full grid-cols-2 gap-3">
+        <p-button
+          label="Volver"
+          severity="secondary"
+          [outlined]="true"
+          styleClass="h-11 w-full justify-center whitespace-nowrap rounded-xl px-3 max-md:text-sm"
+          [disabled]="savingEdit"
+          (onClick)="editClosed.emit()"
+        />
+        <p-button
+          label="Guardar cambios"
+          styleClass="h-11 w-full justify-center whitespace-nowrap rounded-xl px-3 max-md:text-sm"
+          data-cy="edit-submit"
+          [loading]="savingEdit"
+          [disabled]="!canSaveEdit"
+          (onClick)="editSaved.emit()"
+        />
+      </div>
     </div>
   </ng-template>
 </p-dialog>
